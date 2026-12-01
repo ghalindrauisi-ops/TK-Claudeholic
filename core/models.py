@@ -1,0 +1,150 @@
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+
+
+class Opportunity(models.Model):
+    CATEGORY_CHOICES = [
+        ("competition", "Kompetisi"),
+        ("scholarship", "Beasiswa"),
+        ("internship", "Magang"),
+        ("event", "Event / Seminar"),
+        ("organization", "Organisasi / Kepanitiaan"),
+        ("other", "Lainnya"),
+    ]
+
+    STATUS_CHOICES = [
+        ("draft", "Draft"),
+        ("pending_review", "Pending Review"),
+        ("published", "Published"),
+        ("rejected", "Rejected"),
+        ("closed", "Closed"),
+    ]
+
+    title = models.CharField(max_length=200)
+    category = models.CharField(max_length=30, choices=CATEGORY_CHOICES, default="competition")
+    organizer = models.CharField(max_length=150, blank=True)
+    summary = models.TextField(blank=True)
+    description = models.TextField(blank=True)
+    deadline = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="published")
+
+    # Identitas pembuat info (mendukung User Django maupun email mentah saat transisi)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="opportunities",
+    )
+    created_by_email = models.EmailField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def is_expired(self):
+        if self.deadline is None:
+            return False
+        return timezone.now() > self.deadline
+
+    def __str__(self):
+        return f"{self.title} ({self.status})"
+
+
+class Room(models.Model):
+    STATUS_CHOICES = [
+        ("open", "Open"),
+        ("closed", "Closed"),
+    ]
+
+    opportunity = models.ForeignKey(
+        Opportunity,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="rooms",
+    )
+    title = models.CharField(max_length=150)
+    description = models.TextField(blank=True)
+    needed_roles = models.JSONField(default=list, blank=True)
+    slots_total = models.PositiveIntegerField(default=4)
+    slots_filled = models.PositiveIntegerField(default=1)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="open")
+
+    leader = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="led_rooms",
+    )
+    leader_email = models.EmailField(blank=True)
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        related_name="joined_rooms",
+        blank=True,
+    )
+    member_emails = models.JSONField(default=list, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.title
+
+
+class RoomInvite(models.Model):
+    INVITE_STATUS = [
+        ("pending", "Pending"),
+        ("accepted", "Accepted"),
+        ("declined", "Declined"),
+    ]
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="invites")
+    invited_email = models.EmailField()
+    invited_by_email = models.EmailField(blank=True)
+    status = models.CharField(max_length=20, choices=INVITE_STATUS, default="pending")
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ("room", "invited_email")
+
+    def __str__(self):
+        return f"{self.invited_email} -> {self.room.title} ({self.status})"
+
+
+class RoomMessage(models.Model):
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="messages")
+    sender_email = models.EmailField()
+    sender_name = models.CharField(max_length=120, blank=True)
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"[{self.room.title}] {self.sender_email}: {self.content[:30]}"
+
+
+class Notification(models.Model):
+    NOTIF_TYPE_CHOICES = [
+        ("join_request", "Join Request"),
+        ("request_accepted", "Request Accepted"),
+        ("request_rejected", "Request Rejected"),
+        ("room_invite", "Room Invite"),
+        ("direct_message", "Direct Message"),
+        ("general", "General"),
+    ]
+
+    recipient_email = models.EmailField(db_index=True)
+    notif_type = models.CharField(max_length=30, choices=NOTIF_TYPE_CHOICES, default="general")
+    title = models.CharField(max_length=150)
+    body = models.TextField(blank=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"To {self.recipient_email}: {self.title}"
