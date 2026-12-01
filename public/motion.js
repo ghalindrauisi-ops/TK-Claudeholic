@@ -498,8 +498,330 @@
   // 7. GOD-TIER MULTI-MODE PIXEL PANDA TRANSITION MASTER TIMELINE
   // -------------------------------------------------------------------
   let activePandaTl = null;
+  let fallbackPandaTimer = null;
+  let isPageNavigating = false;
 
-  function playPandaTransition(mode = "explore", labelText, onMidpointCallback) {
+  function ensureFallbackPageLoader() {
+    let existing = document.getElementById("sinfo-fallback-panda-loader");
+    if (existing) return existing;
+    if (!document.body) return null;
+
+    if (!document.getElementById("sinfo-fallback-panda-style")) {
+      const style = document.createElement("style");
+      style.id = "sinfo-fallback-panda-style";
+      style.textContent = `
+        #sinfo-fallback-panda-loader {
+          position: fixed;
+          inset: 0;
+          z-index: 9998;
+          background: rgba(6, 10, 32, 0.78);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 1rem;
+        }
+        html.light #sinfo-fallback-panda-loader {
+          background: rgba(228, 236, 255, 0.82);
+        }
+        #sinfo-fallback-panda-loader.hidden {
+          display: none !important;
+        }
+        #sinfo-fallback-panda-loader .panda-loader-card {
+          position: relative;
+          text-align: center;
+          max-width: 390px;
+          width: 100%;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+        }
+        #sinfo-fallback-panda-loader .panda-speech-bubble {
+          position: relative;
+          display: inline-flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          max-width: 320px;
+          padding: 0.62rem 1.05rem;
+          margin-bottom: 0.85rem;
+          border-radius: 20px;
+          background: rgba(15, 23, 56, 0.92);
+          border: 1px solid rgba(199, 210, 254, 0.36);
+          box-shadow: 0 10px 26px rgba(4, 7, 26, 0.42);
+          color: #f8fafc;
+        }
+        #sinfo-fallback-panda-loader .panda-speech-bubble::after {
+          content: "";
+          position: absolute;
+          bottom: -6px;
+          left: 50%;
+          width: 11px;
+          height: 11px;
+          background: rgba(15, 23, 56, 0.94);
+          border-right: 1px solid rgba(199, 210, 254, 0.36);
+          border-bottom: 1px solid rgba(199, 210, 254, 0.36);
+          transform: translateX(-50%) rotate(45deg);
+        }
+        html.light #sinfo-fallback-panda-loader .panda-speech-bubble {
+          background: rgba(255, 255, 255, 0.96);
+          border-color: rgba(99, 102, 241, 0.28);
+          box-shadow: 0 10px 26px rgba(79, 70, 229, 0.14);
+          color: #0f172a;
+        }
+        html.light #sinfo-fallback-panda-loader .panda-speech-bubble::after {
+          background: rgba(255, 255, 255, 0.98);
+          border-right-color: rgba(99, 102, 241, 0.28);
+          border-bottom-color: rgba(99, 102, 241, 0.28);
+        }
+        #sinfo-fallback-panda-loader .panda-bubble-title {
+          font-size: 0.92rem;
+          font-weight: 800;
+          margin: 0 0 0.16rem;
+          line-height: 1.3;
+        }
+        #sinfo-fallback-panda-loader .panda-bubble-sub {
+          font-size: 0.76rem;
+          font-weight: 500;
+          opacity: 0.84;
+          margin: 0;
+          line-height: 1.4;
+        }
+        #sinfo-fallback-panda-loader .panda-stage {
+          position: relative;
+          display: inline-flex;
+          flex-direction: column;
+          align-items: center;
+          margin-bottom: 0.65rem;
+        }
+        #sinfo-fallback-panda-loader .panda-aura-ring {
+          position: absolute;
+          width: 158px;
+          height: 158px;
+          top: 8px;
+          border-radius: 999px;
+          background: radial-gradient(circle, rgba(165, 180, 252, 0.3) 0%, rgba(244, 114, 182, 0.16) 52%, transparent 72%);
+          pointer-events: none;
+        }
+        #sinfo-fallback-panda-loader .panda-pixel-svg {
+          position: relative;
+          z-index: 1;
+          width: 214px;
+          height: auto;
+          overflow: visible;
+          filter: drop-shadow(0 14px 24px rgba(4, 7, 26, 0.52));
+        }
+        #sinfo-fallback-panda-loader .satay-steam {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          gap: 9px;
+          margin-bottom: -10px;
+        }
+        #sinfo-fallback-panda-loader .satay-steam span {
+          width: 4px;
+          height: 12px;
+          background: linear-gradient(180deg, rgba(254, 240, 138, 0.9), rgba(255, 255, 255, 0.25));
+          border-radius: 2px;
+        }
+        #sinfo-fallback-panda-loader .panda-hearts {
+          position: absolute;
+          top: 6px;
+          right: -18px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          z-index: 3;
+        }
+        #sinfo-fallback-panda-loader .panda-heart-pop {
+          color: #f472b6;
+          font-size: 0.95rem;
+          font-weight: 800;
+          text-shadow: 0 0 10px rgba(244, 114, 182, 0.75);
+        }
+        #sinfo-fallback-panda-loader .panda-heart-pop:nth-child(2) {
+          color: #fde047;
+          font-size: 0.85rem;
+          margin-left: 10px;
+        }
+        #sinfo-fallback-panda-loader .panda-progress-track {
+          width: 210px;
+          max-width: 75%;
+          height: 4px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.18);
+          overflow: hidden;
+          margin: 0.2rem auto 0;
+        }
+        html.light #sinfo-fallback-panda-loader .panda-progress-track {
+          background: rgba(79, 70, 229, 0.16);
+        }
+        #sinfo-fallback-panda-loader .panda-progress-fill {
+          width: 100%;
+          height: 100%;
+          border-radius: 999px;
+          background: linear-gradient(90deg, #6366f1, #c084fc, #f472b6);
+          transform: scaleX(0);
+        }
+        @keyframes sinfoFallbackArm {
+          0%, 100% { transform: translateY(3px) rotate(-6deg); }
+          22% { transform: translateY(6px) rotate(8deg); }
+          45% { transform: translateY(-5px) rotate(-5deg); }
+          68% { transform: translateY(-1px) rotate(3deg); }
+          85% { transform: translateY(-4px) rotate(-3deg); }
+        }
+        @keyframes sinfoFallbackMouthOpen {
+          0%, 18%, 34%, 52%, 70%, 88%, 100% { opacity: 0; }
+          24%, 42%, 60%, 78% { opacity: 1; }
+        }
+        @keyframes sinfoFallbackMouthClosed {
+          0%, 18%, 34%, 52%, 70%, 88%, 100% { opacity: 1; }
+          24%, 42%, 60%, 78% { opacity: 0; }
+        }
+        @keyframes sinfoFallbackBounce {
+          0%, 100% { transform: translateY(0) scale(1, 1); }
+          35% { transform: translateY(2px) scale(1.03, 0.96); }
+          55% { transform: translateY(-4px) scale(0.98, 1.03); }
+        }
+        @keyframes sinfoFallbackProgress {
+          from { transform: scaleX(0); }
+          to { transform: scaleX(1); }
+        }
+        #sinfo-fallback-panda-loader.panda-css-animate [data-panda-svg] {
+          animation: sinfoFallbackBounce 0.78s ease-in-out infinite;
+        }
+        #sinfo-fallback-panda-loader.panda-css-animate [data-panda-satay-arm] {
+          transform-box: fill-box;
+          transform-origin: 50% 75%;
+          animation: sinfoFallbackArm 1.05s ease-in-out infinite;
+        }
+        #sinfo-fallback-panda-loader.panda-css-animate [data-panda-mouth-open] {
+          animation: sinfoFallbackMouthOpen 0.95s steps(1) infinite;
+        }
+        #sinfo-fallback-panda-loader.panda-css-animate [data-panda-mouth-closed] {
+          animation: sinfoFallbackMouthClosed 0.95s steps(1) infinite;
+        }
+        #sinfo-fallback-panda-loader.panda-css-animate [data-panda-eyes-open] {
+          opacity: 0 !important;
+        }
+        #sinfo-fallback-panda-loader.panda-css-animate [data-panda-eyes-happy] {
+          opacity: 1 !important;
+        }
+        #sinfo-fallback-panda-loader.panda-css-animate [data-panda-progress] {
+          transform-origin: 0% 50%;
+          animation: sinfoFallbackProgress var(--panda-hold, 1.5s) ease-in-out forwards;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    existing = document.createElement("div");
+    existing.id = "sinfo-fallback-panda-loader";
+    existing.className = "hidden";
+    existing.setAttribute("role", "status");
+    existing.setAttribute("aria-live", "polite");
+    existing.innerHTML = `
+      <div class="panda-loader-card">
+        <div class="panda-speech-bubble panda-loader-bubble" data-panda-bubble>
+          <p class="panda-bubble-title" data-panda-label>Nyam nyam~ Memuat halaman</p>
+          <p class="panda-bubble-sub" data-panda-sub>Lagi makan sate sambil menyiapkan halaman tujuan...</p>
+        </div>
+        <div class="panda-stage">
+          <div class="panda-aura-ring" aria-hidden="true"></div>
+          <div class="satay-steam" data-panda-steam aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <svg class="panda-pixel-svg" data-panda-svg viewBox="-4 -3 44 35" width="214" height="170" shape-rendering="crispEdges">
+            <rect x="4" y="27" width="28" height="2" fill="#1e1b4b" opacity="0.55"/>
+            <g data-panda-ear-l>
+              <rect x="6" y="2" width="3" height="1" fill="#09090B"/>
+              <rect x="5" y="3" width="4" height="3" fill="#09090B"/>
+            </g>
+            <g data-panda-ear-r>
+              <rect x="20" y="2" width="3" height="1" fill="#09090B"/>
+              <rect x="20" y="3" width="4" height="3" fill="#09090B"/>
+            </g>
+            <rect x="9" y="3" width="11" height="1" fill="#09090B"/>
+            <rect x="6" y="4" width="17" height="11" fill="#FFFFFF"/>
+            <rect x="5" y="6" width="1" height="6" fill="#09090B"/>
+            <rect x="23" y="6" width="1" height="6" fill="#09090B"/>
+            <rect x="6" y="5" width="1" height="1" fill="#09090B"/>
+            <rect x="22" y="5" width="1" height="1" fill="#09090B"/>
+            <rect x="6" y="12" width="1" height="1" fill="#09090B"/>
+            <rect x="22" y="12" width="1" height="1" fill="#09090B"/>
+            <rect x="7" y="13" width="2" height="1" fill="#09090B"/>
+            <rect x="20" y="13" width="2" height="1" fill="#09090B"/>
+            <rect x="9" y="14" width="11" height="1" fill="#09090B"/>
+            <rect x="9" y="7" width="2" height="1" fill="#09090B"/>
+            <rect x="8" y="8" width="4" height="3" fill="#09090B"/>
+            <rect x="9" y="11" width="3" height="1" fill="#09090B"/>
+            <rect x="18" y="7" width="2" height="1" fill="#09090B"/>
+            <rect x="17" y="8" width="4" height="3" fill="#09090B"/>
+            <rect x="17" y="11" width="3" height="1" fill="#09090B"/>
+            <g data-panda-eyes-open>
+              <rect x="10" y="10" width="1" height="1" fill="#FFFFFF"/>
+              <rect x="18" y="10" width="1" height="1" fill="#FFFFFF"/>
+            </g>
+            <g data-panda-eyes-happy opacity="0">
+              <rect x="9" y="9" width="2" height="1" fill="#FFFFFF"/>
+              <rect x="18" y="9" width="2" height="1" fill="#FFFFFF"/>
+            </g>
+            <rect data-panda-blush-l x="7" y="12" width="2" height="1" fill="#F48FB1"/>
+            <rect data-panda-blush-r x="20" y="12" width="2" height="1" fill="#F48FB1"/>
+            <rect x="13" y="12" width="3" height="1" fill="#09090B"/>
+            <g data-panda-mouth-closed>
+              <rect x="14" y="13" width="1" height="1" fill="#FB7185"/>
+            </g>
+            <g data-panda-mouth-open opacity="0">
+              <rect x="13" y="13" width="3" height="2" fill="#9F1239"/>
+              <rect x="14" y="13" width="1" height="1" fill="#FB7185"/>
+            </g>
+            <rect x="6" y="15" width="17" height="3" fill="#09090B"/>
+            <rect x="5" y="17" width="19" height="4" fill="#09090B"/>
+            <rect x="6" y="21" width="17" height="5" fill="#09090B"/>
+            <rect x="9" y="18" width="11" height="6" fill="#FFFFFF"/>
+            <rect x="8" y="20" width="13" height="4" fill="#FFFFFF"/>
+            <rect x="7" y="25" width="4" height="2" fill="#09090B"/>
+            <rect x="18" y="25" width="4" height="2" fill="#09090B"/>
+            <rect x="11" y="25" width="7" height="1" fill="#09090B"/>
+            <g data-panda-prop-satay>
+              <rect x="24" y="23" width="6" height="3" fill="#CBD5E1"/>
+              <rect x="25" y="22" width="4" height="1" fill="#B45309"/>
+              <g data-panda-satay-arm>
+                <rect x="14" y="12" width="1" height="11" fill="#FDE047"/>
+                <rect x="12" y="13" width="5" height="2" fill="#78350F"/>
+                <rect x="13" y="13" width="3" height="1" fill="#F59E0B"/>
+                <rect x="12" y="16" width="5" height="2" fill="#92400E"/>
+                <rect x="13" y="16" width="3" height="1" fill="#D97706"/>
+                <rect x="12" y="19" width="5" height="2" fill="#78350F"/>
+                <rect x="13" y="19" width="3" height="1" fill="#F59E0B"/>
+                <rect x="10" y="18" width="3" height="2" fill="#18181B"/>
+                <rect x="16" y="18" width="3" height="2" fill="#18181B"/>
+              </g>
+              <g>
+                <rect class="satay-sparkle" x="10" y="12" width="1" height="1" fill="#FDE047"/>
+                <rect class="satay-sparkle" x="18" y="14" width="1" height="1" fill="#FDBA74"/>
+                <rect class="satay-sparkle" x="14" y="10" width="1" height="1" fill="#FEF08A"/>
+              </g>
+            </g>
+          </svg>
+          <div class="panda-hearts" aria-hidden="true">
+            <span class="panda-heart-pop">♥</span>
+            <span class="panda-heart-pop">✦</span>
+            <span class="panda-heart-pop">♥</span>
+          </div>
+        </div>
+        <div class="panda-progress-track" aria-hidden="true">
+          <div class="panda-progress-fill" data-panda-progress></div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(existing);
+    return existing;
+  }
+
+  function playPandaTransition(mode = "explore", labelText, onMidpointCallback, options = {}) {
     // Backwards-compatible signature: playPandaTransition(labelText, callback)
     if (typeof labelText === "function" && !onMidpointCallback) {
       onMidpointCallback = labelText;
@@ -510,10 +832,18 @@
     const activeMode = ["rooms", "match", "save", "sleep", "wake"].includes(mode)
       ? mode
       : "explore";
-    const loader = document.getElementById("panda-loader");
-    const label = document.getElementById("panda-loader-label");
-    const subLabel = document.getElementById("panda-loader-sub");
-    const bubble = document.getElementById("panda-loader-bubble");
+    const nativeLoader = document.getElementById("panda-loader");
+    const loader = nativeLoader || ensureFallbackPageLoader();
+    const isFallbackLoader = !nativeLoader && Boolean(loader);
+    const label = loader
+      ? loader.querySelector("#panda-loader-label, [data-panda-label]")
+      : null;
+    const subLabel = loader
+      ? loader.querySelector("#panda-loader-sub, [data-panda-sub]")
+      : null;
+    const bubble = loader
+      ? loader.querySelector("#panda-loader-bubble, [data-panda-bubble]")
+      : null;
     const card = loader ? loader.querySelector(".panda-loader-card") : null;
 
     if (!loader) {
@@ -530,8 +860,18 @@
       wake: "Hoaaam... Selamat pagi! Panda bangun segar di Light Mode ☀"
     };
 
+    const customSubtitle =
+      options && typeof options.subtitle === "string" && options.subtitle.trim()
+        ? options.subtitle.trim()
+        : modeSubtitles[activeMode];
+    const keepOpen = Boolean(options && options.keepOpen);
+    const holdDelay =
+      options && typeof options.holdDelay === "number" && options.holdDelay >= 0
+        ? options.holdDelay
+        : 1.5;
+
     if (label) label.textContent = labelText || "Memuat ruang...";
-    if (subLabel) subLabel.textContent = modeSubtitles[activeMode];
+    if (subLabel) subLabel.textContent = customSubtitle;
     loader.classList.remove("hidden");
 
     if (card) {
@@ -547,64 +887,97 @@
     }
 
     if (prefersReducedMotion || !hasGsap() || !card) {
-      setTimeout(() => {
+      const effectiveFallbackMode = isFallbackLoader ? "explore" : activeMode;
+      const isBedFallback = effectiveFallbackMode === "sleep" || effectiveFallbackMode === "wake";
+      const setOp = (sel, val) => {
+        const el = loader.querySelector(sel);
+        if (el) el.style.opacity = String(val);
+      };
+      setOp("#panda-prop-satay, [data-panda-prop-satay]", effectiveFallbackMode === "explore" ? 1 : 0);
+      setOp("#panda-prop-rooms", effectiveFallbackMode === "rooms" ? 1 : 0);
+      setOp("#panda-prop-match", effectiveFallbackMode === "match" ? 1 : 0);
+      setOp("#panda-prop-save", effectiveFallbackMode === "save" ? 1 : 0);
+      setOp("#panda-prop-sleep", effectiveFallbackMode === "sleep" ? 1 : 0);
+      setOp("#panda-prop-wake", effectiveFallbackMode === "wake" ? 1 : 0);
+      setOp("#panda-tab-ground", isBedFallback ? 0 : 0.65);
+      setOp("#panda-bed-back", isBedFallback ? 1 : 0);
+      setOp("#panda-bed-blanket", isBedFallback ? 1 : 0);
+      const fbSteam = loader.querySelector("#satay-steam, [data-panda-steam]");
+      if (fbSteam) fbSteam.style.display = effectiveFallbackMode === "explore" ? "flex" : "none";
+
+      loader.style.setProperty("--panda-hold", `${holdDelay}s`);
+      loader.classList.remove("panda-css-animate");
+      if (!prefersReducedMotion) {
+        void loader.offsetWidth;
+        loader.classList.add("panda-css-animate");
+      }
+
+      clearTimeout(fallbackPandaTimer);
+      fallbackPandaTimer = setTimeout(() => {
         if (typeof onMidpointCallback === "function") onMidpointCallback();
-        loader.classList.add("hidden");
-      }, 450);
+        if (!keepOpen) {
+          loader.classList.add("hidden");
+          loader.classList.remove("panda-css-animate");
+        }
+      }, Math.round(holdDelay * 1000));
       return;
     }
+
+    clearTimeout(fallbackPandaTimer);
+    loader.classList.remove("panda-css-animate");
 
     if (activePandaTl) {
       activePandaTl.kill();
     }
 
-    const svg = document.getElementById("panda-satay-svg");
-    const charRoot = document.getElementById("panda-char-root");
-    const headGroup = document.getElementById("panda-head-group");
-    const bodyGroup = document.getElementById("panda-body-group");
-    const tabGround = document.getElementById("panda-tab-ground");
-    const bedBack = document.getElementById("panda-bed-back");
-    const bedBlanket = document.getElementById("panda-bed-blanket");
-    const wakePaws = document.getElementById("panda-wake-paws");
-    const earL = document.getElementById("panda-ear-l");
-    const earR = document.getElementById("panda-ear-r");
-    const eyesOpen = document.getElementById("panda-eyes-open");
-    const eyesHappy = document.getElementById("panda-eyes-happy");
-    const eyesSleep = document.getElementById("panda-eyes-sleep");
-    const pupilL = document.getElementById("panda-pupil-l");
-    const pupilR = document.getElementById("panda-pupil-r");
-    const mouthOpen = document.getElementById("panda-mouth-open");
-    const mouthClosed = document.getElementById("panda-mouth-closed");
-    const blushL = document.getElementById("panda-blush-l");
-    const blushR = document.getElementById("panda-blush-r");
+    const svg = loader.querySelector("#panda-satay-svg, [data-panda-svg]");
+    const charRoot = loader.querySelector("#panda-char-root");
+    const headGroup = loader.querySelector("#panda-head-group");
+    const bodyGroup = loader.querySelector("#panda-body-group");
+    const tabGround = loader.querySelector("#panda-tab-ground");
+    const bedBack = loader.querySelector("#panda-bed-back");
+    const bedBlanket = loader.querySelector("#panda-bed-blanket");
+    const wakePaws = loader.querySelector("#panda-wake-paws");
+    const earL = loader.querySelector("#panda-ear-l, [data-panda-ear-l]");
+    const earR = loader.querySelector("#panda-ear-r, [data-panda-ear-r]");
+    const eyesOpen = loader.querySelector("#panda-eyes-open, [data-panda-eyes-open]");
+    const eyesHappy = loader.querySelector("#panda-eyes-happy, [data-panda-eyes-happy]");
+    const eyesSleep = loader.querySelector("#panda-eyes-sleep");
+    const pupilL = loader.querySelector("#panda-pupil-l");
+    const pupilR = loader.querySelector("#panda-pupil-r");
+    const mouthOpen = loader.querySelector("#panda-mouth-open, [data-panda-mouth-open]");
+    const mouthClosed = loader.querySelector("#panda-mouth-closed, [data-panda-mouth-closed]");
+    const blushL = loader.querySelector("#panda-blush-l, [data-panda-blush-l]");
+    const blushR = loader.querySelector("#panda-blush-r, [data-panda-blush-r]");
     const hearts = loader.querySelectorAll(".panda-heart-pop");
-    const steamWrap = document.getElementById("satay-steam");
+    const steamWrap = loader.querySelector("#satay-steam, [data-panda-steam]");
     const steamBars = loader.querySelectorAll(".satay-steam span");
-    const progressBar = document.getElementById("panda-progress-fill");
+    const progressBar = loader.querySelector("#panda-progress-fill, [data-panda-progress]");
     const auraRing = loader.querySelector(".panda-aura-ring");
 
     // Mode props
-    const propSatay = document.getElementById("panda-prop-satay");
-    const propRooms = document.getElementById("panda-prop-rooms");
-    const propMatch = document.getElementById("panda-prop-match");
-    const propSave = document.getElementById("panda-prop-save");
-    const propSleep = document.getElementById("panda-prop-sleep");
-    const propWake = document.getElementById("panda-prop-wake");
+    const propSatay = loader.querySelector("#panda-prop-satay, [data-panda-prop-satay]");
+    const propRooms = loader.querySelector("#panda-prop-rooms");
+    const propMatch = loader.querySelector("#panda-prop-match");
+    const propSave = loader.querySelector("#panda-prop-save");
+    const propSleep = loader.querySelector("#panda-prop-sleep");
+    const propWake = loader.querySelector("#panda-prop-wake");
 
-    const isBedMode = activeMode === "sleep" || activeMode === "wake";
+    const effectiveMode = isFallbackLoader ? "explore" : activeMode;
+    const isBedMode = effectiveMode === "sleep" || effectiveMode === "wake";
 
     // Reset all prop groups visibility & positions
-    if (propSatay) window.gsap.set(propSatay, { opacity: activeMode === "explore" ? 1 : 0 });
-    if (propRooms) window.gsap.set(propRooms, { opacity: activeMode === "rooms" ? 1 : 0 });
-    if (propMatch) window.gsap.set(propMatch, { opacity: activeMode === "match" ? 1 : 0 });
-    if (propSave) window.gsap.set(propSave, { opacity: activeMode === "save" ? 1 : 0 });
-    if (propSleep) window.gsap.set(propSleep, { opacity: activeMode === "sleep" ? 1 : 0 });
-    if (propWake) window.gsap.set(propWake, { opacity: activeMode === "wake" ? 1 : 0 });
+    if (propSatay) window.gsap.set(propSatay, { opacity: effectiveMode === "explore" ? 1 : 0 });
+    if (propRooms) window.gsap.set(propRooms, { opacity: effectiveMode === "rooms" ? 1 : 0 });
+    if (propMatch) window.gsap.set(propMatch, { opacity: effectiveMode === "match" ? 1 : 0 });
+    if (propSave) window.gsap.set(propSave, { opacity: effectiveMode === "save" ? 1 : 0 });
+    if (propSleep) window.gsap.set(propSleep, { opacity: effectiveMode === "sleep" ? 1 : 0 });
+    if (propWake) window.gsap.set(propWake, { opacity: effectiveMode === "wake" ? 1 : 0 });
     if (tabGround) window.gsap.set(tabGround, { opacity: isBedMode ? 0 : 0.65 });
     if (bedBack) window.gsap.set(bedBack, { opacity: isBedMode ? 1 : 0 });
     if (bedBlanket) window.gsap.set(bedBlanket, { opacity: isBedMode ? 1 : 0, y: 0, scaleY: 1, transformOrigin: "50% 100%" });
     if (wakePaws) window.gsap.set(wakePaws, { opacity: 0, y: 0 });
-    if (steamWrap) steamWrap.style.display = activeMode === "explore" ? "flex" : "none";
+    if (steamWrap) steamWrap.style.display = effectiveMode === "explore" ? "flex" : "none";
 
     window.gsap.set(loader, { opacity: 0 });
     window.gsap.set(card, { scale: 0.88, y: 20, opacity: 0 });
@@ -613,9 +986,9 @@
     if (charRoot) window.gsap.set(charRoot, { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, transformOrigin: "50% 75%" });
     if (headGroup) window.gsap.set(headGroup, { x: 0, y: 0, rotation: 0, transformOrigin: "50% 80%" });
     if (bodyGroup) window.gsap.set(bodyGroup, { x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1, transformOrigin: "50% 0%" });
-    if (eyesOpen) window.gsap.set(eyesOpen, { opacity: activeMode === "wake" ? 0 : 1 });
+    if (eyesOpen) window.gsap.set(eyesOpen, { opacity: effectiveMode === "wake" ? 0 : 1 });
     if (eyesHappy) window.gsap.set(eyesHappy, { opacity: 0 });
-    if (eyesSleep) window.gsap.set(eyesSleep, { opacity: activeMode === "wake" ? 1 : 0 });
+    if (eyesSleep) window.gsap.set(eyesSleep, { opacity: effectiveMode === "wake" ? 1 : 0 });
     if (pupilL) window.gsap.set(pupilL, { x: 0, y: 0 });
     if (pupilR) window.gsap.set(pupilR, { x: 0, y: 0 });
     if (mouthOpen) window.gsap.set(mouthOpen, { opacity: 0, scaleY: 0.5, transformOrigin: "50% 50%" });
@@ -625,32 +998,34 @@
 
     const tl = window.gsap.timeline({
       onComplete: () => {
-        loader.classList.add("hidden");
+        if (!keepOpen) {
+          loader.classList.add("hidden");
+        }
         activePandaTl = null;
       }
     });
     activePandaTl = tl;
 
-    // 1. Entrance + Speech Bubble Pop
-    tl.to(loader, { opacity: 1, duration: 0.18, ease: "power2.out" }, 0)
-      .to(card, { scale: 1, y: 0, opacity: 1, duration: 0.34, ease: "back.out(1.7)" }, 0.02);
+    // 1. Snappy Entrance + Speech Bubble Pop (text readable by ~0.24s)
+    tl.to(loader, { opacity: 1, duration: 0.16, ease: "power2.out" }, 0)
+      .to(card, { scale: 1, y: 0, opacity: 1, duration: 0.28, ease: "back.out(1.7)" }, 0.02);
 
     if (bubble) {
-      tl.to(bubble, { scale: 1, y: 0, opacity: 1, duration: 0.34, ease: "back.out(1.9)" }, 0.08);
+      tl.to(bubble, { scale: 1, y: 0, opacity: 1, duration: 0.28, ease: "back.out(1.8)" }, 0.05);
     }
 
     if (auraRing) {
       tl.fromTo(
         auraRing,
         { scale: 0.85, opacity: 0.25 },
-        { scale: 1.15, opacity: 0.78, duration: 0.55, yoyo: true, repeat: 1, ease: "sine.inOut" },
+        { scale: 1.15, opacity: 0.78, duration: 0.65, yoyo: true, repeat: 2, ease: "sine.inOut" },
         0.1
       );
     }
 
-    // 2. Mode-Specific Pixel Choreography
-    if (activeMode === "explore") {
-      const satayArm = document.getElementById("panda-satay-arm");
+    // 2. Mode-Specific Pixel Choreography (spans full ~1.5s readable hold)
+    if (effectiveMode === "explore") {
+      const satayArm = loader.querySelector("#panda-satay-arm, [data-panda-satay-arm]");
       const sparkles = loader.querySelectorAll(".satay-sparkle");
       if (satayArm) window.gsap.set(satayArm, { y: 4, rotation: -8, transformOrigin: "50% 75%" });
       window.gsap.set(sparkles, { scale: 0.2, opacity: 0 });
@@ -659,30 +1034,33 @@
         tl.fromTo(
           steamBars,
           { y: 6, opacity: 0 },
-          { y: -12, opacity: 0.9, duration: 0.48, stagger: 0.09, yoyo: true, repeat: 1, ease: "sine.inOut" },
+          { y: -12, opacity: 0.9, duration: 0.45, stagger: 0.08, yoyo: true, repeat: 3, ease: "sine.inOut" },
           0.1
         );
       }
       if (satayArm) {
-        tl.to(satayArm, { y: 7, rotation: 10, duration: 0.18, ease: "power2.inOut" }, 0.16)
-          .to(satayArm, { y: -6, rotation: -6, duration: 0.24, ease: "back.out(1.8)" }, 0.34)
-          .to(satayArm, { y: -2, rotation: 3, duration: 0.16, yoyo: true, repeat: 2, ease: "sine.inOut" }, 0.58);
+        tl.to(satayArm, { y: 7, rotation: 10, duration: 0.18, ease: "power2.inOut" }, 0.14)
+          .to(satayArm, { y: -6, rotation: -6, duration: 0.24, ease: "back.out(1.8)" }, 0.32)
+          .to(satayArm, { y: -2, rotation: 3, duration: 0.18, yoyo: true, repeat: 5, ease: "sine.inOut" }, 0.56);
       }
       if (svg) {
-        tl.to(svg, { scaleY: 0.95, scaleX: 1.04, y: 2, duration: 0.14, ease: "power1.inOut" }, 0.38)
-          .to(svg, { scaleY: 1.03, scaleX: 0.98, y: -4, duration: 0.16, ease: "back.out(2)" }, 0.52)
-          .to(svg, { scaleY: 1, scaleX: 1, y: 0, duration: 0.18, ease: "power2.out" }, 0.68);
+        tl.to(svg, { scaleY: 0.95, scaleX: 1.04, y: 2, duration: 0.14, ease: "power1.inOut" }, 0.36)
+          .to(svg, { scaleY: 1.03, scaleX: 0.98, y: -4, duration: 0.16, ease: "back.out(2)" }, 0.5)
+          .to(svg, { scaleY: 1, scaleX: 1, y: 0, duration: 0.18, ease: "power2.out" }, 0.66)
+          .to(svg, { scaleY: 0.96, scaleX: 1.03, y: 1.5, duration: 0.14, ease: "power1.inOut" }, 1.04)
+          .to(svg, { scaleY: 1.02, scaleX: 0.99, y: -3, duration: 0.16, ease: "back.out(1.8)" }, 1.18)
+          .to(svg, { scaleY: 1, scaleX: 1, y: 0, duration: 0.18, ease: "power2.out" }, 1.34);
       }
       if (earL && earR) {
-        tl.to(earL, { rotation: -10, transformOrigin: "80% 80%", duration: 0.12, yoyo: true, repeat: 3 }, 0.42)
-          .to(earR, { rotation: 10, transformOrigin: "20% 80%", duration: 0.12, yoyo: true, repeat: 3 }, 0.42);
+        tl.to(earL, { rotation: -10, transformOrigin: "80% 80%", duration: 0.14, yoyo: true, repeat: 7 }, 0.38)
+          .to(earR, { rotation: 10, transformOrigin: "20% 80%", duration: 0.14, yoyo: true, repeat: 7 }, 0.38);
       }
       if (eyesOpen && eyesHappy) {
-        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.46)
-          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.46);
+        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.44)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.44);
       }
       if (mouthOpen && mouthClosed) {
-        [0.44, 0.62, 0.8].forEach((t) => {
+        [0.42, 0.64, 0.86, 1.08, 1.3, 1.5].forEach((t) => {
           tl.to(mouthClosed, { opacity: 0, duration: 0.05 }, t)
             .to(mouthOpen, { opacity: 1, scaleY: 1.15, duration: 0.08 }, t)
             .to(mouthOpen, { opacity: 0, scaleY: 0.5, duration: 0.07 }, t + 0.09)
@@ -690,13 +1068,14 @@
         });
       }
       if (sparkles.length) {
-        tl.to(sparkles, { scale: 1.2, opacity: 1, y: -10, duration: 0.3, stagger: 0.07, ease: "power2.out" }, 0.38)
-          .to(sparkles, { opacity: 0, scale: 0.4, duration: 0.22, stagger: 0.06 }, 0.78);
+        tl.to(sparkles, { scale: 1.2, opacity: 1, y: -10, duration: 0.32, stagger: 0.07, yoyo: true, repeat: 1, ease: "power2.out" }, 0.38)
+          .to(sparkles, { scale: 1.15, opacity: 0.95, y: -12, duration: 0.3, stagger: 0.07, ease: "power2.out" }, 1.12)
+          .to(sparkles, { opacity: 0, scale: 0.4, duration: 0.22, stagger: 0.06 }, 1.48);
       }
-    } else if (activeMode === "rooms") {
+    } else if (effectiveMode === "rooms") {
       // TEAM ROOMS: Waving Team Banner + Mini Buddy Panda Hopping & High-Five Sparks!
-      const flag = document.getElementById("panda-rooms-flag");
-      const buddy = document.getElementById("panda-rooms-buddy");
+      const flag = loader.querySelector("#panda-rooms-flag");
+      const buddy = loader.querySelector("#panda-rooms-buddy");
       const sparks = loader.querySelectorAll(".room-spark");
       if (flag) window.gsap.set(flag, { rotation: -12, transformOrigin: "30% 85%" });
       if (buddy) window.gsap.set(buddy, { y: 4, opacity: 0, scale: 0.85, transformOrigin: "50% 90%" });
@@ -704,67 +1083,69 @@
 
       if (flag) {
         tl.to(flag, { rotation: 14, duration: 0.2, ease: "power2.inOut" }, 0.14)
-          .to(flag, { rotation: -12, duration: 0.18, yoyo: true, repeat: 3, ease: "sine.inOut" }, 0.34);
+          .to(flag, { rotation: -12, duration: 0.2, yoyo: true, repeat: 6, ease: "sine.inOut" }, 0.34);
       }
       if (buddy) {
         tl.to(buddy, { y: 0, opacity: 1, scale: 1, duration: 0.24, ease: "back.out(2)" }, 0.2)
-          .to(buddy, { y: -3.5, duration: 0.15, yoyo: true, repeat: 3, ease: "power1.out" }, 0.44);
+          .to(buddy, { y: -3.5, duration: 0.18, yoyo: true, repeat: 6, ease: "power1.out" }, 0.44);
       }
       if (svg) {
-        tl.to(svg, { y: -3, duration: 0.16, yoyo: true, repeat: 3, ease: "sine.inOut" }, 0.32);
+        tl.to(svg, { y: -3, duration: 0.2, yoyo: true, repeat: 5, ease: "sine.inOut" }, 0.32);
       }
       if (earL && earR) {
-        tl.to(earL, { rotation: -12, transformOrigin: "80% 80%", duration: 0.14, yoyo: true, repeat: 3 }, 0.24)
-          .to(earR, { rotation: 12, transformOrigin: "20% 80%", duration: 0.14, yoyo: true, repeat: 3 }, 0.24);
+        tl.to(earL, { rotation: -12, transformOrigin: "80% 80%", duration: 0.16, yoyo: true, repeat: 5 }, 0.24)
+          .to(earR, { rotation: 12, transformOrigin: "20% 80%", duration: 0.16, yoyo: true, repeat: 5 }, 0.24);
       }
       if (eyesOpen && eyesHappy) {
-        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.5)
-          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.5);
+        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.48)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.48);
       }
       if (sparks.length) {
-        tl.to(sparks, { scale: 1.35, opacity: 1, y: -5, duration: 0.26, stagger: 0.08, ease: "back.out(2)" }, 0.45)
-          .to(sparks, { opacity: 0, scale: 0.5, duration: 0.22 }, 0.85);
+        tl.to(sparks, { scale: 1.35, opacity: 1, y: -5, duration: 0.3, stagger: 0.08, yoyo: true, repeat: 2, ease: "back.out(2)" }, 0.45)
+          .to(sparks, { opacity: 0, scale: 0.5, duration: 0.22 }, 1.48);
       }
-    } else if (activeMode === "match") {
+    } else if (effectiveMode === "match") {
       // SMART MATCH: Sweeping Magnifier + Radar Beam + Scanning Pupils -> Match Lock Star!
-      const lens = document.getElementById("panda-match-lens");
-      const beam = document.getElementById("panda-match-beam");
-      const star = document.getElementById("panda-match-star");
+      const lens = loader.querySelector("#panda-match-lens");
+      const beam = loader.querySelector("#panda-match-beam");
+      const star = loader.querySelector("#panda-match-star");
       if (lens) window.gsap.set(lens, { x: -4, y: 2, rotation: -10, transformOrigin: "30% 70%" });
       if (beam) window.gsap.set(beam, { opacity: 0, scaleX: 0.6, transformOrigin: "0% 50%" });
       if (star) window.gsap.set(star, { scale: 0.2, opacity: 0, transformOrigin: "50% 50%" });
 
       if (pupilL && pupilR) {
-        tl.to([pupilL, pupilR], { x: 1.2, duration: 0.16, ease: "steps(2)" }, 0.18)
-          .to([pupilL, pupilR], { x: -1.1, duration: 0.2, ease: "steps(2)" }, 0.36)
-          .to([pupilL, pupilR], { x: 0.8, duration: 0.16, ease: "steps(2)" }, 0.56);
+        tl.to([pupilL, pupilR], { x: 1.2, duration: 0.2, ease: "steps(2)" }, 0.18)
+          .to([pupilL, pupilR], { x: -1.1, duration: 0.24, ease: "steps(2)" }, 0.42)
+          .to([pupilL, pupilR], { x: 1.0, duration: 0.22, ease: "steps(2)" }, 0.7)
+          .to([pupilL, pupilR], { x: 0.6, duration: 0.2, ease: "steps(2)" }, 0.98);
       }
       if (lens) {
-        tl.to(lens, { x: 2, y: -2, rotation: 8, duration: 0.26, ease: "power2.inOut" }, 0.18)
-          .to(lens, { x: -2, y: 1, rotation: -6, duration: 0.24, ease: "power2.inOut" }, 0.44)
-          .to(lens, { x: 1, y: -1, rotation: 4, duration: 0.2, ease: "back.out(1.8)" }, 0.68);
+        tl.to(lens, { x: 2, y: -2, rotation: 8, duration: 0.3, ease: "power2.inOut" }, 0.18)
+          .to(lens, { x: -2, y: 1, rotation: -6, duration: 0.3, ease: "power2.inOut" }, 0.5)
+          .to(lens, { x: 2, y: -1.5, rotation: 6, duration: 0.3, ease: "power2.inOut" }, 0.82)
+          .to(lens, { x: 1, y: -1, rotation: 4, duration: 0.24, ease: "back.out(1.8)" }, 1.16);
       }
       if (beam) {
-        tl.to(beam, { opacity: 0.9, scaleX: 1.15, duration: 0.28, yoyo: true, repeat: 1, ease: "sine.inOut" }, 0.22);
+        tl.to(beam, { opacity: 0.9, scaleX: 1.15, duration: 0.3, yoyo: true, repeat: 3, ease: "sine.inOut" }, 0.22);
       }
       if (star) {
-        tl.to(star, { scale: 1.35, opacity: 1, duration: 0.26, ease: "back.out(2.4)" }, 0.62)
-          .to(star, { scale: 1, duration: 0.18, ease: "power2.out" }, 0.88);
+        tl.to(star, { scale: 1.38, opacity: 1, duration: 0.28, ease: "back.out(2.4)" }, 0.92)
+          .to(star, { scale: 1.05, duration: 0.22, yoyo: true, repeat: 1, ease: "sine.inOut" }, 1.22);
       }
       if (eyesOpen && eyesHappy) {
-        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.66)
-          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.66);
+        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.96)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.96);
       }
       if (earL && earR) {
-        tl.to(earL, { rotation: -8, transformOrigin: "80% 80%", duration: 0.15, yoyo: true, repeat: 1 }, 0.65)
-          .to(earR, { rotation: 8, transformOrigin: "20% 80%", duration: 0.15, yoyo: true, repeat: 1 }, 0.65);
+        tl.to(earL, { rotation: -8, transformOrigin: "80% 80%", duration: 0.16, yoyo: true, repeat: 3 }, 0.92)
+          .to(earR, { rotation: 8, transformOrigin: "20% 80%", duration: 0.16, yoyo: true, repeat: 3 }, 0.92);
       }
-    } else if (activeMode === "save") {
+    } else if (effectiveMode === "save") {
       // SAVE: Hugging Golden Bookmark Star + Flipping Deadline Hourglass!
-      const star = document.getElementById("panda-save-star");
-      const hourglass = document.getElementById("panda-save-hourglass");
-      const sandTop = document.getElementById("hg-sand-top");
-      const sandBot = document.getElementById("hg-sand-bot");
+      const star = loader.querySelector("#panda-save-star");
+      const hourglass = loader.querySelector("#panda-save-hourglass");
+      const sandTop = loader.querySelector("#hg-sand-top");
+      const sandBot = loader.querySelector("#hg-sand-bot");
 
       if (star) window.gsap.set(star, { y: 2, scale: 0.9, transformOrigin: "50% 50%" });
       if (hourglass) window.gsap.set(hourglass, { rotation: 0, transformOrigin: "50% 50%" });
@@ -773,28 +1154,34 @@
 
       if (star) {
         tl.to(star, { y: -2, scale: 1.08, duration: 0.28, ease: "back.out(1.8)" }, 0.18)
-          .to(star, { y: 0, scale: 1, duration: 0.22, yoyo: true, repeat: 1, ease: "sine.inOut" }, 0.46);
+          .to(star, { y: 0, scale: 1, duration: 0.24, yoyo: true, repeat: 4, ease: "sine.inOut" }, 0.46);
       }
       if (hourglass) {
         tl.to(hourglass, { rotation: 180, duration: 0.48, ease: "power2.inOut" }, 0.22)
-          .to(hourglass, { y: -2, duration: 0.18, yoyo: true, repeat: 1, ease: "sine.inOut" }, 0.72);
+          .to(hourglass, { rotation: 360, duration: 0.48, ease: "power2.inOut" }, 0.95);
       }
       if (sandTop && sandBot) {
-        tl.to(sandTop, { scaleY: 0.15, duration: 0.38, ease: "power1.in" }, 0.25)
-          .to(sandBot, { scaleY: 1, duration: 0.4, ease: "power1.out" }, 0.25);
+        tl.to(sandTop, { scaleY: 0.15, duration: 0.4, ease: "power1.in" }, 0.25)
+          .to(sandBot, { scaleY: 1, duration: 0.42, ease: "power1.out" }, 0.25)
+          .to(sandTop, { scaleY: 1, duration: 0.08 }, 0.92)
+          .to(sandBot, { scaleY: 0.3, duration: 0.08 }, 0.92)
+          .to(sandTop, { scaleY: 0.15, duration: 0.4, ease: "power1.in" }, 1.04)
+          .to(sandBot, { scaleY: 1, duration: 0.42, ease: "power1.out" }, 1.04);
       }
       if (svg) {
-        tl.to(svg, { rotation: -3, duration: 0.22, ease: "sine.inOut" }, 0.25)
-          .to(svg, { rotation: 3, duration: 0.22, ease: "sine.inOut" }, 0.47)
-          .to(svg, { rotation: 0, duration: 0.2, ease: "power2.out" }, 0.69);
+        tl.to(svg, { rotation: -3, duration: 0.24, ease: "sine.inOut" }, 0.25)
+          .to(svg, { rotation: 3, duration: 0.24, ease: "sine.inOut" }, 0.49)
+          .to(svg, { rotation: -2.5, duration: 0.24, ease: "sine.inOut" }, 0.73)
+          .to(svg, { rotation: 2.5, duration: 0.24, ease: "sine.inOut" }, 0.97)
+          .to(svg, { rotation: 0, duration: 0.24, ease: "power2.out" }, 1.25);
       }
       if (eyesOpen && eyesHappy) {
         tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.48)
           .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.48);
       }
-    } else if (activeMode === "sleep") {
+    } else if (effectiveMode === "sleep") {
       // DARK MODE: Panda Yawns -> Lies Down onto Pillow -> Pulls Blanket Up (Only Head Visible!) -> zzZZ!
-      const moon = document.getElementById("panda-sleep-moon");
+      const moon = loader.querySelector("#panda-sleep-moon");
       const sleepStars = loader.querySelectorAll(".sleep-star");
       const zChars = loader.querySelectorAll(".panda-sleep-z");
       if (moon) window.gsap.set(moon, { y: 5, scale: 0.65, opacity: 0, transformOrigin: "50% 50%" });
@@ -856,13 +1243,13 @@
       if (zChars.length) {
         tl.to(
           zChars,
-          { y: -5, x: 2, opacity: 1, scale: 1.12, duration: 0.45, stagger: 0.11, ease: "power1.out" },
+          { y: -5, x: 2, opacity: 1, scale: 1.12, duration: 0.52, stagger: 0.12, ease: "power1.out" },
           0.58
-        ).to(zChars, { y: -10, x: 4, opacity: 0.32, duration: 0.28, stagger: 0.06 }, 1.02);
+        ).to(zChars, { y: -11, x: 4, opacity: 0.38, duration: 0.36, stagger: 0.08 }, 1.16);
       }
-    } else if (activeMode === "wake") {
+    } else if (effectiveMode === "wake") {
       // LIGHT MODE: Starts Tucked In Bed (Only Head Visible!) -> Sun Rises -> Blanket Folds Down -> Panda Pops Up & Stretches!
-      const sun = document.getElementById("panda-wake-sun");
+      const sun = loader.querySelector("#panda-wake-sun");
       const sparks = loader.querySelectorAll(".wake-spark");
       if (sun) window.gsap.set(sun, { y: 10, scale: 0.6, opacity: 0, rotation: -22, transformOrigin: "50% 50%" });
       if (charRoot) window.gsap.set(charRoot, { x: -1.5, y: 3.4, rotation: 0, scaleY: 1 });
@@ -906,44 +1293,47 @@
       if (eyesSleep && eyesOpen && eyesHappy) {
         tl.to(eyesSleep, { opacity: 0, duration: 0.1 }, 0.44)
           .to(eyesOpen, { opacity: 1, duration: 0.12 }, 0.46)
-          .to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.78)
-          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.78);
+          .to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.84)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.84);
       }
       if (earL && earR) {
-        tl.to(earL, { rotation: -12, transformOrigin: "80% 80%", duration: 0.14, yoyo: true, repeat: 2 }, 0.46)
-          .to(earR, { rotation: 12, transformOrigin: "20% 80%", duration: 0.14, yoyo: true, repeat: 2 }, 0.46);
+        tl.to(earL, { rotation: -12, transformOrigin: "80% 80%", duration: 0.14, yoyo: true, repeat: 3 }, 0.46)
+          .to(earR, { rotation: 12, transformOrigin: "20% 80%", duration: 0.14, yoyo: true, repeat: 3 }, 0.46);
       }
       if (sparks.length) {
-        tl.to(sparks, { scale: 1.35, opacity: 1, y: -4, duration: 0.32, stagger: 0.08 }, 0.48)
-          .to(sparks, { opacity: 0, duration: 0.22 }, 0.96);
+        tl.to(sparks, { scale: 1.35, opacity: 1, y: -4, duration: 0.36, stagger: 0.08 }, 0.5)
+          .to(sparks, { opacity: 0, duration: 0.24 }, 1.28);
       }
     }
 
     // Shared happy blush & floating hearts burst
-    if (blushL && blushR && activeMode !== "sleep") {
-      tl.to([blushL, blushR], { opacity: 1, scale: 1.25, duration: 0.25, yoyo: true, repeat: 1 }, 0.48);
+    if (blushL && blushR && effectiveMode !== "sleep") {
+      tl.to([blushL, blushR], { opacity: 1, scale: 1.25, duration: 0.28, yoyo: true, repeat: 2 }, 0.48);
     }
-    if (hearts.length && activeMode !== "sleep") {
+    if (hearts.length && effectiveMode !== "sleep") {
       tl.to(
         hearts,
         {
           y: -26,
           scale: 1.15,
           opacity: 1,
-          duration: 0.45,
-          stagger: 0.1,
+          duration: 0.5,
+          stagger: 0.12,
           ease: "back.out(2)"
         },
         0.52
-      ).to(hearts, { y: -38, opacity: 0, duration: 0.25, stagger: 0.08 }, 0.94);
+      ).to(hearts, { y: -40, opacity: 0, duration: 0.3, stagger: 0.08 }, 1.28);
     }
 
-    // 3. Progress bar fill & callback switch at midpoint
-    const isBed = activeMode === "sleep" || activeMode === "wake";
-    const callbackTime = isBed ? 0.62 : 0.94;
-    const exitTime = isBed ? 1.24 : 1.06;
+    // 3. Progress bar fill & ~1.5s readable hold before switching/navigating
+    const callbackTime = isBedMode ? 0.78 : Math.max(1.5, 0.18 + holdDelay);
+    const exitTime = isBedMode ? 1.58 : callbackTime + 0.12;
     if (progressBar) {
-      tl.to(progressBar, { scaleX: 1, duration: isBed ? 1.12 : 0.96, ease: "power2.inOut" }, 0.08);
+      tl.to(
+        progressBar,
+        { scaleX: 1, duration: Math.max(0.9, exitTime - 0.1), ease: "power2.inOut" },
+        0.08
+      );
     }
 
     tl.add(() => {
@@ -952,13 +1342,101 @@
       }
     }, callbackTime);
 
-    // 4. Smooth exit
-    tl.to(card, { scale: 0.94, y: -14, opacity: 0, duration: 0.24, ease: "power2.in" }, exitTime)
-      .to(loader, { opacity: 0, duration: 0.2, ease: "power2.in" }, exitTime + 0.02);
+    // 4. Smooth exit (skipped when keepOpen is true for full page navigations)
+    if (!keepOpen) {
+      tl.to(card, { scale: 0.94, y: -14, opacity: 0, duration: 0.24, ease: "power2.in" }, exitTime)
+        .to(loader, { opacity: 0, duration: 0.2, ease: "power2.in" }, exitTime + 0.02);
+    }
   }
 
-  function playPandaSatayTransition(labelText, onMidpointCallback) {
-    playPandaTransition("explore", labelText, onMidpointCallback);
+  function playPandaSatayTransition(labelText, onMidpointCallback, options = {}) {
+    playPandaTransition("explore", labelText, onMidpointCallback, options);
+  }
+
+  function navigateWithPanda(url, mode = "explore", labelText, subtitleText) {
+    if (!url || isPageNavigating) return;
+    isPageNavigating = true;
+    playPandaTransition(
+      mode,
+      labelText || "Nyam nyam... Memuat halaman",
+      () => {
+        window.location.href = url;
+      },
+      {
+        subtitle: subtitleText,
+        keepOpen: true,
+        holdDelay: 1.5
+      }
+    );
+  }
+
+  let pageLinksBound = false;
+  function initPageLinkTransitions() {
+    if (pageLinksBound) return;
+    pageLinksBound = true;
+
+    window.addEventListener("pageshow", () => {
+      isPageNavigating = false;
+      clearTimeout(fallbackPandaTimer);
+      const nativeLoader = document.getElementById("panda-loader");
+      const fallbackLoader = document.getElementById("sinfo-fallback-panda-loader");
+      if (nativeLoader) {
+        nativeLoader.classList.add("hidden");
+        nativeLoader.classList.remove("panda-css-animate");
+      }
+      if (fallbackLoader) {
+        fallbackLoader.classList.add("hidden");
+        fallbackLoader.classList.remove("panda-css-animate");
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (e.defaultPrevented) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+      const anchor = e.target && typeof e.target.closest === "function" ? e.target.closest("a[href]") : null;
+      if (!anchor) return;
+      if (anchor.hasAttribute("download")) return;
+      const targetAttr = (anchor.getAttribute("target") || "").toLowerCase();
+      if (targetAttr && targetAttr !== "_self") return;
+
+      const rawHref = (anchor.getAttribute("href") || "").trim();
+      if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("mailto:") || rawHref.startsWith("tel:") || rawHref.startsWith("javascript:")) {
+        return;
+      }
+
+      let resolved;
+      try {
+        resolved = new URL(rawHref, window.location.href);
+      } catch (_err) {
+        return;
+      }
+
+      if (resolved.origin !== window.location.origin) return;
+      // Same page hash-only jump should stay normal smooth scroll
+      if (resolved.pathname === window.location.pathname && resolved.search === window.location.search) {
+        return;
+      }
+
+      e.preventDefault();
+
+      const destPath = resolved.pathname.toLowerCase();
+      let mode = "explore";
+      let title = "Nyam nyam... Membuka Halaman";
+      let sub = "Lagi makan sate sambil menyiapkan halaman tujuanmu...";
+
+      if (destPath.includes("claudeholic")) {
+        mode = "explore";
+        title = "Nyam nyam... Mengenal Tim Claude Holic";
+        sub = "Lagi makan sate sambil menuju halaman tim kreator di balik SI INFO!";
+      } else if (destPath.endsWith("/") || destPath.endsWith("/index.html") || destPath.includes("index.html")) {
+        mode = "explore";
+        title = "Nyam nyam... Menuju SI INFO";
+        sub = "Lagi makan sate sambil menyiapkan ruang peluang & kolaborasi mahasiswa!";
+      }
+
+      navigateWithPanda(resolved.href, mode, title, sub);
+    });
   }
 
   // -------------------------------------------------------------------
@@ -1396,6 +1874,8 @@
     initHeroPandaCompanion,
     playPandaTransition,
     playPandaSatayTransition,
+    navigateWithPanda,
+    initPageLinkTransitions,
     initOppOtherPinnedScroll,
     destroyOppOtherPinnedScroll,
     refreshScrollTrigger: () => {
@@ -1403,4 +1883,10 @@
       if (hasScrollTrigger()) window.ScrollTrigger.refresh();
     }
   };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initPageLinkTransitions);
+  } else {
+    initPageLinkTransitions();
+  }
 })();

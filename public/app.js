@@ -395,10 +395,11 @@ function initPixelStars() {
 // =====================================================================
 // 2. MULTI-MODE PIXEL PANDA LOADING TRANSITION
 // =====================================================================
-function triggerPandaTransition(modeOrLabel, labelOrCb, maybeCb) {
+function triggerPandaTransition(modeOrLabel, labelOrCb, maybeCb, maybeOpts) {
   let mode = "explore";
   let labelText = modeOrLabel;
   let callback = labelOrCb;
+  let options = maybeOpts || {};
 
   if (typeof maybeCb === "function" || (typeof labelOrCb === "string" && !maybeCb)) {
     mode = modeOrLabel || "explore";
@@ -407,22 +408,24 @@ function triggerPandaTransition(modeOrLabel, labelOrCb, maybeCb) {
   }
 
   if (window.SinfoMotion && typeof window.SinfoMotion.playPandaTransition === "function") {
-    window.SinfoMotion.playPandaTransition(mode, labelText, callback);
+    window.SinfoMotion.playPandaTransition(mode, labelText, callback, options);
     return;
   }
   if (window.SinfoMotion && typeof window.SinfoMotion.playPandaSatayTransition === "function") {
-    window.SinfoMotion.playPandaSatayTransition(labelText, callback);
+    window.SinfoMotion.playPandaSatayTransition(labelText, callback, options);
     return;
   }
   const loader = document.getElementById("panda-loader");
   const label = document.getElementById("panda-loader-label");
+  const subLabel = document.getElementById("panda-loader-sub");
   if (label) label.textContent = labelText || "Memuat ruang...";
+  if (subLabel && options.subtitle) subLabel.textContent = options.subtitle;
   if (loader) loader.classList.remove("hidden");
 
   setTimeout(() => {
     if (typeof callback === "function") callback();
-    if (loader) loader.classList.add("hidden");
-  }, 680);
+    if (loader && !options.keepOpen) loader.classList.add("hidden");
+  }, 1550);
 }
 
 // =====================================================================
@@ -665,6 +668,9 @@ function switchTab(tabName, withLoader = true) {
     if (tabName !== "opp-detail" && window.SinfoMotion) {
       if (typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
         window.SinfoMotion.destroyOppOtherPinnedScroll();
+      }
+      if (typeof window.SinfoMotion.scrollToTopImmediate === "function") {
+        window.SinfoMotion.scrollToTopImmediate();
       }
       if (typeof window.SinfoMotion.refreshScrollTrigger === "function") {
         requestAnimationFrame(() => window.SinfoMotion.refreshScrollTrigger());
@@ -1773,7 +1779,7 @@ function renderProfile() {
     saveUserSession();
     syncNavbarAuthUI();
     showToast("Kamu telah keluar dari akun.");
-    switchTab("explore", false);
+    switchTab("explore", true);
   });
 }
 
@@ -2720,219 +2726,232 @@ function openOpportunityDetailPage(opp, opts = {}) {
   const container = document.getElementById("opp-detail-page-container");
   if (!container) return;
 
-  hideRoomHoverPopoutImmediate();
-  if (window.SinfoMotion && typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
-    window.SinfoMotion.destroyOppOtherPinnedScroll();
-  }
+  const renderDetailPageNow = () => {
+    hideRoomHoverPopoutImmediate();
+    if (window.SinfoMotion && typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
+      window.SinfoMotion.destroyOppOtherPinnedScroll();
+    }
 
-  if (state.activeTab !== "opp-detail") {
-    state.returnTab = ["explore", "rooms", "match", "save"].includes(state.activeTab)
-      ? state.activeTab
-      : "explore";
-  }
-  state.selectedOppId = opp.id;
+    if (state.activeTab !== "opp-detail") {
+      state.returnTab = ["explore", "rooms", "match", "save"].includes(state.activeTab)
+        ? state.activeTab
+        : "explore";
+    }
+    state.selectedOppId = opp.id;
 
-  const heroView = document.getElementById("hero-view");
-  const dashView = document.getElementById("dashboard-view");
-  if (heroView && dashView && dashView.classList.contains("hidden")) {
-    heroView.classList.add("hidden");
-    dashView.classList.remove("hidden");
-    document.body.classList.add("dashboard-active");
-  }
+    const heroView = document.getElementById("hero-view");
+    const dashView = document.getElementById("dashboard-view");
+    if (heroView && dashView && dashView.classList.contains("hidden")) {
+      heroView.classList.add("hidden");
+      dashView.classList.remove("hidden");
+      document.body.classList.add("dashboard-active");
+    }
 
-  const isSaved = state.savedIds.has(opp.id);
-  const { extraOpeners, html: roomsHTML } = buildOppRoomsHTML(opp);
-  const otherOpps = state.opportunities.filter((o) => o.id !== opp.id);
+    const isSaved = state.savedIds.has(opp.id);
+    const { extraOpeners, html: roomsHTML } = buildOppRoomsHTML(opp);
+    const otherOpps = state.opportunities.filter((o) => o.id !== opp.id);
 
-  const otherCardsHTML = otherOpps
-    .map((other) => {
-      const { activeRooms: oRooms, extraOpeners: oOpeners } = getRoomEntriesForOpp(other);
-      const openersCount = oRooms.length + oOpeners.length;
-      const previewBenefits = (other.benefits || []).slice(0, 2);
-      return `
-        <article class="opp-other-card" data-other-opp-id="${escapeHTML(other.id)}" tabindex="0" role="button" aria-label="Buka info ${escapeHTML(other.title)}">
-          <div class="opp-other-card-top">
-            <span class="cat-kicker ${getCategoryClass(other.category)}">${escapeHTML(other.category)}</span>
-            <span class="opp-other-hover-badge">Sedang Disorot ✦</span>
-          </div>
-          <h4 class="opp-other-card-title">${escapeHTML(other.title)}</h4>
-          <p class="opp-other-card-org">${escapeHTML(other.organizer)} · ${escapeHTML(other.format)}</p>
-          <ul class="opp-other-card-benefits">
-            ${previewBenefits.map((b) => `<li>${escapeHTML(b)}</li>`).join("")}
-          </ul>
-          <div class="opp-other-card-foot">
-            <span class="opp-other-card-rooms">👥 ${openersCount} Room Terbuka</span>
-            <span class="opp-other-card-cta">Lihat Info →</span>
-          </div>
-        </article>
-      `;
-    })
-    .join("");
-
-  container.innerHTML = `
-    <div class="opp-detail-page-topbar">
-      <button type="button" id="opp-page-back-btn" class="btn-opp-back">
-        <span aria-hidden="true">←</span>
-        <span>Back ke Beranda</span>
-      </button>
-      <div class="opp-page-breadcrumb">
-        <span>Explore</span>
-        <span aria-hidden="true">/</span>
-        <span class="cat-kicker ${getCategoryClass(opp.category)}">${escapeHTML(opp.category)}</span>
-      </div>
-    </div>
-
-    <article class="opp-detail-page-hero">
-      <div class="opp-detail-top-bar" style="padding-right:0;">
-        <div class="card-meta-line" style="margin-bottom:0;">
-          <span class="cat-kicker ${getCategoryClass(opp.category)}">${escapeHTML(opp.category)}</span>
-          <span class="meta-sep" aria-hidden="true">·</span>
-          <span class="format-text">${escapeHTML(opp.format)}</span>
-        </div>
-        <div class="deadline-counter-box">
-          <span class="deadline-caption">Sisa Waktu Daftar</span>
-          <span class="deadline-timer" data-deadline="${opp.deadline}">${formatCountdown(opp.deadline)}</span>
-        </div>
-      </div>
-
-      <h1 class="opp-detail-page-title" data-tab-heading>${escapeHTML(opp.title)}</h1>
-      <p class="opp-detail-organizer">Penyelenggara: <strong>${escapeHTML(opp.organizer)}</strong></p>
-
-      <div class="benefits-section">
-        <p class="benefits-label">Apa yang didapat</p>
-        <ul class="benefits-list">
-          ${(opp.benefits || []).map((b) => `<li>${escapeHTML(b)}</li>`).join("")}
-        </ul>
-      </div>
-
-      <div class="opp-detail-actions">
-        <button type="button" class="btn-save-card ${isSaved ? "saved" : ""}" id="detail-btn-save">
-          ${isSaved ? "★ Tersimpan" : "☆ Save Info Ini"}
-        </button>
-        <button type="button" class="btn-primary-indigo" id="detail-btn-create-room">+ Buka Room Baru</button>
-      </div>
-    </article>
-
-    <section class="opp-detail-rooms-section opp-detail-rooms-panel" id="opp-detail-rooms-section">
-      ${roomsHTML}
-    </section>
-
-    ${
-      otherOpps.length
-        ? `
-      <section id="opp-other-pinned-section" class="opp-other-pinned-section" aria-label="Lomba-Lomba Lainnya">
-        <div class="opp-other-pinned-stage">
-          <div class="opp-other-head">
-            <div>
-              <span class="opp-other-kicker">Lanjutkan Eksplorasi</span>
-              <h3 class="opp-other-heading">Info Lomba &amp; Kegiatan Lainnya</h3>
-              <p class="opp-other-sub">Section terkunci saat kamu scroll — terus gulir ke bawah atau klik panah untuk menggeser kartu secara horizontal.</p>
+    const otherCardsHTML = otherOpps
+      .map((other) => {
+        const { activeRooms: oRooms, extraOpeners: oOpeners } = getRoomEntriesForOpp(other);
+        const openersCount = oRooms.length + oOpeners.length;
+        const previewBenefits = (other.benefits || []).slice(0, 2);
+        return `
+          <article class="opp-other-card" data-other-opp-id="${escapeHTML(other.id)}" tabindex="0" role="button" aria-label="Buka info ${escapeHTML(other.title)}">
+            <div class="opp-other-card-top">
+              <span class="cat-kicker ${getCategoryClass(other.category)}">${escapeHTML(other.category)}</span>
+              <span class="opp-other-hover-badge">Sedang Disorot ✦</span>
             </div>
-            <div class="opp-other-controls-cluster">
-              <div class="opp-other-nav-btns">
-                <button type="button" id="opp-other-prev-btn" class="opp-other-arrow-btn" aria-label="Kartu sebelumnya">←</button>
-                <button type="button" id="opp-other-next-btn" class="opp-other-arrow-btn" aria-label="Kartu berikutnya">→</button>
+            <h4 class="opp-other-card-title">${escapeHTML(other.title)}</h4>
+            <p class="opp-other-card-org">${escapeHTML(other.organizer)} · ${escapeHTML(other.format)}</p>
+            <ul class="opp-other-card-benefits">
+              ${previewBenefits.map((b) => `<li>${escapeHTML(b)}</li>`).join("")}
+            </ul>
+            <div class="opp-other-card-foot">
+              <span class="opp-other-card-rooms">👥 ${openersCount} Room Terbuka</span>
+              <span class="opp-other-card-cta">Lihat Info →</span>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    container.innerHTML = `
+      <div class="opp-detail-page-topbar">
+        <button type="button" id="opp-page-back-btn" class="btn-opp-back">
+          <span aria-hidden="true">←</span>
+          <span>Back ke Beranda</span>
+        </button>
+        <div class="opp-page-breadcrumb">
+          <span>Explore</span>
+          <span aria-hidden="true">/</span>
+          <span class="cat-kicker ${getCategoryClass(opp.category)}">${escapeHTML(opp.category)}</span>
+        </div>
+      </div>
+
+      <article class="opp-detail-page-hero">
+        <div class="opp-detail-top-bar" style="padding-right:0;">
+          <div class="card-meta-line" style="margin-bottom:0;">
+            <span class="cat-kicker ${getCategoryClass(opp.category)}">${escapeHTML(opp.category)}</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span class="format-text">${escapeHTML(opp.format)}</span>
+          </div>
+          <div class="deadline-counter-box">
+            <span class="deadline-caption">Sisa Waktu Daftar</span>
+            <span class="deadline-timer" data-deadline="${opp.deadline}">${formatCountdown(opp.deadline)}</span>
+          </div>
+        </div>
+
+        <h1 class="opp-detail-page-title" data-tab-heading>${escapeHTML(opp.title)}</h1>
+        <p class="opp-detail-organizer">Penyelenggara: <strong>${escapeHTML(opp.organizer)}</strong></p>
+
+        <div class="benefits-section">
+          <p class="benefits-label">Apa yang didapat</p>
+          <ul class="benefits-list">
+            ${(opp.benefits || []).map((b) => `<li>${escapeHTML(b)}</li>`).join("")}
+          </ul>
+        </div>
+
+        <div class="opp-detail-actions">
+          <button type="button" class="btn-save-card ${isSaved ? "saved" : ""}" id="detail-btn-save">
+            ${isSaved ? "★ Tersimpan" : "☆ Save Info Ini"}
+          </button>
+          <button type="button" class="btn-primary-indigo" id="detail-btn-create-room">+ Buka Room Baru</button>
+        </div>
+      </article>
+
+      <section class="opp-detail-rooms-section opp-detail-rooms-panel" id="opp-detail-rooms-section">
+        ${roomsHTML}
+      </section>
+
+      ${
+        otherOpps.length
+          ? `
+        <section id="opp-other-pinned-section" class="opp-other-pinned-section" aria-label="Lomba-Lomba Lainnya">
+          <div class="opp-other-pinned-stage">
+            <div class="opp-other-head">
+              <div>
+                <span class="opp-other-kicker">Lanjutkan Eksplorasi</span>
+                <h3 class="opp-other-heading">Info Lomba &amp; Kegiatan Lainnya</h3>
+                <p class="opp-other-sub">Section terkunci saat kamu scroll — terus gulir ke bawah atau klik panah untuk menggeser kartu secara horizontal.</p>
               </div>
-              <div class="opp-other-progress-wrap">
-                <span id="opp-other-active-counter" class="opp-other-counter">1 / ${otherOpps.length}</span>
-                <div class="opp-other-progress-track">
-                  <div id="opp-other-progress-fill" class="opp-other-progress-fill"></div>
+              <div class="opp-other-controls-cluster">
+                <div class="opp-other-nav-btns">
+                  <button type="button" id="opp-other-prev-btn" class="opp-other-arrow-btn" aria-label="Kartu sebelumnya">←</button>
+                  <button type="button" id="opp-other-next-btn" class="opp-other-arrow-btn" aria-label="Kartu berikutnya">→</button>
+                </div>
+                <div class="opp-other-progress-wrap">
+                  <span id="opp-other-active-counter" class="opp-other-counter">1 / ${otherOpps.length}</span>
+                  <div class="opp-other-progress-track">
+                    <div id="opp-other-progress-fill" class="opp-other-progress-fill"></div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <div class="opp-other-viewport" id="opp-other-viewport">
-            <div class="opp-other-track" id="opp-other-track">
-              ${otherCardsHTML}
+            <div class="opp-other-viewport" id="opp-other-viewport">
+              <div class="opp-other-track" id="opp-other-track">
+                ${otherCardsHTML}
+              </div>
+            </div>
+
+            <div class="opp-other-stage-foot">
+              <div class="opp-other-dots" id="opp-other-dots" role="tablist" aria-label="Pilih kartu peluang">
+                ${otherOpps
+                  .map(
+                    (other, idx) =>
+                      `<button type="button" class="opp-other-dot ${idx === 0 ? "active" : ""}" data-opp-dot-idx="${idx}" aria-label="${escapeHTML(other.title)}" title="${escapeHTML(other.title)}"></button>`
+                  )
+                  .join("")}
+              </div>
+              <span class="opp-other-scroll-hint">Scroll ke bawah untuk menggeser →</span>
             </div>
           </div>
+        </section>
+        `
+          : ""
+      }
+    `;
 
-          <div class="opp-other-stage-foot">
-            <div class="opp-other-dots" id="opp-other-dots" role="tablist" aria-label="Pilih kartu peluang">
-              ${otherOpps
-                .map(
-                  (other, idx) =>
-                    `<button type="button" class="opp-other-dot ${idx === 0 ? "active" : ""}" data-opp-dot-idx="${idx}" aria-label="${escapeHTML(other.title)}" title="${escapeHTML(other.title)}"></button>`
-                )
-                .join("")}
-            </div>
-            <span class="opp-other-scroll-hint">Scroll ke bawah untuk menggeser →</span>
-          </div>
-        </div>
-      </section>
-      `
-        : ""
-    }
-  `;
+    switchTab("opp-detail", false);
 
-  switchTab("opp-detail", false);
-
-  if (opts.scrollToRooms) {
-    requestAnimationFrame(() => {
-      document.getElementById("opp-detail-rooms-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  } else if (window.SinfoMotion && typeof window.SinfoMotion.scrollToTopImmediate === "function") {
-    window.SinfoMotion.scrollToTopImmediate();
-  }
-
-  // Bind Topbar Back to Beranda
-  document.getElementById("opp-page-back-btn")?.addEventListener("click", () => {
-    const backTarget = state.returnTab || "explore";
-    switchTab(backTarget, false);
-    if (window.SinfoMotion && typeof window.SinfoMotion.scrollToTopImmediate === "function") {
+    if (opts.scrollToRooms) {
+      requestAnimationFrame(() => {
+        document.getElementById("opp-detail-rooms-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    } else if (window.SinfoMotion && typeof window.SinfoMotion.scrollToTopImmediate === "function") {
       window.SinfoMotion.scrollToTopImmediate();
     }
-  });
 
-  // Bind Hero Actions
-  document.getElementById("detail-btn-save")?.addEventListener("click", (e) => {
-    const btn = e.currentTarget;
-    requireAuth("Masuk dengan Google untuk menyimpan informasi kegiatan ke daftar Save.", () => {
-      if (state.savedIds.has(opp.id)) {
-        state.savedIds.delete(opp.id);
-        btn.classList.remove("saved");
-        btn.textContent = "☆ Save Info Ini";
-        showToast("Dihapus dari daftar Save.");
-      } else {
-        state.savedIds.add(opp.id);
-        btn.classList.add("saved");
-        btn.textContent = "★ Tersimpan";
-        showToast("Berhasil disimpan ke daftar Save!");
-      }
-      syncUserToServer();
-      syncNavbarAuthUI();
+    // Bind Topbar Back to Beranda
+    document.getElementById("opp-page-back-btn")?.addEventListener("click", () => {
+      const backTarget = state.returnTab || "explore";
+      switchTab(backTarget, true);
     });
-  });
 
-  document.getElementById("detail-btn-create-room")?.addEventListener("click", () => {
-    requireAuth("Masuk dengan Google untuk membuka Team Room baru.", () => {
-      openCreateRoomModal(opp);
+    // Bind Hero Actions
+    document.getElementById("detail-btn-save")?.addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      requireAuth("Masuk dengan Google untuk menyimpan informasi kegiatan ke daftar Save.", () => {
+        if (state.savedIds.has(opp.id)) {
+          state.savedIds.delete(opp.id);
+          btn.classList.remove("saved");
+          btn.textContent = "☆ Save Info Ini";
+          showToast("Dihapus dari daftar Save.");
+        } else {
+          state.savedIds.add(opp.id);
+          btn.classList.add("saved");
+          btn.textContent = "★ Tersimpan";
+          showToast("Berhasil disimpan ke daftar Save!");
+        }
+        syncUserToServer();
+        syncNavbarAuthUI();
+      });
     });
-  });
 
-  bindOppRoomsSectionEvents(opp, extraOpeners);
-
-  // Bind clicking any other competition card in the pinned horizontal deck
-  container.querySelectorAll("[data-other-opp-id]").forEach((cardEl) => {
-    const openTarget = () => {
-      const targetOpp = state.opportunities.find((o) => o.id === cardEl.dataset.otherOppId);
-      if (targetOpp) openOpportunityDetailPage(targetOpp);
-    };
-    cardEl.addEventListener("click", openTarget);
-    cardEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        openTarget();
-      }
+    document.getElementById("detail-btn-create-room")?.addEventListener("click", () => {
+      requireAuth("Masuk dengan Google untuk membuka Team Room baru.", () => {
+        openCreateRoomModal(opp);
+      });
     });
-  });
 
-  if (otherOpps.length && window.SinfoMotion && typeof window.SinfoMotion.initOppOtherPinnedScroll === "function") {
-    requestAnimationFrame(() => {
-      window.SinfoMotion.initOppOtherPinnedScroll();
+    bindOppRoomsSectionEvents(opp, extraOpeners);
+
+    // Bind clicking any other competition card in the pinned horizontal deck
+    container.querySelectorAll("[data-other-opp-id]").forEach((cardEl) => {
+      const openTarget = () => {
+        const targetOpp = state.opportunities.find((o) => o.id === cardEl.dataset.otherOppId);
+        if (targetOpp) openOpportunityDetailPage(targetOpp);
+      };
+      cardEl.addEventListener("click", openTarget);
+      cardEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openTarget();
+        }
+      });
     });
+
+    if (otherOpps.length && window.SinfoMotion && typeof window.SinfoMotion.initOppOtherPinnedScroll === "function") {
+      requestAnimationFrame(() => {
+        window.SinfoMotion.initOppOtherPinnedScroll();
+      });
+    }
+  };
+
+  if (opts.withLoader === false) {
+    renderDetailPageNow();
+    return;
   }
+
+  const shortOppTitle = opp.title.length > 56 ? `${opp.title.slice(0, 53)}...` : opp.title;
+  const loaderMode = opts.scrollToRooms ? "rooms" : "explore";
+  const loaderLabel = opts.scrollToRooms
+    ? "Mengibarkan bendera... Membuka Daftar Room"
+    : "Nyam nyam... Membuka Detail Kegiatan";
+  triggerPandaTransition(loaderMode, loaderLabel, renderDetailPageNow, {
+    subtitle: `Menyiapkan info lengkap & room tim untuk ${shortOppTitle}`
+  });
 }
 
 function openOpportunityDetailModal(opp, opts = {}) {
@@ -3426,22 +3445,33 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Hero "Masuk dengan Google" button
   document.getElementById("hero-google-btn").addEventListener("click", () => {
-    state.pendingPostLoginAction = () => enterDashboard("Semua", "explore");
+    state.pendingPostLoginAction = () => {
+      triggerPandaTransition("explore", "Nyam nyam... Menyiapkan Beranda SI INFO", () => {
+        enterDashboard("Semua", "explore");
+      });
+    };
     openModal("modal-google-login");
   });
 
   // Dashboard Brand -> Back to Hero
   document.getElementById("dash-brand-btn").addEventListener("click", () => {
-    if (window.SinfoMotion && typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
-      window.SinfoMotion.destroyOppOtherPinnedScroll();
-    }
-    document.getElementById("dashboard-view").classList.add("hidden");
-    document.getElementById("hero-view").classList.remove("hidden");
-    document.body.classList.remove("dashboard-active");
-    if (window.SinfoMotion) {
-      window.SinfoMotion.scrollToTopImmediate();
-      window.SinfoMotion.refreshScrollTrigger();
-    }
+    triggerPandaTransition(
+      "explore",
+      "Nyam nyam... Kembali ke Halaman Utama",
+      () => {
+        if (window.SinfoMotion && typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
+          window.SinfoMotion.destroyOppOtherPinnedScroll();
+        }
+        document.getElementById("dashboard-view").classList.add("hidden");
+        document.getElementById("hero-view").classList.remove("hidden");
+        document.body.classList.remove("dashboard-active");
+        if (window.SinfoMotion) {
+          window.SinfoMotion.scrollToTopImmediate();
+          window.SinfoMotion.refreshScrollTrigger();
+        }
+      },
+      { subtitle: "Lagi makan sate sambil membawamu kembali ke beranda awal SI INFO..." }
+    );
   });
 
   // Dashboard Navigation Tabs

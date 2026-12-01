@@ -1726,6 +1726,151 @@ html.light .profile-photo-remove-btn:hover {
   transform: scaleX(0);
 }
 
+/* Pure-CSS Fallback Animations (when offline / GSAP unavailable) */
+@keyframes pandaCssSatayArm {
+  0%, 100% { transform: translateY(3px) rotate(-6deg); }
+  20% { transform: translateY(6px) rotate(8deg); }
+  42% { transform: translateY(-5px) rotate(-5deg); }
+  58% { transform: translateY(-1px) rotate(3deg); }
+  74% { transform: translateY(-5px) rotate(-4deg); }
+  88% { transform: translateY(-1px) rotate(2deg); }
+}
+
+@keyframes pandaCssMouthOpen {
+  0%, 18%, 34%, 52%, 70%, 88%, 100% { opacity: 0; }
+  24%, 42%, 60%, 78% { opacity: 1; }
+}
+
+@keyframes pandaCssMouthClosed {
+  0%, 18%, 34%, 52%, 70%, 88%, 100% { opacity: 1; }
+  24%, 42%, 60%, 78% { opacity: 0; }
+}
+
+@keyframes pandaCssBounce {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  28% { transform: translateY(2px) scale(1.03, 0.96); }
+  48% { transform: translateY(-4px) scale(0.98, 1.03); }
+  72% { transform: translateY(1px) scale(1.02, 0.97); }
+}
+
+@keyframes pandaCssEarL {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-10deg); }
+}
+
+@keyframes pandaCssEarR {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(10deg); }
+}
+
+@keyframes pandaCssSteam {
+  0% { transform: translateY(5px); opacity: 0; }
+  50% { transform: translateY(-10px); opacity: 0.9; }
+  100% { transform: translateY(-15px); opacity: 0; }
+}
+
+@keyframes pandaCssHeart {
+  0% { transform: translateY(6px) scale(0.5); opacity: 0; }
+  45% { transform: translateY(-16px) scale(1.1); opacity: 1; }
+  100% { transform: translateY(-30px) scale(0.8); opacity: 0; }
+}
+
+@keyframes pandaCssProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes pandaCssFlagWave {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(12deg); }
+}
+
+@keyframes pandaCssLensScan {
+  0%, 100% { transform: translate(-2px, 1px) rotate(-6deg); }
+  50% { transform: translate(2px, -2px) rotate(6deg); }
+}
+
+@keyframes pandaCssHourglass {
+  0% { transform: rotate(0deg); }
+  45%, 55% { transform: rotate(180deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.panda-loader.panda-css-animate .panda-pixel-svg {
+  animation: pandaCssBounce 0.78s ease-in-out infinite;
+}
+
+.panda-loader.panda-css-animate #panda-satay-arm {
+  transform-box: fill-box;
+  transform-origin: 50% 75%;
+  animation: pandaCssSatayArm 1.05s ease-in-out infinite;
+}
+
+.panda-loader.panda-css-animate #panda-mouth-open {
+  animation: pandaCssMouthOpen 0.95s steps(1) infinite;
+}
+
+.panda-loader.panda-css-animate #panda-mouth-closed {
+  animation: pandaCssMouthClosed 0.95s steps(1) infinite;
+}
+
+.panda-loader.panda-css-animate #panda-eyes-open {
+  opacity: 0 !important;
+}
+
+.panda-loader.panda-css-animate #panda-eyes-happy {
+  opacity: 1 !important;
+}
+
+.panda-loader.panda-css-animate #panda-ear-l {
+  transform-box: fill-box;
+  transform-origin: 80% 80%;
+  animation: pandaCssEarL 0.36s ease-in-out infinite;
+}
+
+.panda-loader.panda-css-animate #panda-ear-r {
+  transform-box: fill-box;
+  transform-origin: 20% 80%;
+  animation: pandaCssEarR 0.36s ease-in-out infinite;
+}
+
+.panda-loader.panda-css-animate .satay-steam span {
+  animation: pandaCssSteam 0.9s ease-in-out infinite;
+}
+
+.panda-loader.panda-css-animate .satay-steam span:nth-child(2) { animation-delay: 0.16s; }
+.panda-loader.panda-css-animate .satay-steam span:nth-child(3) { animation-delay: 0.32s; }
+
+.panda-loader.panda-css-animate .panda-heart-pop {
+  animation: pandaCssHeart 1.15s ease-out infinite;
+}
+
+.panda-loader.panda-css-animate .panda-heart-pop:nth-child(2) { animation-delay: 0.22s; }
+.panda-loader.panda-css-animate .panda-heart-pop:nth-child(3) { animation-delay: 0.44s; }
+
+.panda-loader.panda-css-animate #panda-rooms-flag {
+  transform-box: fill-box;
+  transform-origin: 30% 85%;
+  animation: pandaCssFlagWave 0.55s ease-in-out infinite;
+}
+
+.panda-loader.panda-css-animate #panda-match-lens {
+  transform-box: fill-box;
+  transform-origin: 30% 70%;
+  animation: pandaCssLensScan 0.7s ease-in-out infinite;
+}
+
+.panda-loader.panda-css-animate #panda-save-hourglass {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: pandaCssHourglass 1.4s ease-in-out infinite;
+}
+
+.panda-loader.panda-css-animate .panda-progress-fill {
+  transform-origin: 0% 50%;
+  animation: pandaCssProgress var(--panda-hold, 1.5s) ease-in-out forwards;
+}
+
 /* =========================================================
    DARK GLASS MODALS & TOAST
    ========================================================= */

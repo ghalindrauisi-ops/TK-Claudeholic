@@ -233,9 +233,9 @@
 
       tl.add(() => {
         if (typeof onMidpoint === "function") onMidpoint();
-      }, 0.62);
+      }, 0.78);
 
-      tl.to(overlay, { opacity: 0, duration: 0.24 }, 1.24);
+      tl.to(overlay, { opacity: 0, duration: 0.24 }, 1.58);
       return;
     }
 
@@ -245,14 +245,14 @@
     });
     setTimeout(() => {
       if (typeof onMidpoint === "function") onMidpoint();
-    }, 520);
+    }, 780);
     setTimeout(() => {
       overlay.style.opacity = "0";
       setTimeout(() => {
         overlay.style.display = "none";
         isThemeTransitioning = false;
       }, 260);
-    }, 1250);
+    }, 1580);
   }
 
   function toggleTheme() {
@@ -276,7 +276,7 @@
       });
       setTimeout(() => {
         isThemeTransitioning = false;
-      }, 1500);
+      }, 1900);
       return;
     }
 
