@@ -1,7 +1,4 @@
-"""
-Modul verifikasi Google Auth API (Google Identity Services ID Token).
-100% gratis tanpa kartu kredit.
-"""
+
 
 from datetime import datetime, timezone
 import json
