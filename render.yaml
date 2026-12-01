@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sinfo-claudeholic
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn main:app
+    envVars:
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: ADMIN_KEY
+        sync: false
+      - key: ALLOWED_EMAIL_DOMAINS
+        value: ""

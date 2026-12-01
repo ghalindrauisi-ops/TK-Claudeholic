@@ -11,6 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
+  <!-- Google Identity Services (Google Auth API — Gratis) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
   <!-- Tailwind CSS CDN & Konfigurasi Tema Profesional -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -500,6 +503,15 @@
         <button type="button" onclick="closeModal('modal-sso')" aria-label="Tutup modal masuk SSO" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">✕</button>
       </div>
 
+      <!-- Google Sign-In (Google Identity Services API) -->
+      <div id="google-signin-section" class="space-y-2.5">
+        <div id="google-signin-btn" class="w-full flex justify-center min-h-[44px]"></div>
+        <div id="google-auth-setup-note" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs leading-relaxed">
+          <strong>Google Auth siap digunakan:</strong> Isi <code class="px-1 py-0.5 rounded bg-amber-100 font-mono">GOOGLE_CLIENT_ID</code> di file <code class="px-1 py-0.5 rounded bg-amber-100 font-mono">.env</code> (atau Environment Variable hosting) lalu restart server Flask untuk mengaktifkan tombol Login Google.
+        </div>
+        <div id="google-auth-error" class="hidden p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
+      </div>
+
       <button
         type="button"
         onclick="loginDemoSso()"
@@ -811,8 +823,7 @@
     };
   </script>
 
-  <!-- Script Data & Logika Utama -->
-  <script src="data.js"></script>
+  <!-- Script Interaksi UI (Seluruh data & logika diproses oleh backend Python Flask) -->
   <script src="script.js"></script>
 </body>
 </html>

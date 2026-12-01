@@ -86,23 +86,25 @@ function closeFeedbackModal() {
   if (modal) modal.classList.add("hidden");
 }
 
-function submitFeedbackForm(event) {
+async function submitFeedbackForm(event) {
   event.preventDefault();
   const name = document.getElementById("fb-name")?.value.trim() || "Mahasiswa";
   const message = document.getElementById("fb-message")?.value.trim();
   if (!message) return;
 
   try {
-    const existing = JSON.parse(localStorage.getItem("sinfo_feedback_list") || "[]");
-    existing.unshift({ name, message, createdAt: new Date().toISOString() });
-    localStorage.setItem("sinfo_feedback_list", JSON.stringify(existing));
+    await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, message })
+    });
   } catch (err) {
-    console.warn("Gagal menyimpan feedback lokal:", err);
+    console.warn("Gagal mengirim saran ke server Python:", err);
   }
 
   event.target.reset();
   closeFeedbackModal();
-  showCreatorToast(`Terima kasih ${name}, saranmu sudah dicatat tim ClaudeHolic!`);
+  showCreatorToast(`Terima kasih ${name}, saranmu sudah disimpan di backend Python!`);
 }
 
 document.addEventListener("DOMContentLoaded", () => {

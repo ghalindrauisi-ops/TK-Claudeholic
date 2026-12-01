@@ -6,7 +6,6 @@
  * ============================================================================
  */
 
-const STORAGE_KEY = "sinfo_kolab_state_v2";
 const VALID_VIEWS = ["beranda", "lomba", "workshop", "event", "tersimpan", "teman", "profil"];
 
 let state = {
@@ -15,6 +14,8 @@ let state = {
   posts: [],
   applicants: [],
   friendRequests: [],
+  config: { heroRollingWords: ["Lomba", "Workshop", "Event", "Kompetisi", "Kolaborasi"] },
+  stats: null,
   activeView: "beranda",
   viewingProfileId: "u-me",
   activeNotifTab: "all"
@@ -24,7 +25,7 @@ let hoverHideTimer = null;
 let rollingWordIndex = 0;
 
 // ============================================================================
-// 01. UTILITAS KEAMANAN TEKS, TOAST & COUNTDOWN
+// 01. UTILITAS UI RINGAN (Logika bisnis & data diproses di backend Python)
 // ============================================================================
 function escapeHtml(str) {
   if (str === null || str === undefined) return "";
@@ -49,27 +50,15 @@ function showToast(message) {
 }
 
 function getCountdownInfo(post) {
+  // Countdown dihitung langsung oleh sinfo_logic.py (Python)
   if (post && post.countdownInfo && post.countdownInfo.label) {
     return post.countdownInfo;
   }
-  const isoDeadline = typeof post === "string" ? post : post.deadline;
-  const target = new Date(isoDeadline).getTime();
-  const diffMs = target - Date.now();
-  if (isNaN(target)) return { label: "Segera", urgent: false };
-  if (diffMs <= 0) return { label: "Tenggat Terlewat", urgent: true };
-
-  const totalHours = Math.floor(diffMs / (1000 * 60 * 60));
-  const days = Math.floor(totalHours / 24);
-  const hours = totalHours % 24;
-  return {
-    label: days > 0 ? `${days} hari ${hours} jam lagi` : `${hours} jam lagi (Mendesak!)`,
-    urgent: totalHours <= 72
-  };
+  return { label: "Segera", urgent: false };
 }
 
 function getUserById(userId) {
   if (state.currentUser && state.currentUser.id === userId) return state.currentUser;
-  if (userId === DEFAULT_CURRENT_USER.id) return state.currentUser || DEFAULT_CURRENT_USER;
   return state.students.find((s) => s.id === userId) || null;
 }
 
@@ -81,62 +70,141 @@ function t(key, fallback) {
 }
 
 // ============================================================================
-// 02. MANAJEMEN STATE FRONTEND & PENYIMPANAN LOCALSTORAGE
+// 02. KONEKSI KE BACKEND PYTHON FLASK (/api/*) & GOOGLE AUTH API
 // ============================================================================
 function applySnapshot(snapshot) {
   if (!snapshot) return;
   state.currentUser = snapshot.currentUser || null;
-  state.students = Array.isArray(snapshot.students) ? snapshot.students : JSON.parse(JSON.stringify(INITIAL_STUDENTS));
-  state.posts = Array.isArray(snapshot.posts) ? snapshot.posts : JSON.parse(JSON.stringify(INITIAL_POSTS));
-  state.applicants = Array.isArray(snapshot.applicants) ? snapshot.applicants : JSON.parse(JSON.stringify(INITIAL_APPLICANTS));
-  state.friendRequests = Array.isArray(snapshot.friendRequests) ? snapshot.friendRequests : JSON.parse(JSON.stringify(INITIAL_FRIEND_REQUESTS));
-  saveLocalFallback();
+  if (Array.isArray(snapshot.students)) state.students = snapshot.students;
+  if (Array.isArray(snapshot.posts)) state.posts = snapshot.posts;
+  if (Array.isArray(snapshot.applicants)) state.applicants = snapshot.applicants;
+  if (Array.isArray(snapshot.friendRequests)) state.friendRequests = snapshot.friendRequests;
+  if (snapshot.config) state.config = snapshot.config;
+  if (snapshot.stats) state.stats = snapshot.stats;
 }
 
-function saveLocalFallback() {
-  try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        currentUser: state.currentUser,
-        students: state.students,
-        posts: state.posts,
-        applicants: state.applicants,
-        friendRequests: state.friendRequests
-      })
-    );
-  } catch (err) {
-    console.warn("Penyimpanan localStorage dilewati:", err);
-  }
-}
-
-function loadLocalFallback() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      applySnapshot(JSON.parse(raw));
-      return;
-    }
-  } catch (err) {
-    console.warn("Memuat data awal:", err);
-  }
-  state.currentUser = null;
-  state.students = JSON.parse(JSON.stringify(INITIAL_STUDENTS));
-  state.posts = JSON.parse(JSON.stringify(INITIAL_POSTS));
-  state.applicants = JSON.parse(JSON.stringify(INITIAL_APPLICANTS));
-  state.friendRequests = JSON.parse(JSON.stringify(INITIAL_FRIEND_REQUESTS));
-}
+let googleAuthConfig = {
+  googleClientId: "",
+  googleAuthEnabled: false,
+  initialized: false
+};
 
 async function apiRequest(endpoint, method = "GET", body = null) {
-  // Pure Front-End Mode: seluruh operasi ditangani langsung oleh state lokal & localStorage
-  return null;
+  try {
+    const options = {
+      method,
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" }
+    };
+    if (body !== null && method !== "GET") {
+      options.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(endpoint, options);
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const msg = (data && data.error) || "Permintaan ke server Python gagal.";
+      return { ok: false, status: response.status, error: msg };
+    }
+    if (data && data.snapshot) {
+      applySnapshot(data.snapshot);
+    }
+    return data;
+  } catch (err) {
+    console.error("Gagal menghubungi server Python:", err);
+    showToast("Server Python belum berjalan. Jalankan `python main.py` terlebih dahulu.");
+    return { ok: false, error: "Server Python belum berjalan." };
+  }
 }
 
-function bootstrapApplication() {
-  loadLocalFallback();
+function showGoogleAuthError(msg) {
+  const errEl = document.getElementById("google-auth-error");
+  if (!errEl) return;
+  if (!msg) {
+    errEl.classList.add("hidden");
+    errEl.textContent = "";
+    return;
+  }
+  errEl.textContent = msg;
+  errEl.classList.remove("hidden");
+}
+
+function renderGoogleSignInButton() {
+  const btnContainer = document.getElementById("google-signin-btn");
+  const setupNote = document.getElementById("google-auth-setup-note");
+  if (!btnContainer) return;
+
+  if (!googleAuthConfig.googleAuthEnabled || !googleAuthConfig.googleClientId) {
+    btnContainer.innerHTML = "";
+    if (setupNote) setupNote.classList.remove("hidden");
+    return;
+  }
+
+  if (setupNote) setupNote.classList.add("hidden");
+
+  if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+    setTimeout(renderGoogleSignInButton, 250);
+    return;
+  }
+
+  if (!googleAuthConfig.initialized) {
+    window.google.accounts.id.initialize({
+      client_id: googleAuthConfig.googleClientId,
+      callback: handleGoogleCredentialResponse,
+      auto_select: false,
+      cancel_on_tap_outside: true
+    });
+    googleAuthConfig.initialized = true;
+  }
+
+  btnContainer.innerHTML = "";
+  window.google.accounts.id.renderButton(btnContainer, {
+    type: "standard",
+    theme: "outline",
+    size: "large",
+    text: "continue_with",
+    shape: "pill",
+    logo_alignment: "left",
+    width: 360
+  });
+}
+
+async function initGoogleAuth() {
+  const cfg = await apiRequest("/api/auth/config", "GET");
+  if (!cfg || cfg.error) return;
+  googleAuthConfig.googleClientId = cfg.googleClientId || "";
+  googleAuthConfig.googleAuthEnabled = Boolean(cfg.googleAuthEnabled);
+  renderGoogleSignInButton();
+}
+
+async function handleGoogleCredentialResponse(response) {
+  showGoogleAuthError("");
+  if (!response || !response.credential) {
+    showGoogleAuthError("Token login Google tidak diterima. Silakan coba lagi.");
+    return;
+  }
+
+  const res = await apiRequest("/api/auth/google", "POST", {
+    credential: response.credential
+  });
+
+  if (!res || !res.ok || !res.user) {
+    const errMsg = (res && res.error) || "Login Google gagal diverifikasi oleh server.";
+    showGoogleAuthError(errMsg);
+    showToast(errMsg);
+    return;
+  }
+
+  closeModal("modal-sso");
+  refreshAllUI();
+  showToast(`Selamat datang, ${state.currentUser.name}! Masuk via Google Auth API.`);
+}
+
+async function bootstrapApplication() {
+  await apiRequest("/api/state", "GET");
+  initGoogleAuth();
   refreshAllUI();
 
-  // Sinkronkan view awal dari URL hash (mis. index.html#lomba)
   const initialHash = window.location.hash.replace("#", "").trim().toLowerCase();
   if (initialHash && VALID_VIEWS.includes(initialHash) && initialHash !== "beranda") {
     navigateTo(initialHash, false);
@@ -148,13 +216,14 @@ function bootstrapApplication() {
 // ============================================================================
 function startHeroWordRoll() {
   const wordEl = document.getElementById("rolling-word");
-  if (!wordEl || !Array.isArray(SINFO_CONFIG.heroRollingWords)) return;
+  if (!wordEl) return;
 
   setInterval(() => {
-    rollingWordIndex = (rollingWordIndex + 1) % SINFO_CONFIG.heroRollingWords.length;
+    const words = (state.config && state.config.heroRollingWords) || ["Lomba", "Workshop", "Event"];
+    rollingWordIndex = (rollingWordIndex + 1) % words.length;
     wordEl.classList.remove("animate-roll-word");
     void wordEl.offsetWidth;
-    wordEl.textContent = SINFO_CONFIG.heroRollingWords[rollingWordIndex];
+    wordEl.textContent = words[rollingWordIndex];
     wordEl.classList.add("animate-roll-word");
   }, 2400);
 }
@@ -164,7 +233,11 @@ function startHeroWordRoll() {
 // ============================================================================
 function openSsoModal() {
   const modal = document.getElementById("modal-sso");
-  if (modal) modal.classList.remove("hidden");
+  if (modal) {
+    modal.classList.remove("hidden");
+    showGoogleAuthError("");
+    renderGoogleSignInButton();
+  }
 }
 
 function closeModal(modalId) {
@@ -197,9 +270,9 @@ function setupAccessibleModals() {
 
 async function loginDemoSso() {
   const res = await apiRequest("/api/auth/sso", "POST", { mode: "demo" });
-  if (!res) {
-    state.currentUser = JSON.parse(JSON.stringify(DEFAULT_CURRENT_USER));
-    saveLocalFallback();
+  if (!res || !res.ok) {
+    showGoogleAuthError((res && res.error) || "Gagal login Demo SSO.");
+    return;
   }
   closeModal("modal-sso");
   refreshAllUI();
@@ -220,14 +293,9 @@ async function submitCustomSso(event) {
     faculty
   });
 
-  if (!res) {
-    const customUser = JSON.parse(JSON.stringify(DEFAULT_CURRENT_USER));
-    customUser.name = name;
-    customUser.nim = nim;
-    customUser.faculty = faculty || "Universitas Indonesia";
-    customUser.email = `${name.toLowerCase().replace(/[^a-z0-9]/g, ".")}@ui.ac.id`;
-    state.currentUser = customUser;
-    saveLocalFallback();
+  if (!res || !res.ok) {
+    showGoogleAuthError((res && res.error) || "Gagal masuk dengan akun kampus.");
+    return;
   }
 
   closeModal("modal-sso");
@@ -236,14 +304,13 @@ async function submitCustomSso(event) {
 }
 
 async function logoutSso() {
-  const res = await apiRequest("/api/auth/logout", "POST");
-  if (!res) {
-    state.currentUser = null;
-    saveLocalFallback();
+  await apiRequest("/api/auth/logout", "POST");
+  if (window.google && window.google.accounts && window.google.accounts.id) {
+    window.google.accounts.id.disableAutoSelect();
   }
   navigateTo("beranda");
   refreshAllUI();
-  showToast("Kamu telah keluar dari sesi SSO.");
+  showToast("Kamu telah keluar dari sesi.");
 }
 
 function handleAddInfoClick() {
@@ -645,13 +712,10 @@ async function toggleSavePost(postId) {
   if (!post) return;
 
   const res = await apiRequest(`/api/posts/${encodeURIComponent(postId)}/bookmark`, "POST");
-  if (!res) {
-    post.saved = !post.saved;
-    saveLocalFallback();
-  }
-  const updated = state.posts.find((p) => p.id === postId);
+  if (!res || !res.ok) return;
+
   refreshAllUI();
-  showToast(updated && updated.saved ? `"${post.title}" disimpan ke pengingat deadline.` : `"${post.title}" dihapus dari tersimpan.`);
+  showToast(res.saved ? `"${post.title}" disimpan ke pengingat deadline.` : `"${post.title}" dihapus dari tersimpan.`);
 }
 
 // ============================================================================
@@ -678,34 +742,9 @@ async function submitNewPost(event) {
   };
 
   const res = await apiRequest("/api/posts", "POST", payload);
-  if (res && res.error) return;
-
-  if (!res) {
-    const dt = new Date(payload.deadline);
-    const deadlineLabel = isNaN(dt.getTime())
-      ? payload.deadline
-      : dt.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) +
-        " • " +
-        dt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) +
-        " WIB";
-
-    state.posts.unshift({
-      id: "post-" + Date.now(),
-      type: payload.type,
-      category: payload.category,
-      title: payload.title,
-      organizer: payload.organizer,
-      deadline: payload.deadline,
-      deadlineLabel,
-      location: payload.location,
-      prize: payload.prize,
-      description: payload.description,
-      maxSlots: payload.type === "Lomba" ? payload.maxSlots : 1,
-      memberIds: [state.currentUser.id],
-      neededRoles: payload.roles ? payload.roles.split(",").map((r) => r.trim()).filter(Boolean) : ["Anggota Tim"],
-      saved: true
-    });
-    saveLocalFallback();
+  if (!res || !res.ok) {
+    showToast((res && res.error) || "Gagal mempublikasikan info.");
+    return;
   }
 
   closeModal("modal-add-info");
@@ -749,14 +788,9 @@ async function submitJoinTeam(event) {
   if (!post) return;
 
   const res = await apiRequest(`/api/posts/${encodeURIComponent(postId)}/join`, "POST", { role, pitch });
-  if (res && res.error) return;
-
-  if (!res) {
-    if (!post.memberIds.includes(state.currentUser.id)) {
-      post.memberIds.push(state.currentUser.id);
-      post.saved = true;
-    }
-    saveLocalFallback();
+  if (!res || !res.ok) {
+    showToast((res && res.error) || "Gagal bergabung ke tim.");
+    return;
   }
 
   closeModal("modal-join-team");
@@ -1049,12 +1083,8 @@ function handleProfilePhotoUpload(event) {
 
   const reader = new FileReader();
   reader.onload = async function (e) {
-    const dataUrl = e.target.result;
-    const res = await apiRequest("/api/profile/me", "PUT", { avatar: dataUrl });
-    if (!res) {
-      state.currentUser.avatar = dataUrl;
-      saveLocalFallback();
-    }
+    const res = await apiRequest("/api/profile/me", "PUT", { avatar: e.target.result });
+    if (!res || !res.ok) return;
     refreshAllUI();
     showToast("Foto profil berhasil diperbarui!");
   };
@@ -1086,38 +1116,16 @@ async function submitEditProfile(event) {
   };
 
   const res = await apiRequest("/api/profile/me", "PUT", payload);
-  if (!res) {
-    state.currentUser.name = payload.name;
-    state.currentUser.headline = payload.headline;
-    state.currentUser.faculty = payload.faculty;
-    state.currentUser.major = payload.major;
-    state.currentUser.bio = payload.bio;
-    if (payload.newSkill) {
-      state.currentUser.skills.push({ name: payload.newSkill, endorsements: 1, endorsedByMe: true });
-    }
-    saveLocalFallback();
-  }
+  if (!res || !res.ok) return;
 
   closeModal("modal-edit-profile");
   refreshAllUI();
-  showToast("Profil LinkedIn berhasil diperbarui.");
+  showToast("Profil berhasil diperbarui di database Python.");
 }
 
 async function toggleEndorseSkill(userId, skillIndex) {
   const res = await apiRequest(`/api/profile/${encodeURIComponent(userId)}/endorse`, "POST", { skillIndex });
-  if (!res) {
-    const user = getUserById(userId);
-    if (!user || !user.skills || !user.skills[skillIndex]) return;
-    const sk = user.skills[skillIndex];
-    if (sk.endorsedByMe) {
-      sk.endorsedByMe = false;
-      sk.endorsements = Math.max(0, sk.endorsements - 1);
-    } else {
-      sk.endorsedByMe = true;
-      sk.endorsements += 1;
-    }
-    saveLocalFallback();
-  }
+  if (!res || !res.ok) return;
   renderLinkedInProfile(userId);
 }
 
@@ -1247,10 +1255,8 @@ async function sendFriendRequest(userId) {
   if (!student) return;
 
   const res = await apiRequest("/api/friends/request", "POST", { userId });
-  if (!res) {
-    student.friendStatus = "pending";
-    saveLocalFallback();
-  }
+  if (!res || !res.ok) return;
+
   hideHoverPopover();
   refreshAllUI();
   showToast(`Permintaan pertemanan dikirim ke ${student.name}.`);
@@ -1261,21 +1267,15 @@ async function acceptFriendRequest(reqId) {
   const sender = req ? getUserById(req.fromUserId) : null;
 
   const res = await apiRequest("/api/friends/respond", "POST", { reqId, action: "accept" });
-  if (!res && req) {
-    if (sender) sender.friendStatus = "connected";
-    state.friendRequests = state.friendRequests.filter((r) => r.id !== reqId);
-    saveLocalFallback();
-  }
+  if (!res || !res.ok) return;
+
   refreshAllUI();
   showToast(`Kamu sekarang berteman dengan ${sender ? sender.name : "rekan baru"}!`);
 }
 
 async function ignoreFriendRequest(reqId) {
   const res = await apiRequest("/api/friends/respond", "POST", { reqId, action: "ignore" });
-  if (!res) {
-    state.friendRequests = state.friendRequests.filter((r) => r.id !== reqId);
-    saveLocalFallback();
-  }
+  if (!res || !res.ok) return;
   refreshAllUI();
 }
 
@@ -1306,11 +1306,9 @@ async function submitInviteFriend(event) {
   const post = state.posts.find((p) => p.id === postId);
 
   const res = await apiRequest("/api/teams/invite", "POST", { userId, postId });
-  if (res && res.error) return;
-
-  if (!res && friend && post && !post.memberIds.includes(friend.id)) {
-    post.memberIds.push(friend.id);
-    saveLocalFallback();
+  if (!res || !res.ok) {
+    showToast((res && res.error) || "Gagal menambahkan teman ke tim.");
+    return;
   }
 
   closeModal("modal-invite-friend");
@@ -1466,16 +1464,7 @@ async function handleApplicantDecision(appId, decision) {
   const applicant = getUserById(app.applicantId);
 
   const res = await apiRequest(`/api/applicants/${encodeURIComponent(appId)}/decide`, "POST", { decision });
-  if (!res) {
-    app.status = decision;
-    if (decision === "accepted") {
-      const post = state.posts.find((p) => p.id === app.postId);
-      if (post && !post.memberIds.includes(app.applicantId)) {
-        post.memberIds.push(app.applicantId);
-      }
-    }
-    saveLocalFallback();
-  }
+  if (!res || !res.ok) return;
 
   showToast(
     decision === "accepted"
