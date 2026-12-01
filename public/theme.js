@@ -65,7 +65,7 @@
     }
 
     const isSleep = mode === "sleep";
-    const title = isSleep ? "Hoaaam... Waktunya  bobooo Zz" : "Hoaaam... Selamat pagi!";
+    const title = isSleep ? "Hoaaam... Waktunya boboo Zz" : "Hoaaam... Selamat pagi!";
     const sub = isSleep
       ? "Panda naik ke tempat tidur & tarik selimut dulu..."
       : "Panda bangun dari tempat tidur, siap berkarya di Mode Terang!";
