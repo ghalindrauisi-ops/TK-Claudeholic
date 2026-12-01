@@ -262,7 +262,7 @@
     const mode = nextTheme === "dark" ? "sleep" : "wake";
     const title =
       nextTheme === "dark"
-        ? "Hoaaam... Waktunya mode gelap zZz"
+        ? "Hoaaam... Waktunya boboo zZz"
         : "Hoaaam... Selamat pagi!";
 
     if (
