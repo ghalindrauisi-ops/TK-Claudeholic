@@ -218,6 +218,7 @@ function fromApiOpportunity(api) {
   return {
     id: `db-${api.id}`,
     apiId: api.id,
+    createdBy: (api.created_by_email || "").toLowerCase(),
     title: api.title,
     category: api.category,
     organizer: api.organizer || "-",
@@ -243,6 +244,60 @@ async function loadOpportunitiesFromApi() {
   } catch (_err) {
     // biarkan pakai data seed lokal
   }
+}
+let editingOppId = null;
+
+function canManageOpp(opp) {
+  return Boolean(
+    state.user && opp.apiId && opp.createdBy && opp.createdBy === state.user.email.toLowerCase()
+  );
+}
+
+function resetPostFormMode() {
+  editingOppId = null;
+  document.getElementById("form-post-info").reset();
+  document.querySelector("#modal-post-info .modal-title").textContent = "Posting Informasi Kegiatan Baru";
+  document.querySelector("#form-post-info button[type='submit']").textContent = "Publikasikan ke Explore";
+}
+
+function openEditOpportunityModal(opp) {
+  resetPostFormMode();
+  editingOppId = opp.id;
+  document.getElementById("post-title").value = opp.title;
+  document.getElementById("post-category").value = opp.category;
+  document.getElementById("post-organizer").value = opp.organizer;
+  document.getElementById("post-days").value = Math.min(120, Math.max(1, Math.ceil((opp.deadline - Date.now()) / DAY_MS)));
+  document.getElementById("post-format").value = opp.format;
+  document.getElementById("post-benefits").value = (opp.benefits || []).join(", ");
+  document.querySelector("#modal-post-info .modal-title").textContent = "Edit Informasi Kegiatan";
+  document.querySelector("#form-post-info button[type='submit']").textContent = "Simpan Perubahan";
+  openModal("modal-post-info");
+}
+
+async function deleteOpportunity(opp) {
+  if (!canManageOpp(opp)) return;
+  if (!confirm(`Hapus "${opp.title}"? Tindakan ini tidak bisa dibatalkan.`)) return;
+  try {
+    const res = await fetch(`/api/opportunities/${opp.apiId}`, {
+      method: "DELETE",
+      headers: { "X-User-Email": state.user.email }
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      showToast(d.error || "Gagal menghapus info.");
+      return;
+    }
+  } catch (_err) {
+    showToast("Gagal terhubung ke server.");
+    return;
+  }
+  state.opportunities = state.opportunities.filter((o) => o.id !== opp.id);
+  state.savedIds.delete(opp.id);
+  syncUserToServer();
+  syncNavbarAuthUI();
+  showToast("Info berhasil dihapus.");
+  if (state.activeTab === "save") renderSaved();
+  else renderOpportunities();
 }
 
 function normalizeUserSession(raw) {
@@ -828,6 +883,14 @@ function createOpportunityCardHTML(opp) {
           <span>${isSaved ? "★ Tersimpan" : "☆ Save"}</span>
         </button>
       </div>
+      ${
+        canManageOpp(opp)
+          ? `<div style="display:flex;gap:0.5rem;justify-content:flex-end;">
+               <button type="button" class="btn-inline-add" data-edit-opp="${escapeHTML(opp.id)}">✎ Edit</button>
+               <button type="button" class="profile-photo-remove-btn" data-delete-opp="${escapeHTML(opp.id)}">Hapus</button>
+             </div>`
+          : ""
+      }
     </article>
   `;
 }
@@ -868,6 +931,20 @@ function renderSaved() {
 }
 
 function bindCardEvents(container) {
+    container.querySelectorAll("[data-edit-opp]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const opp = state.opportunities.find((o) => o.id === btn.dataset.editOpp);
+      if (opp && canManageOpp(opp)) openEditOpportunityModal(opp);
+    });
+  });
+  container.querySelectorAll("[data-delete-opp]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const opp = state.opportunities.find((o) => o.id === btn.dataset.deleteOpp);
+      if (opp) deleteOpportunity(opp);
+    });
+  });
   container.querySelectorAll("[data-toggle-save]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -3799,6 +3876,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // + Posting Info Button
   document.getElementById("btn-post-info").addEventListener("click", () => {
     requireAuth("Masuk dengan Google untuk mempublikasikan informasi kegiatan baru.", () => {
+      resetPostFormMode();
       openModal("modal-post-info");
     });
   });
@@ -3940,6 +4018,43 @@ document.addEventListener("DOMContentLoaded", () => {
       .map((s) => s.trim())
       .filter(Boolean);
 
+          if (editingOppId) {
+      const target = state.opportunities.find((o) => o.id === editingOppId);
+      if (!target || !canManageOpp(target)) {
+        showToast("Kamu tidak berhak mengubah info ini.");
+        return;
+      }
+      try {
+        const res = await fetch(`/api/opportunities/${target.apiId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "X-User-Email": state.user.email },
+          body: JSON.stringify({
+            title,
+            category,
+            organizer,
+            format,
+            benefits,
+            deadline: new Date(Date.now() + days * DAY_MS).toISOString()
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.error || "Gagal menyimpan perubahan.");
+          return;
+        }
+        const idx = state.opportunities.findIndex((o) => o.id === target.id);
+        if (idx >= 0) state.opportunities[idx] = fromApiOpportunity(data);
+      } catch (_err) {
+        showToast("Gagal terhubung ke server.");
+        return;
+      }
+      resetPostFormMode();
+      closeModal("modal-post-info");
+      showToast("Perubahan berhasil disimpan!");
+      renderOpportunities();
+      return;
+    }
+
     try {
       const res = await fetch("/api/opportunities", {
         method: "POST",
@@ -3962,7 +4077,7 @@ document.addEventListener("DOMContentLoaded", () => {
         state.opportunities.unshift(opp);
       }
     }
-     
+
     catch (_err) {
       state.opportunities.unshift({
         id: "opp-" + Date.now(),
