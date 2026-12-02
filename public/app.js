@@ -228,6 +228,7 @@ function normalizeUserSession(raw) {
           typeof a === "string"
             ? { id: `ach-${idx}-${Date.now()}`, title: a.trim(), meta: "" }
             : {
+                ...a,
                 id: a?.id || `ach-${idx}-${Date.now()}`,
                 title: String(a?.title || "").trim(),
                 meta: String(a?.meta || "").trim()
@@ -242,6 +243,9 @@ function normalizeUserSession(raw) {
     univ: String(raw.univ || "Universitas Indonesia"),
     major: String(raw.major || "Mahasiswa"),
     batch: String(raw.batch || "2024"),
+    photoUrl: typeof raw.photoUrl === "string" ? raw.photoUrl : "",
+    authProvider: String(raw.authProvider || "demo"),
+    verified: Boolean(raw.verified),
     interests,
     skills,
     achievements
@@ -259,9 +263,10 @@ function loadUserSession() {
 }
 
 function syncUserToServer() {
-  if (!state.user) return;
-  fetch("/api/user/sync", {
+  if (!state.user) return Promise.resolve();
+  return fetch("/api/user/sync", {
     method: "POST",
+    credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       user: state.user,
@@ -270,17 +275,178 @@ function syncUserToServer() {
   }).catch(() => {});
 }
 
+// =====================================================================
+// GOOGLE IDENTITY SERVICES (REAL GOOGLE OAUTH SIGN-IN VIA DJANGO)
+// =====================================================================
+const googleAuthState = {
+  clientId: "",
+  enabled: false,
+  initialized: false
+};
+
+function showGoogleAuthError(msg) {
+  const errEl = document.getElementById("google-auth-error");
+  if (!errEl) return;
+  if (!msg) {
+    errEl.classList.add("hidden");
+    errEl.textContent = "";
+    return;
+  }
+  errEl.textContent = msg;
+  errEl.classList.remove("hidden");
+}
+
+function renderGoogleSignInButton() {
+  const btnContainer = document.getElementById("google-signin-btn");
+  const setupNote = document.getElementById("google-auth-setup-note");
+  if (!btnContainer) return;
+
+  if (!googleAuthState.enabled || !googleAuthState.clientId) {
+    btnContainer.innerHTML = "";
+    if (setupNote) setupNote.classList.remove("hidden");
+    return;
+  }
+
+  if (setupNote) setupNote.classList.add("hidden");
+
+  if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+    setTimeout(renderGoogleSignInButton, 250);
+    return;
+  }
+
+  if (!googleAuthState.initialized) {
+    window.google.accounts.id.initialize({
+      client_id: googleAuthState.clientId,
+      callback: handleGoogleCredentialResponse,
+      auto_select: false,
+      cancel_on_tap_outside: true
+    });
+    googleAuthState.initialized = true;
+  }
+
+  const isLight = document.documentElement.classList.contains("light");
+  btnContainer.innerHTML = "";
+  window.google.accounts.id.renderButton(btnContainer, {
+    type: "standard",
+    theme: isLight ? "outline" : "filled_black",
+    size: "large",
+    text: "continue_with",
+    shape: "pill",
+    logo_alignment: "left",
+    width: Math.min(340, Math.max(240, btnContainer.clientWidth || 320))
+  });
+}
+
+async function initGoogleAuth() {
+  try {
+    const res = await fetch("/api/auth/config", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const cfg = await res.json();
+    googleAuthState.clientId = cfg.googleClientId || "";
+    googleAuthState.enabled = Boolean(cfg.googleAuthEnabled);
+    renderGoogleSignInButton();
+  } catch (_err) {
+    // Abaikan jika backend Django belum aktif
+  }
+}
+
+async function hydrateSessionFromDjango() {
+  try {
+    const res = await fetch("/api/auth/me", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.authenticated && data.user) {
+      if (data.needsOnboarding) {
+        sessionStorage.setItem("sinfo_temp_email", data.user.email || "");
+        sessionStorage.setItem("sinfo_temp_photo", data.user.photoUrl || "");
+        sessionStorage.setItem("sinfo_temp_provider", "google");
+        return;
+      }
+      state.user = normalizeUserSession(data.user);
+      if (Array.isArray(data.savedIds)) {
+        state.savedIds = new Set(data.savedIds);
+      }
+      try {
+        localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
+      } catch (_err) {}
+      syncNavbarAuthUI();
+      if (state.activeTab === "profile") renderProfile();
+    }
+  } catch (_err) {
+    // Fallback ke localStorage
+  }
+}
+
+async function handleGoogleCredentialResponse(response) {
+  showGoogleAuthError("");
+  if (!response || !response.credential) {
+    showGoogleAuthError("Token login Google tidak diterima. Silakan coba lagi.");
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/auth/google", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential: response.credential })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.ok || !data.user) {
+      const errMsg = (data && data.error) || "Verifikasi login Google gagal di server.";
+      showGoogleAuthError(errMsg);
+      showToast(errMsg);
+      return;
+    }
+
+    if (data.needsOnboarding) {
+      sessionStorage.setItem("sinfo_temp_email", data.user.email || "");
+      sessionStorage.setItem("sinfo_temp_photo", data.user.photoUrl || "");
+      sessionStorage.setItem("sinfo_temp_provider", "google");
+      const obName = document.getElementById("ob-name");
+      if (obName) obName.value = data.user.name || "";
+      closeModal("modal-google-login");
+      openModal("modal-onboarding");
+      showToast("Akun Google terverifikasi! Lengkapi profil akademikmu dulu ya.");
+      return;
+    }
+
+    state.user = normalizeUserSession(data.user);
+    if (Array.isArray(data.savedIds)) {
+      state.savedIds = new Set(data.savedIds);
+    }
+    try {
+      localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
+    } catch (_err) {}
+
+    closeModal("modal-google-login");
+    syncNavbarAuthUI();
+    showToast(`Selamat datang, ${state.user.name}! Masuk via Google.`);
+
+    const nextAction = state.pendingPostLoginAction;
+    state.pendingPostLoginAction = null;
+    if (typeof nextAction === "function") {
+      nextAction();
+    } else {
+      renderOpportunities();
+    }
+  } catch (_err) {
+    showGoogleAuthError("Gagal menghubungi server Django. Pastikan `python manage.py runserver` berjalan.");
+  }
+}
+
 function saveUserSession() {
   try {
     if (state.user) {
       localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
-      syncUserToServer();
+      return syncUserToServer();
     } else {
       localStorage.removeItem(USER_SESSION_KEY);
     }
   } catch (_err) {
     // Ignore storage quota errors
   }
+  return Promise.resolve();
 }
 
 const REQUESTED_OPENERS_KEY = "sinfo_requested_openers";
@@ -458,6 +624,10 @@ function openModal(id) {
   if (!el) return;
   el.classList.remove("hidden");
   syncModalScrollLock();
+  if (id === "modal-google-login") {
+    showGoogleAuthError("");
+    renderGoogleSignInButton();
+  }
 }
 
 function closeModal(id) {
@@ -1773,7 +1943,16 @@ function renderProfile() {
     });
   });
 
-  document.getElementById("btn-logout-account").addEventListener("click", () => {
+  document.getElementById("btn-logout-account").addEventListener("click", async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    } catch (_err) {}
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      window.google.accounts.id.disableAutoSelect();
+    }
+    sessionStorage.removeItem("sinfo_temp_email");
+    sessionStorage.removeItem("sinfo_temp_photo");
+    sessionStorage.removeItem("sinfo_temp_provider");
     state.user = null;
     state.friends = [];
     saveUserSession();
@@ -3344,6 +3523,8 @@ function connectRealtimeSocket() {
 document.addEventListener("DOMContentLoaded", () => {
   initPixelStars();
   syncNavbarAuthUI();
+  initGoogleAuth();
+  hydrateSessionFromDjango();
   bootstrapFromServer();
   connectRealtimeSocket();
 
@@ -3811,6 +3992,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     errEl.classList.add("hidden");
     sessionStorage.setItem("sinfo_temp_email", email);
+    sessionStorage.removeItem("sinfo_temp_photo");
+    sessionStorage.setItem("sinfo_temp_provider", "demo");
 
     try {
       const res = await fetch(`/api/bootstrap?email=${encodeURIComponent(email)}`);
@@ -3847,6 +4030,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("form-onboarding").addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = sessionStorage.getItem("sinfo_temp_email") || "mahasiswa@gmail.com";
+    const tempPhoto = sessionStorage.getItem("sinfo_temp_photo") || "";
+    const tempProvider = sessionStorage.getItem("sinfo_temp_provider") || "demo";
     const name = document.getElementById("ob-name").value.trim();
     const univ = document.getElementById("ob-univ").value.trim();
     const major = document.getElementById("ob-major").value.trim();
@@ -3868,6 +4053,9 @@ document.addEventListener("DOMContentLoaded", () => {
       univ,
       major,
       batch,
+      photoUrl: tempPhoto,
+      authProvider: tempProvider,
+      verified: tempProvider === "google",
       interests: interests.length ? interests : ["Lomba & Kompetisi"],
       skills: skills.length ? skills : ["Kolaborasi Tim"],
       achievements: rawAchievements.map((title, idx) => ({
@@ -3877,7 +4065,9 @@ document.addEventListener("DOMContentLoaded", () => {
       }))
     };
 
-    saveUserSession();
+    sessionStorage.removeItem("sinfo_temp_photo");
+    sessionStorage.removeItem("sinfo_temp_provider");
+    await saveUserSession();
     await bootstrapFromServer();
     closeModal("modal-onboarding");
     syncNavbarAuthUI();

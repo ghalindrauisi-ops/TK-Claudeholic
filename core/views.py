@@ -1,5 +1,7 @@
 import json
 
+from django.conf import settings
+from django.contrib.auth import get_user_model, login as django_login, logout as django_logout
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -8,13 +10,249 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from .models import Opportunity
+from .google_auth import HAS_GOOGLE_AUTH_SDK, verify_google_id_token
+from .models import Opportunity, StudentProfile
 
+User = get_user_model()
 VALID_STATUSES = {value for value, _ in Opportunity.STATUS_CHOICES}
 
 
 def home(request):
     return render(request, "index.html")
+
+
+def claudeholic(request):
+    return render(request, "ClaudeHolic.html")
+
+
+def _safe_photo_url(raw):
+    val = _s(raw)
+    if (
+        val.startswith("data:image/")
+        or val.startswith("https://")
+        or val.startswith("http://")
+    ):
+        return val
+    return ""
+
+
+def _serialize_student_profile(profile: StudentProfile) -> dict:
+    return {
+        "email": profile.user.email,
+        "name": profile.name,
+        "univ": profile.univ or "Universitas Indonesia",
+        "major": profile.major or "Mahasiswa",
+        "batch": profile.batch or "2024",
+        "photoUrl": profile.photo_url or "",
+        "interests": profile.interests if isinstance(profile.interests, list) and profile.interests else ["Lomba & Kompetisi"],
+        "skills": profile.skills if isinstance(profile.skills, list) and profile.skills else ["Kolaborasi Tim"],
+        "achievements": profile.achievements if isinstance(profile.achievements, list) else [],
+        "savedIds": profile.saved_ids if isinstance(profile.saved_ids, list) else ["opp-1"],
+        "onboardingCompleted": bool(profile.onboarding_completed),
+        "authProvider": profile.auth_provider or "google",
+        "verified": profile.auth_provider == "google",
+    }
+
+
+def _get_or_create_profile_for_user(user, defaults=None) -> StudentProfile:
+    defaults = defaults or {}
+    profile, _ = StudentProfile.objects.get_or_create(
+        user=user,
+        defaults={
+            "google_sub": defaults.get("google_sub"),
+            "name": defaults.get("name") or user.get_full_name() or user.email.split("@")[0],
+            "univ": defaults.get("univ", ""),
+            "major": defaults.get("major", ""),
+            "batch": defaults.get("batch", "2024"),
+            "photo_url": defaults.get("photo_url", ""),
+            "interests": defaults.get("interests", ["Lomba & Kompetisi"]),
+            "skills": defaults.get("skills", ["Kolaborasi Tim"]),
+            "achievements": defaults.get("achievements", []),
+            "saved_ids": defaults.get("saved_ids", ["opp-1"]),
+            "onboarding_completed": defaults.get("onboarding_completed", False),
+            "auth_provider": defaults.get("auth_provider", "google"),
+        },
+    )
+    return profile
+
+
+@require_http_methods(["GET"])
+def auth_config(request):
+    client_id = getattr(settings, "GOOGLE_CLIENT_ID", "")
+    allowed_domains = getattr(settings, "ALLOWED_EMAIL_DOMAINS", [])
+    return JsonResponse(
+        {
+            "googleClientId": client_id,
+            "googleAuthEnabled": bool(client_id),
+            "googleAuthSdk": HAS_GOOGLE_AUTH_SDK,
+            "allowedDomains": allowed_domains,
+        },
+        status=200,
+    )
+
+
+@require_http_methods(["GET"])
+def auth_me(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"authenticated": False, "user": None}, status=200)
+
+    profile = _get_or_create_profile_for_user(request.user)
+    return JsonResponse(
+        {
+            "authenticated": True,
+            "user": _serialize_student_profile(profile),
+            "needsOnboarding": not profile.onboarding_completed,
+            "savedIds": profile.saved_ids if isinstance(profile.saved_ids, list) else ["opp-1"],
+        },
+        status=200,
+    )
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def auth_google(request):
+    data, err = _parse_json_body(request)
+    if err:
+        return JsonResponse({"ok": False, "error": err}, status=400)
+
+    credential = _s(data.get("credential"))
+    if not credential:
+        return JsonResponse(
+            {"ok": False, "error": "Google ID token (credential) tidak ditemukan."},
+            status=400,
+        )
+
+    client_id = getattr(settings, "GOOGLE_CLIENT_ID", "")
+    allowed_domains = getattr(settings, "ALLOWED_EMAIL_DOMAINS", [])
+
+    try:
+        idinfo = verify_google_id_token(credential, client_id, allowed_domains)
+    except ValueError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=401)
+    except Exception as exc:
+        return JsonResponse({"ok": False, "error": f"Verifikasi Google gagal: {exc}"}, status=401)
+
+    google_sub = str(idinfo["sub"]).strip()
+    email = str(idinfo["email"]).strip().lower()
+    name = (idinfo.get("name") or email.split("@")[0]).strip()[:150]
+    picture = _safe_photo_url(idinfo.get("picture"))
+
+    profile = StudentProfile.objects.select_related("user").filter(google_sub=google_sub).first()
+    if profile:
+        user = profile.user
+    else:
+        user = User.objects.filter(email__iexact=email).first()
+        if not user:
+            base_username = email[:150]
+            username = base_username
+            if User.objects.filter(username=username).exists():
+                username = f"g_{google_sub[:24]}"
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=None,
+            )
+            user.first_name = name[:150]
+            user.save(update_fields=["first_name"])
+        profile = _get_or_create_profile_for_user(
+            user,
+            defaults={
+                "google_sub": google_sub,
+                "name": name,
+                "photo_url": picture,
+                "auth_provider": "google",
+            },
+        )
+
+    updated_fields = []
+    if not profile.google_sub:
+        profile.google_sub = google_sub
+        updated_fields.append("google_sub")
+    if profile.auth_provider != "google":
+        profile.auth_provider = "google"
+        updated_fields.append("auth_provider")
+    # Update foto dari Google selama user belum mengunggah foto kustom (data:image/...)
+    if picture and not (profile.photo_url or "").startswith("data:image/"):
+        if profile.photo_url != picture:
+            profile.photo_url = picture
+            updated_fields.append("photo_url")
+    if updated_fields:
+        profile.save(update_fields=updated_fields + ["updated_at"])
+
+    django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "user": _serialize_student_profile(profile),
+            "needsOnboarding": not profile.onboarding_completed,
+            "savedIds": profile.saved_ids if isinstance(profile.saved_ids, list) else ["opp-1"],
+        },
+        status=200,
+    )
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def auth_logout(request):
+    django_logout(request)
+    return JsonResponse({"ok": True}, status=200)
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def user_sync(request):
+    data, err = _parse_json_body(request)
+    if err:
+        return JsonResponse({"ok": False, "error": err}, status=400)
+
+    user_payload = data.get("user")
+    if not isinstance(user_payload, dict) or not _s(user_payload.get("email")) or not _s(user_payload.get("name")):
+        return JsonResponse({"ok": False, "error": "Data profil user tidak valid."}, status=400)
+
+    email = _s(user_payload.get("email")).lower()
+    if request.user.is_authenticated:
+        user = request.user
+    else:
+        user = User.objects.filter(email__iexact=email).first()
+        if not user:
+            username = email[:150]
+            if User.objects.filter(username=username).exists():
+                username = f"u_{abs(hash(email))}"
+            user = User.objects.create_user(username=username, email=email, password=None)
+
+    profile = _get_or_create_profile_for_user(
+        user,
+        defaults={
+            "name": _s(user_payload.get("name"))[:150],
+            "auth_provider": _s(user_payload.get("authProvider")) or "demo",
+        },
+    )
+
+    profile.name = _s(user_payload.get("name"))[:150] or profile.name
+    profile.univ = _s(user_payload.get("univ"))[:150] or profile.univ
+    profile.major = _s(user_payload.get("major"))[:150] or profile.major
+    profile.batch = _s(user_payload.get("batch"))[:20] or profile.batch
+
+    if "photoUrl" in user_payload:
+        safe_photo = _safe_photo_url(user_payload.get("photoUrl"))
+        if safe_photo or user_payload.get("photoUrl") == "":
+            profile.photo_url = safe_photo
+
+    if isinstance(user_payload.get("interests"), list):
+        profile.interests = [str(x).strip() for x in user_payload["interests"] if str(x).strip()]
+    if isinstance(user_payload.get("skills"), list):
+        profile.skills = [str(x).strip() for x in user_payload["skills"] if str(x).strip()]
+    if isinstance(user_payload.get("achievements"), list):
+        profile.achievements = user_payload["achievements"]
+    if isinstance(data.get("savedIds"), list):
+        profile.saved_ids = [str(x).strip() for x in data["savedIds"] if str(x).strip()]
+
+    if profile.univ and profile.major:
+        profile.onboarding_completed = True
+
+    profile.save()
+    return JsonResponse({"ok": True, "user": _serialize_student_profile(profile)}, status=200)
 
 
 def _s(value):

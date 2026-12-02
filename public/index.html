@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/vendor/lenis/lenis.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -887,6 +888,19 @@
       <h3 class="modal-title">Masuk dengan Google</h3>
       <p id="login-modal-reason" class="modal-subtitle">Gunakan akun Google aktifmu untuk mengakses seluruh fitur kolaborasi.</p>
 
+      <!-- Google Identity Services (OAuth 2.0 Sign-In) -->
+      <div id="google-signin-section" class="google-auth-box">
+        <div id="google-signin-btn" class="google-signin-slot"></div>
+        <div id="google-auth-setup-note" class="google-setup-note hidden">
+          <strong>Google OAuth belum aktif:</strong> Isi <code>GOOGLE_CLIENT_ID</code> di file <code>.env</code> lalu restart server Django agar tombol Login Google resmi muncul di sini.
+        </div>
+        <p id="google-auth-error" class="error-text hidden"></p>
+      </div>
+
+      <div class="auth-divider">
+        <span>atau mode demo cepat</span>
+      </div>
+
       <form id="form-google-login" class="modal-form">
         <label class="form-label">
           <span>Email Google</span>
@@ -897,7 +911,7 @@
           <input type="password" id="login-password" required minlength="6" placeholder="Masukkan kata sandi" />
         </label>
         <p id="login-error-msg" class="error-text hidden"></p>
-        <button type="submit" class="btn-primary-indigo btn-full">Lanjutkan dengan Google</button>
+        <button type="submit" class="btn-primary-indigo btn-full">Lanjutkan (Mode Demo)</button>
       </form>
     </div>
   </div>

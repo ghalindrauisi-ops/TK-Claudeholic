@@ -5114,3 +5114,73 @@ html.light .opp-other-card:hover .opp-other-card-cta {
   }
 }
 
+/* ========================================================= */
+/* GOOGLE SIGN-IN (GOOGLE IDENTITY SERVICES)                 */
+/* ========================================================= */
+.google-auth-box {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+  margin-bottom: 0.95rem;
+}
+
+.google-signin-slot {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+}
+
+.google-setup-note {
+  padding: 0.72rem 0.88rem;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  color: #fde68a;
+}
+
+.google-setup-note code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.74rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 6px;
+  background: rgba(251, 191, 36, 0.18);
+}
+
+html.light .google-setup-note {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+html.light .google-setup-note code {
+  background: #fef3c7;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.25rem 0 0.9rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(199, 210, 254, 0.18);
+}
+
+html.light .auth-divider::before,
+html.light .auth-divider::after {
+  background: rgba(79, 70, 229, 0.16);
+}
+
+

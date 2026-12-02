@@ -150,3 +150,28 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"To {self.recipient_email}: {self.title}"
+
+
+class StudentProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="student_profile",
+    )
+    google_sub = models.CharField(max_length=128, unique=True, null=True, blank=True)
+    name = models.CharField(max_length=150)
+    univ = models.CharField(max_length=150, blank=True, default="")
+    major = models.CharField(max_length=150, blank=True, default="")
+    batch = models.CharField(max_length=20, blank=True, default="2024")
+    photo_url = models.TextField(blank=True, default="")
+    interests = models.JSONField(default=list, blank=True)
+    skills = models.JSONField(default=list, blank=True)
+    achievements = models.JSONField(default=list, blank=True)
+    saved_ids = models.JSONField(default=list, blank=True)
+    onboarding_completed = models.BooleanField(default=False)
+    auth_provider = models.CharField(max_length=30, default="google")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.name} ({self.user.email})"
