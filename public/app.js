@@ -203,6 +203,7 @@ const SMART_MATCH_CANDIDATES = [
 ];
 
 const USER_SESSION_KEY = "sinfo_user_session";
+const ENABLE_BACKEND_SYNC = true;
 
 function escapeHTML(str) {
   if (str === null || str === undefined) return "";
@@ -230,21 +231,52 @@ function fromApiOpportunity(api) {
 }
 
 async function loadOpportunitiesFromApi() {
+  if (!ENABLE_BACKEND_SYNC) return;
   try {
-    const res = await fetch("/api/opportunities?active=true");
+    const res = await fetch("/api/opportunities");
     if (!res.ok) return;
     const data = await res.json();
-    if (!Array.isArray(data.results)) return;
-    const fresh = data.results
-      .map(fromApiOpportunity)
-      .filter((o) => !state.opportunities.some((x) => x.id === o.id));
-    if (!fresh.length) return;
-    state.opportunities.unshift(...fresh);
-    if (state.activeTab === "explore") renderOpportunities();
+    const list = Array.isArray(data)
+      ? data
+      : Array.isArray(data.results)
+        ? data.results
+        : Array.isArray(data.opportunities)
+          ? data.opportunities
+          : [];
+
+    const mapped = list.map((item) => {
+      const parsed = fromApiOpportunity(item);
+      // Pastikan id unik dan apiId selalu ada untuk DELETE /api/opportunities/<id>
+      const apiId = item.id ?? item.apiId ?? parsed.apiId;
+      return {
+        ...parsed,
+        apiId,
+        id: parsed.id || (apiId != null ? `api-${apiId}` : parsed.id)
+      };
+    });
+
+    if (!mapped.length) return;
+
+    // Gabungkan data dari API dengan data seed lokal yang tidak ada di API,
+    // lalu prioritaskan data terbaru dari API agar lomba baru tidak hilang saat refresh
+    const apiIds = new Set(mapped.map((o) => String(o.apiId ?? o.id)));
+    const localOnly = (state.opportunities || []).filter(
+      (o) => !o.apiId && !apiIds.has(String(o.id))
+    );
+
+    state.opportunities = [...mapped, ...localOnly];
+
+    if (typeof renderOpportunities === "function") {
+      renderOpportunities();
+    }
+    if (state.activeTab === "save" && typeof renderSaved === "function") {
+      renderSaved();
+    }
   } catch (_err) {
-    // biarkan pakai data seed lokal
+    // biarkan pakai data seed lokal jika server belum merespons
   }
 }
+
 let editingOppId = null;
 
 function canManageOpp(opp) {
@@ -274,30 +306,154 @@ function openEditOpportunityModal(opp) {
   openModal("modal-post-info");
 }
 
+function showDeleteConfirmModal(title) {
+  return new Promise((resolve) => {
+    let modal = document.getElementById("modal-confirm-delete");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "modal-confirm-delete";
+      modal.className = "modal-backdrop hidden";
+      modal.setAttribute("data-lenis-prevent", "");
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      modal.innerHTML = `
+        <div class="modal-card modal-sm" style="text-align: center;">
+          <button type="button" class="modal-close" id="btn-close-delete-modal" aria-label="Tutup">✕</button>
+          <div class="modal-brand-top" style="justify-content: center;">
+            <span class="modal-brand-word">HAPUS INFO</span>
+            <span class="creator-badge creator-badge-sm">Konfirmasi</span>
+          </div>
+          <h3 class="modal-title">Yakin Mau Dihapus?</h3>
+          <p id="confirm-delete-text" class="modal-subtitle" style="margin-bottom: 1.35rem;"></p>
+          <div style="display: flex; gap: 0.7rem; justify-content: center;">
+            <button type="button" id="btn-cancel-delete" class="btn-save-card" style="flex: 1; justify-content: center;">Eh, Gak Jadi</button>
+            <button type="button" id="btn-confirm-delete" class="btn-danger-outline" style="flex: 1; background: rgba(239, 68, 68, 0.88); border-color: rgba(252, 165, 165, 0.45); color: #ffffff;">Ya, Hapus</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+
+    document.getElementById("confirm-delete-text").textContent =
+      `Info "${title}" akan dihapus permanen. Lanjutkan proses penghapusan sekarang?`;
+
+    const cleanupAndClose = () => {
+      modal.classList.add("hidden");
+      modal.classList.remove("open", "active");
+      modal.style.display = "none";
+      document.body.classList.remove("modal-scroll-locked");
+    };
+
+    const finishWith = (confirmed) => {
+      cleanupAndClose();
+      resolve(confirmed);
+    };
+
+    modal.style.display = "flex";
+    modal.classList.remove("hidden");
+    modal.classList.add("open", "active");
+    document.body.classList.add("modal-scroll-locked");
+
+    document.getElementById("btn-cancel-delete").onclick = () => finishWith(false);
+    document.getElementById("btn-close-delete-modal").onclick = () => finishWith(false);
+    document.getElementById("btn-confirm-delete").onclick = () => finishWith(true);
+
+    modal.onclick = (e) => {
+      if (e.target === modal) finishWith(false);
+    };
+  });
+}
+
+function triggerDeletePandaLoader(onComplete) {
+  const loader = document.getElementById("panda-loader");
+  const titleEl = document.getElementById("panda-loader-title");
+  const subEl = document.getElementById("panda-loader-sub");
+
+  if (titleEl) titleEl.textContent = "Menghapus Info Lomba...";
+  if (subEl) subEl.textContent = "Panda lagi beresin data info yang dihapus biar tetap rapi...";
+
+  if (typeof window.showPandaLoader === "function") {
+    window.showPandaLoader({
+      mode: "delete",
+      title: "Menghapus Info Lomba...",
+      subtitle: "Panda lagi beresin data info yang dihapus biar tetap rapi...",
+      onDone: onComplete
+    });
+    return;
+  }
+
+  if (typeof window.SIInfoPandaLoader?.play === "function") {
+    window.SIInfoPandaLoader.play({
+      mode: "delete",
+      title: "Menghapus Info Lomba...",
+      subtitle: "Panda lagi beresin data info yang dihapus biar tetap rapi...",
+      onDone: onComplete
+    });
+    return;
+  }
+
+  if (loader) {
+    const fill = document.getElementById("panda-progress-fill");
+    loader.classList.remove("hidden");
+    loader.classList.add("panda-css-animate");
+    loader.style.setProperty("--panda-hold", "1.1s");
+    if (fill) {
+      fill.style.transition = "none";
+      fill.style.transform = "scaleX(0)";
+      void fill.offsetWidth;
+      fill.style.transition = "transform 1.1s ease-in-out";
+      fill.style.transform = "scaleX(1)";
+    }
+    setTimeout(() => {
+      loader.classList.add("hidden");
+      loader.classList.remove("panda-css-animate");
+      if (typeof onComplete === "function") onComplete();
+    }, 1150);
+    return;
+  }
+
+  if (typeof onComplete === "function") onComplete();
+}
+
 async function deleteOpportunity(opp) {
   if (!canManageOpp(opp)) return;
-  if (!confirm(`Hapus "${opp.title}"? Tindakan ini tidak bisa dibatalkan.`)) return;
+  const confirmed = await showDeleteConfirmModal(opp.title);
+  if (!confirmed) return;
+
+  const targetId = opp.apiId ?? String(opp.id || "").replace(/^(db-|api-|opp-)/, "");
+
   try {
-    const res = await fetch(`/api/opportunities/${opp.apiId}`, {
+    const res = await fetch(`/api/opportunities/${encodeURIComponent(targetId)}`, {
       method: "DELETE",
-      headers: { "X-User-Email": state.user.email }
+      headers: {
+        ...(state.user?.email ? { "X-User-Email": state.user.email } : {})
+      }
     });
-    if (!res.ok) {
+
+    // Kalau bukan 200 dan bukan 404 (misal 403 bukan pemilik), baru batalkan
+    if (!res.ok && res.status !== 404) {
       const d = await res.json().catch(() => ({}));
-      showToast(d.error || "Gagal menghapus info.");
+      showToast(d.error || `Gagal menghapus (status ${res.status}).`);
       return;
     }
   } catch (_err) {
     showToast("Gagal terhubung ke server.");
     return;
   }
-  state.opportunities = state.opportunities.filter((o) => o.id !== opp.id);
+
+  state.opportunities = state.opportunities.filter(
+    (o) => o.id !== opp.id && String(o.apiId ?? "") !== String(targetId)
+  );
   state.savedIds.delete(opp.id);
   syncUserToServer();
   syncNavbarAuthUI();
-  showToast("Info berhasil dihapus.");
-  if (state.activeTab === "save") renderSaved();
-  else renderOpportunities();
+
+  triggerDeletePandaLoader(async () => {
+    await loadOpportunitiesFromApi();
+    showToast("Info lomba berhasil dihapus.");
+    if (state.activeTab === "save") renderSaved();
+    else renderOpportunities();
+  });
 }
 
 function normalizeUserSession(raw) {
@@ -345,7 +501,7 @@ function loadUserSession() {
 }
 
 function syncUserToServer() {
-  if (!state.user) return;
+  if (!ENABLE_BACKEND_SYNC || !state.user) return;
   fetch("/api/user/sync", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -3324,6 +3480,7 @@ function openFriendsModal(defaultTab = "my-friends") {
 // 8B. SERVER BOOTSTRAP & REAL-TIME WEBSOCKET SYNC
 // =====================================================================
 async function bootstrapFromServer() {
+  if (!ENABLE_BACKEND_SYNC) return;
   try {
     const emailParam = state.user?.email ? `?email=${encodeURIComponent(state.user.email)}` : "";
     const res = await fetch(`/api/bootstrap${emailParam}`);
@@ -3359,10 +3516,25 @@ async function bootstrapFromServer() {
 
 
 
+let wsReconnectTimer = null;
+let wsEverConnected = false;
+let wsUnsupported = false;
+
 function connectRealtimeSocket() {
+  if (!ENABLE_BACKEND_SYNC || wsUnsupported) return;
+  if (wsUnsupported) return;
+  if (wsReconnectTimer) {
+    clearTimeout(wsReconnectTimer);
+    wsReconnectTimer = null;
+  }
+
   try {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+
+    ws.addEventListener("open", () => {
+      wsEverConnected = true;
+    });
 
     ws.addEventListener("message", (evt) => {
       try {
@@ -3442,10 +3614,19 @@ function connectRealtimeSocket() {
       } catch (_err) {}
     });
 
-    ws.addEventListener("close", () => {
-      setTimeout(connectRealtimeSocket, 4000);
+    ws.addEventListener("error", () => {
+      if (!wsEverConnected) {
+        wsUnsupported = true;
+      }
     });
-  } catch (_err) {}
+
+    ws.addEventListener("close", () => {
+      if (wsUnsupported || !wsEverConnected) return;
+      wsReconnectTimer = setTimeout(connectRealtimeSocket, 4000);
+    });
+  } catch (_err) {
+    wsUnsupported = true;
+  }
 }
 
 // =====================================================================
@@ -3991,6 +4172,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     saveUserSession();
     await bootstrapFromServer();
+    await loadOpportunitiesFromApi();
     closeModal("modal-onboarding");
     syncNavbarAuthUI();
     showToast(`Selamat datang di SI INFO, ${name}!`);
