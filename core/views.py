@@ -56,6 +56,8 @@ def _serialize_opportunity(opp: Opportunity) -> dict:
         "organizer": opp.organizer,
         "summary": opp.summary,
         "description": opp.description,
+        "format": opp.format,
+        "benefits": opp.benefits,
         "deadline": opp.deadline.isoformat() if opp.deadline else None,
         "is_expired": expired,
         "is_active": (not expired) and opp.status in ("published", "open"),
@@ -120,9 +122,10 @@ def opportunities_collection(request):
                 | Q(summary__icontains=q)
                 | Q(description__icontains=q)
             )
-        if active_param in ("true", "1", "yes"):
-            qs = qs.exclude(status__in=["closed", "rejected", "draft"]).filter(
-                Q(deadline__isnull=True) | Q(deadline__gte=timezone.now())
+            if active_param in ("true", "1", "yes"):
+                qs = qs.filter(status="published").filter(
+                    Q(deadline__isnull=True) | Q(deadline__gte=timezone.now())
+            
             )
 
         items = [_serialize_opportunity(opp) for opp in qs]
@@ -148,7 +151,11 @@ def opportunities_collection(request):
         deadline_val, err = _parse_deadline(data["deadline"])
         if err:
             return JsonResponse({"error": err}, status=400)
-
+        
+    benefits = data.get("benefits", [])
+    if not isinstance(benefits, list) or not all(isinstance(b, str) for b in benefits):
+        return JsonResponse({"error": "Field 'benefits' harus berupa daftar teks."}, status=400)
+    benefits = [b.strip() for b in benefits if b.strip()]
     actor_email = _get_actor_email(request) or _s(data.get("created_by_email")).lower()
     user = request.user if (getattr(request, "user", None) and request.user.is_authenticated) else None
 
@@ -158,6 +165,8 @@ def opportunities_collection(request):
         organizer=_s(data.get("organizer")),
         summary=_s(data.get("summary")),
         description=_s(data.get("description")),
+        format=_s(data.get("format"))[:100],
+        benefits=benefits,
         deadline=deadline_val,
         status=status,
         created_by=user,
@@ -196,7 +205,7 @@ def opportunity_detail(request, opp_id: int):
         return JsonResponse({"error": err}, status=400)
 
     updates = {}
-    for field in ["title", "category", "organizer", "summary", "description", "status"]:
+    for field in ["title", "category", "organizer", "summary", "description", "status", "format"]:
         if field not in data:
             continue
         if not isinstance(data[field], str):
@@ -207,6 +216,12 @@ def opportunity_detail(request, opp_id: int):
         if field == "status" and val not in VALID_STATUSES:
             return JsonResponse({"error": "Nilai 'status' tidak valid."}, status=400)
         updates[field] = val
+
+    if "benefits" in data:
+        b = data["benefits"]
+        if not isinstance(b, list) or not all(isinstance(x, str) for x in b):
+            return JsonResponse({"error": "Field 'benefits' harus berupa daftar teks."}, status=400)
+        updates["benefits"] = [x.strip() for x in b if x.strip()]
 
     if "deadline" in data:
         if data["deadline"] in (None, ""):
