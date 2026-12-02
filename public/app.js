@@ -365,50 +365,13 @@ function showDeleteConfirmModal(title) {
 }
 
 function triggerDeletePandaLoader(onComplete) {
-  const loader = document.getElementById("panda-loader");
-  const titleEl = document.getElementById("panda-loader-title");
-  const subEl = document.getElementById("panda-loader-sub");
+  const titleText = "Menghapus Info Lomba...";
+  const subText = "Panda lagi beresin data info yang dihapus biar tetap rapi...";
 
-  if (titleEl) titleEl.textContent = "Menghapus Info Lomba...";
-  if (subEl) subEl.textContent = "Panda lagi beresin data info yang dihapus biar tetap rapi...";
-
-  if (typeof window.showPandaLoader === "function") {
-    window.showPandaLoader({
-      mode: "delete",
-      title: "Menghapus Info Lomba...",
-      subtitle: "Panda lagi beresin data info yang dihapus biar tetap rapi...",
-      onDone: onComplete
+  if (typeof triggerPandaTransition === "function") {
+    triggerPandaTransition("delete", titleText, onComplete, {
+      subtitle: subText
     });
-    return;
-  }
-
-  if (typeof window.SIInfoPandaLoader?.play === "function") {
-    window.SIInfoPandaLoader.play({
-      mode: "delete",
-      title: "Menghapus Info Lomba...",
-      subtitle: "Panda lagi beresin data info yang dihapus biar tetap rapi...",
-      onDone: onComplete
-    });
-    return;
-  }
-
-  if (loader) {
-    const fill = document.getElementById("panda-progress-fill");
-    loader.classList.remove("hidden");
-    loader.classList.add("panda-css-animate");
-    loader.style.setProperty("--panda-hold", "1.1s");
-    if (fill) {
-      fill.style.transition = "none";
-      fill.style.transform = "scaleX(0)";
-      void fill.offsetWidth;
-      fill.style.transition = "transform 1.1s ease-in-out";
-      fill.style.transform = "scaleX(1)";
-    }
-    setTimeout(() => {
-      loader.classList.add("hidden");
-      loader.classList.remove("panda-css-animate");
-      if (typeof onComplete === "function") onComplete();
-    }, 1150);
     return;
   }
 
