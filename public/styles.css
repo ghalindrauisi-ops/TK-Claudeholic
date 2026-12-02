@@ -1604,7 +1604,7 @@ html.light .profile-photo-remove-btn:hover {
   justify-content: center;
   padding: 1rem;
 }
-
+.panda-loader-inner,
 .panda-loader-card {
   position: relative;
   background: transparent;
