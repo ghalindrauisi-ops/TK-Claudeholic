@@ -213,6 +213,37 @@ function escapeHTML(str) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
+function fromApiOpportunity(api) {
+  const deadlineMs = api.deadline ? Date.parse(api.deadline) : NaN;
+  return {
+    id: `db-${api.id}`,
+    apiId: api.id,
+    title: api.title,
+    category: api.category,
+    organizer: api.organizer || "-",
+    format: api.format || "-",
+    deadline: Number.isNaN(deadlineMs) ? NOW + 365 * DAY_MS : deadlineMs,
+    benefits: Array.isArray(api.benefits) ? api.benefits : [],
+    roomOpeners: []
+  };
+}
+
+async function loadOpportunitiesFromApi() {
+  try {
+    const res = await fetch("/api/opportunities?active=true");
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!Array.isArray(data.results)) return;
+    const fresh = data.results
+      .map(fromApiOpportunity)
+      .filter((o) => !state.opportunities.some((x) => x.id === o.id));
+    if (!fresh.length) return;
+    state.opportunities.unshift(...fresh);
+    if (state.activeTab === "explore") renderOpportunities();
+  } catch (_err) {
+    // biarkan pakai data seed lokal
+  }
+}
 
 function normalizeUserSession(raw) {
   if (!raw || typeof raw !== "object" || !raw.email || !raw.name) return null;
@@ -3249,6 +3280,8 @@ async function bootstrapFromServer() {
   }
 }
 
+
+
 function connectRealtimeSocket() {
   try {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -3345,6 +3378,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initPixelStars();
   syncNavbarAuthUI();
   bootstrapFromServer();
+  loadOpportunitiesFromApi();
   connectRealtimeSocket();
 
   if (window.SinfoMotion) {
@@ -3909,25 +3943,27 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const res = await fetch("/api/opportunities", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(state.user ? { "X-User-Email": state.user.email } : {})
+        },
         body: JSON.stringify({
           title,
           category,
           organizer,
           format,
-          days,
           benefits,
-          initiator: state.user
-            ? { name: state.user.name, univ: state.user.univ, email: state.user.email }
-            : null
+          deadline: new Date(Date.now() + days * DAY_MS).toISOString()
         })
       });
       if (!res.ok) throw new Error("Failed");
-      const data = await res.json();
-      if (data.opportunity && !state.opportunities.some((o) => o.id === data.opportunity.id)) {
-        state.opportunities.unshift(data.opportunity);
+      const opp = fromApiOpportunity(await res.json());
+      if (!state.opportunities.some((o) => o.id === opp.id)) {
+        state.opportunities.unshift(opp);
       }
-    } catch (_err) {
+    }
+     
+    catch (_err) {
       state.opportunities.unshift({
         id: "opp-" + Date.now(),
         title,
