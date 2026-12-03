@@ -5087,6 +5087,12 @@ function connectRealtimeSocket() {
 // =====================================================================
 document.addEventListener("DOMContentLoaded", async () => {
   initPixelStars();
+  const initialSavedPage = getLastPageState();
+  if ((initialSavedPage && initialSavedPage.inDashboard) || (!initialSavedPage && state.user)) {
+    document.getElementById("hero-view")?.classList.add("hidden");
+    document.getElementById("dashboard-view")?.classList.remove("hidden");
+    document.body.classList.add("dashboard-active");
+  }
   syncNavbarAuthUI();
   initGoogleAuth();
   await hydrateSessionFromDjango();
@@ -5120,6 +5126,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     } else {
       switchTab(targetTab, false);
     }
+  } else if (!savedPage && state.user) {
+    enterDashboard("Semua", "explore");
   }
 
   if (window.SinfoMotion) {
