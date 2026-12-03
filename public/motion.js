@@ -807,9 +807,9 @@
             </g>
           </svg>
           <div class="panda-hearts" aria-hidden="true">
-            <span class="panda-heart-pop">♥</span>
-            <span class="panda-heart-pop">✦</span>
-            <span class="panda-heart-pop">♥</span>
+            <span class="panda-heart-pop"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6.4 5.5 5.5 0 0 1 21.5 12C19 16.5 12 21 12 21z"/></svg></span>
+            <span class="panda-heart-pop"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 14.8 9.2 22 12 14.8 14.8 12 22 9.2 14.8 2 12 9.2 9.2"/></svg></span>
+            <span class="panda-heart-pop"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6.4 5.5 5.5 0 0 1 21.5 12C19 16.5 12 21 12 21z"/></svg></span>
           </div>
         </div>
         <div class="panda-progress-track" aria-hidden="true">
@@ -857,7 +857,7 @@
       match: "Lagi nyecan radar buat nyariin rekan tim yang paling cocok...",
       save: "Tenang! Lagi ngejagain info simpanan & hitung mundur deadline...",
       sleep: "Hoaaam... Mata panda mulai merem dulu ya di Dark Mode zZz...",
-      wake: "Hoaaam... Selamat pagi! Panda bangun segar di Light Mode ☀"
+      wake: "Hoaaam... Selamat pagi! Panda bangun segar di Light Mode!"
     };
 
     const customSubtitle =

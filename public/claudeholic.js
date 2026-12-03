@@ -412,15 +412,15 @@ function renderChAchIntLists() {
               return `
           <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50/70 dark:bg-white/5 border border-indigo-200/60 dark:border-white/10">
             <div class="min-w-0">
-              <p class="text-xs font-bold text-slate-900 dark:text-white truncate">★ ${escapeHtmlSafe(ach.title)}</p>
+              <p class="text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtmlSafe(ach.title)}</p>
               ${ach.meta ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtmlSafe(ach.meta)}</p>` : ""}
               ${
                 hasCert
-                  ? `<button type="button" data-ch-view-cert="${escapeHtmlSafe(ach.id)}" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold hover:bg-emerald-500/25 transition">🎓 Lihat Sertifikat</button>`
+                  ? `<button type="button" data-ch-view-cert="${escapeHtmlSafe(ach.id)}" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold hover:bg-emerald-500/25 transition">Lihat Sertifikat</button>`
                   : ""
               }
             </div>
-            <button type="button" data-ch-remove-ach="${escapeHtmlSafe(ach.id)}" class="w-6 h-6 rounded-full bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-rose-500 hover:text-white text-[11px] font-bold shrink-0">✕</button>
+            <button type="button" data-ch-remove-ach="${escapeHtmlSafe(ach.id)}" class="w-6 h-6 rounded-full bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-rose-500 hover:text-white text-[11px] font-bold shrink-0" aria-label="Hapus pencapaian">&times;</button>
           </div>
         `;
             }
@@ -458,7 +458,7 @@ function renderChAchIntLists() {
             (item, idx) => `
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/10 dark:bg-indigo-500/20 border border-indigo-300/40 dark:border-indigo-300/25 text-indigo-800 dark:text-indigo-200 text-xs font-semibold">
             <span>${escapeHtmlSafe(item)}</span>
-            <button type="button" data-ch-remove-int="${idx}" class="opacity-70 hover:opacity-100 hover:text-rose-500 font-bold">✕</button>
+            <button type="button" data-ch-remove-int="${idx}" class="opacity-70 hover:opacity-100 hover:text-rose-500 font-bold" aria-label="Hapus minat">&times;</button>
           </span>
         `
           )
@@ -484,7 +484,7 @@ function renderChAchIntLists() {
   document.querySelectorAll("[data-ch-pick-interest]").forEach((btn) => {
     const val = btn.dataset.chPickInterest || "";
     const isSelected = lower.has(val.toLowerCase());
-    btn.textContent = isSelected ? `✓ ${val}` : `+ ${val}`;
+    btn.textContent = isSelected ? `Dipilih · ${val}` : `+ ${val}`;
     btn.className = isSelected
       ? "px-3 py-1.5 rounded-full text-xs font-semibold border transition bg-indigo-600 text-white border-indigo-600"
       : "px-3 py-1.5 rounded-full text-xs font-semibold border transition bg-indigo-500/10 dark:bg-white/5 text-indigo-800 dark:text-indigo-200 border-indigo-300/40 dark:border-white/15 hover:bg-indigo-500/20";
@@ -571,7 +571,7 @@ function initBambooClimber() {
     }
 
     if (atPeak) {
-      setMsg("Yeay! Puncak ✦");
+      setMsg("Sampai di puncak!");
     } else if (isMoving) {
       if (scrollDir < 0) {
         setMsg("Turun pelan~");

@@ -1,3 +1,5 @@
+import 'dotenv/config';
+import crypto from 'crypto';
 import express from 'express';
 import http from 'http';
 import fs from 'fs';
@@ -234,6 +236,9 @@ function createSeedStore() {
     friendsByUser: {},
     dmMessages: {},
     usersByEmail: {},
+    notifications: [],
+    roomInvites: [],
+    roomReadMarkers: {},
     feedbacks: [
       {
         id: 'fb-seed-1',
@@ -248,12 +253,35 @@ function createSeedStore() {
 function normalizeRoomRecord(room) {
   const bioText = String(room.bio || room.note || '').trim();
   const defaultOpen = room.id === 'room-101';
+  const joinedEmails = Array.isArray(room.joinedEmails)
+    ? Array.from(new Set(room.joinedEmails.map((e) => String(e).toLowerCase().trim()).filter(Boolean)))
+    : Array.isArray(room.member_emails)
+      ? Array.from(new Set(room.member_emails.map((e) => String(e).toLowerCase().trim()).filter(Boolean)))
+      : [];
+  const neededRoles = Array.isArray(room.neededRoles)
+    ? room.neededRoles
+    : Array.isArray(room.needed_roles)
+      ? room.needed_roles
+      : [];
+  const slotsTotal = Math.max(1, Number(room.slotsTotal ?? room.slots_total ?? 4) || 4);
+  const slotsFilled = Math.max(1, Math.min(slotsTotal, Number(room.slotsFilled ?? room.slots_filled ?? 1) || 1));
+  const status = room.status === 'closed' ? 'closed' : 'open';
+  const roomName = String(room.roomName || room.title || 'Team Room').trim();
+
   return {
     ...room,
+    roomName,
+    title: roomName,
+    oppId: room.oppId ?? room.opportunity_id ?? '',
     note: bioText,
     bio: bioText,
+    description: bioText,
+    neededRoles,
+    slotsFilled,
+    slotsTotal,
+    status,
     chatOpen: typeof room.chatOpen === 'boolean' ? room.chatOpen : defaultOpen,
-    joinedEmails: Array.isArray(room.joinedEmails) ? room.joinedEmails : [],
+    joinedEmails,
     joinRequests: Array.isArray(room.joinRequests) ? room.joinRequests : [],
     invitedKeys: Array.isArray(room.invitedKeys) ? room.invitedKeys : [],
     invitedList: Array.isArray(room.invitedList) ? room.invitedList : []
@@ -281,6 +309,9 @@ function loadStore() {
       friendsByUser: parsed.friendsByUser && typeof parsed.friendsByUser === 'object' ? parsed.friendsByUser : {},
       dmMessages: parsed.dmMessages && typeof parsed.dmMessages === 'object' ? parsed.dmMessages : {},
       usersByEmail: parsed.usersByEmail && typeof parsed.usersByEmail === 'object' ? parsed.usersByEmail : {},
+      notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+      roomInvites: Array.isArray(parsed.roomInvites) ? parsed.roomInvites : [],
+      roomReadMarkers: parsed.roomReadMarkers && typeof parsed.roomReadMarkers === 'object' ? parsed.roomReadMarkers : {},
       feedbacks: Array.isArray(parsed.feedbacks) ? parsed.feedbacks : seed.feedbacks
     };
   } catch (err) {
@@ -317,6 +348,256 @@ function getInitials(name = 'MH') {
     .join('') || 'MH';
 }
 
+const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+const ALLOWED_EMAIL_DOMAINS = String(process.env.ALLOWED_EMAIL_DOMAINS || '')
+  .split(',')
+  .map((d) => d.trim().toLowerCase())
+  .filter(Boolean);
+const SESSION_SECRET =
+  String(process.env.SESSION_SECRET || process.env.FLASK_SECRET_KEY || '').trim() ||
+  'sinfo-secondchoice-session-secret';
+const SESSION_COOKIE_NAME = 'sinfo_session';
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+function parseCookies(req) {
+  const header = req.headers.cookie;
+  if (!header) return {};
+  const cookies = {};
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) {
+      try {
+        cookies[key] = decodeURIComponent(val);
+      } catch {
+        cookies[key] = val;
+      }
+    }
+  }
+  return cookies;
+}
+
+function signSessionEmail(email) {
+  const payload = Buffer.from(String(email).toLowerCase().trim(), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySessionCookie(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    return Buffer.from(payload, 'base64url').toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
+function setSessionCookie(res, email) {
+  res.cookie(SESSION_COOKIE_NAME, signSessionEmail(email), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: IS_PROD,
+    path: '/'
+  });
+}
+
+function clearSessionCookie(res) {
+  res.clearCookie(SESSION_COOKIE_NAME, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: IS_PROD,
+    path: '/'
+  });
+}
+
+function getSessionUser(req) {
+  const cookies = parseCookies(req);
+  const email = verifySessionCookie(cookies[SESSION_COOKIE_NAME]);
+  if (!email) return null;
+  return store.usersByEmail[email] || null;
+}
+
+function getActorEmail(req) {
+  const sessionUser = getSessionUser(req);
+  if (sessionUser?.email) return sessionUser.email.toLowerCase().trim();
+  return String(req.headers['x-user-email'] || '').toLowerCase().trim();
+}
+
+function sanitizePhotoUrl(raw) {
+  const str = typeof raw === 'string' ? raw.trim() : '';
+  return str.startsWith('data:image/') || str.startsWith('https://') || str.startsWith('http://')
+    ? str
+    : '';
+}
+
+function sanitizeExternalUrl(raw) {
+  const str = typeof raw === 'string' ? raw.trim() : '';
+  if (!str) return '';
+  const candidate = /^https?:\/\//i.test(str) ? str : `https://${str}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+  } catch {
+    // invalid URL
+  }
+  return '';
+}
+
+async function verifyGoogleIdToken(tokenStr) {
+  if (!GOOGLE_CLIENT_ID) {
+    throw new Error('GOOGLE_CLIENT_ID belum dikonfigurasi di server (.env / Environment Variables).');
+  }
+  const url = `https://oauth2.googleapis.com/tokeninfo?${new URLSearchParams({ id_token: tokenStr })}`;
+  let idinfo;
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) {
+      throw new Error('Token Google tidak valid atau sudah kedaluwarsa.');
+    }
+    idinfo = await resp.json();
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('Token Google')) throw err;
+    throw new Error('Gagal menghubungi server Google Auth API.');
+  }
+
+  if (idinfo.aud !== GOOGLE_CLIENT_ID) {
+    throw new Error('Audience token tidak cocok dengan GOOGLE_CLIENT_ID.');
+  }
+  const exp = Number(idinfo.exp || 0);
+  if (exp < Math.floor(Date.now() / 1000)) {
+    throw new Error('Token Google sudah kedaluwarsa.');
+  }
+  const issuer = idinfo.iss || '';
+  if (issuer !== 'accounts.google.com' && issuer !== 'https://accounts.google.com') {
+    throw new Error('Issuer token bukan berasal dari Google.');
+  }
+  const email = String(idinfo.email || '').trim().toLowerCase();
+  const emailVerified = ['true', '1'].includes(String(idinfo.email_verified ?? '').toLowerCase());
+  if (!email || !emailVerified) {
+    throw new Error('Email Google belum terverifikasi.');
+  }
+  if (ALLOWED_EMAIL_DOMAINS.length > 0) {
+    const domain = email.split('@').pop() || '';
+    if (!ALLOWED_EMAIL_DOMAINS.includes(domain)) {
+      throw new Error(`Hanya akun dengan domain (${ALLOWED_EMAIL_DOMAINS.join(', ')}) yang diizinkan.`);
+    }
+  }
+  return { ...idinfo, email };
+}
+
+const MAX_CHAT_MESSAGE_LEN = 600;
+
+function createNotification(recipientEmail, type, title, body = '', meta = null) {
+  const email = String(recipientEmail || '').toLowerCase().trim();
+  if (!email) return null;
+  if (!Array.isArray(store.notifications)) store.notifications = [];
+  const notif = {
+    id: Date.now() + Math.floor(Math.random() * 1000),
+    recipient_email: email,
+    type: String(type || 'general').trim(),
+    title: String(title || '').trim().slice(0, 150),
+    body: String(body || '').trim(),
+    ...(meta && typeof meta === 'object' ? { meta } : {}),
+    is_read: false,
+    created_at: new Date().toISOString()
+  };
+  store.notifications.unshift(notif);
+  if (store.notifications.length > 500) {
+    store.notifications = store.notifications.slice(0, 500);
+  }
+  broadcast('notification:new', { recipient_email: email, notification: notif });
+  return notif;
+}
+
+function serializeRoom(room) {
+  const normalized = normalizeRoomRecord(room);
+  return {
+    ...normalized,
+    opportunity_id: normalized.oppId,
+    title: normalized.roomName,
+    description: normalized.bio,
+    needed_roles: normalized.neededRoles,
+    slots_total: normalized.slotsTotal,
+    slots_filled: normalized.slotsFilled,
+    leader_email: normalized.leaderEmail || '',
+    member_emails: normalized.joinedEmails
+  };
+}
+
+function serializeInvite(invite) {
+  const room = store.rooms.find((r) => String(r.id) === String(invite.room_id));
+  return {
+    id: invite.id,
+    room_id: invite.room_id,
+    room_title: room ? room.roomName : invite.room_title || 'Team Room',
+    room_opp_title: room ? room.oppTitle : invite.room_opp_title || '',
+    leader_name: room ? room.leaderName : invite.leader_name || '',
+    slots_filled: room ? room.slotsFilled : invite.slots_filled || 1,
+    slots_total: room ? room.slotsTotal : invite.slots_total || 4,
+    room_status: room ? room.status || 'open' : 'closed',
+    invited_email: invite.invited_email,
+    invited_by_email: invite.invited_by_email,
+    status: invite.status,
+    created_at: invite.created_at,
+    responded_at: invite.responded_at || null
+  };
+}
+
+function closeExpiredOpportunities() {
+  let changed = false;
+  const now = Date.now();
+  for (const opp of store.opportunities) {
+    const dl = typeof opp.deadline === 'number' ? opp.deadline : Date.parse(opp.deadline || '');
+    if (Number.isFinite(dl) && dl < now && (opp.status || 'published') === 'published') {
+      opp.status = 'closed';
+      changed = true;
+    }
+  }
+  if (changed) persistStore();
+}
+
+function serializeApiOpportunity(opp) {
+  const deadlineMs = typeof opp.deadline === 'number' ? opp.deadline : Date.parse(opp.deadline || '');
+  const deadlineIso = Number.isFinite(deadlineMs) ? new Date(deadlineMs).toISOString() : null;
+  const expired = Number.isFinite(deadlineMs) ? deadlineMs < Date.now() : false;
+  const status = expired && (opp.status || 'published') === 'published' ? 'closed' : opp.status || 'published';
+  const regUrl = sanitizeExternalUrl(opp.registrationUrl || opp.registration_url || '');
+  return {
+    id: opp.id,
+    apiId: opp.id,
+    isApiCreated: Boolean(opp.isApiCreated),
+    title: opp.title,
+    category: opp.category,
+    organizer: opp.organizer,
+    format: opp.format || 'Online • Gratis',
+    benefits: Array.isArray(opp.benefits) ? opp.benefits : [],
+    registration_url: regUrl,
+    registrationUrl: regUrl,
+    deadline: deadlineIso,
+    is_expired: expired,
+    is_active: !expired && ['published', 'open'].includes(status),
+    status,
+    created_by_email: opp.createdByEmail || '',
+    createdBy: (opp.createdByEmail || '').toLowerCase(),
+    roomOpeners: Array.isArray(opp.roomOpeners) ? opp.roomOpeners : []
+  };
+}
+
+app.use((_req, res, next) => {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  next();
+});
 app.use(express.json({ limit: '6mb' }));
 app.use('/vendor/gsap', express.static(gsapDir));
 app.use('/vendor/lenis', express.static(lenisDir));
@@ -339,20 +620,127 @@ wss.on('connection', (ws) => {
 });
 
 // -------------------------------------------------------------------
+// GOOGLE AUTH & SESSION ENDPOINTS
+// -------------------------------------------------------------------
+app.get('/api/auth/config', (_req, res) => {
+  res.json({
+    googleClientId: GOOGLE_CLIENT_ID,
+    googleAuthEnabled: Boolean(GOOGLE_CLIENT_ID),
+    googleAuthSdk: true,
+    allowedDomains: ALLOWED_EMAIL_DOMAINS
+  });
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const profile = getSessionUser(req);
+  if (!profile) {
+    return res.json({ authenticated: false, user: null });
+  }
+  const needsOnboarding = !(profile.onboardingCompleted || (profile.univ && profile.major));
+  res.json({
+    authenticated: true,
+    user: profile,
+    needsOnboarding,
+    savedIds: Array.isArray(profile.savedIds) ? profile.savedIds : ['opp-1']
+  });
+});
+
+app.post('/api/auth/google', async (req, res) => {
+  const credential = String(req.body?.credential || '').trim();
+  if (!credential) {
+    return res.status(400).json({ ok: false, error: 'Google ID token (credential) tidak ditemukan.' });
+  }
+
+  try {
+    const idinfo = await verifyGoogleIdToken(credential);
+    const googleSub = String(idinfo.sub || '').trim();
+    const email = idinfo.email;
+    const name = String(idinfo.name || email.split('@')[0]).trim();
+    const picture = sanitizePhotoUrl(idinfo.picture);
+
+    const existing = store.usersByEmail[email] || null;
+    const photoUrl =
+      existing && String(existing.photoUrl || '').startsWith('data:image/')
+        ? existing.photoUrl
+        : picture || existing?.photoUrl || '';
+
+    const profile = {
+      email,
+      name: existing?.name || name,
+      univ: existing?.univ || '',
+      major: existing?.major || '',
+      batch: existing?.batch || '2024',
+      photoUrl,
+      interests: Array.isArray(existing?.interests) ? existing.interests : ['Lomba & Kompetisi'],
+      skills: Array.isArray(existing?.skills) ? existing.skills : ['Kolaborasi Tim'],
+      achievements: Array.isArray(existing?.achievements) ? existing.achievements : [],
+      savedIds: Array.isArray(existing?.savedIds) ? existing.savedIds : ['opp-1'],
+      googleSub,
+      authProvider: 'google',
+      onboardingCompleted: Boolean(existing?.onboardingCompleted || (existing?.univ && existing?.major))
+    };
+
+    store.usersByEmail[email] = profile;
+    persistStore();
+    setSessionCookie(res, email);
+
+    res.json({
+      ok: true,
+      user: profile,
+      needsOnboarding: !profile.onboardingCompleted,
+      savedIds: profile.savedIds
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Verifikasi Google gagal.';
+    res.status(401).json({ ok: false, error: message });
+  }
+});
+
+app.post('/api/auth/logout', (_req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true });
+});
+
+// -------------------------------------------------------------------
 // REST API ENDPOINTS
 // -------------------------------------------------------------------
 app.get('/api/bootstrap', (req, res) => {
-  const email = String(req.query.email || '').toLowerCase().trim();
+  closeExpiredOpportunities();
+  const email = String(req.query.email || getActorEmail(req) || '').toLowerCase().trim();
   const friends = email ? store.friendsByUser[email] || [] : [];
   const savedProfile = email ? store.usersByEmail[email] || null : null;
 
+  const opportunitiesForBootstrap = store.opportunities.map((o) => {
+    const regUrl = sanitizeExternalUrl(o.registrationUrl || o.registration_url || '');
+    return {
+      ...o,
+      apiId: o.id,
+      createdBy: (o.createdByEmail || '').toLowerCase(),
+      registrationUrl: regUrl,
+      registration_url: regUrl
+    };
+  });
+
+  const roomsForBootstrap = store.rooms.map(serializeRoom);
+  const notifications = email
+    ? (store.notifications || []).filter((n) => n.recipient_email === email)
+    : [];
+  const unreadNotificationsCount = notifications.filter((n) => !n.is_read).length;
+  const pendingInvites = email
+    ? (store.roomInvites || [])
+        .filter((inv) => inv.invited_email === email && inv.status === 'pending')
+        .map(serializeInvite)
+    : [];
+
   res.json({
-    opportunities: store.opportunities,
-    rooms: store.rooms,
+    opportunities: opportunitiesForBootstrap,
+    rooms: roomsForBootstrap,
     roomMessages: store.roomMessages,
     feedbacks: store.feedbacks,
     friends,
-    savedProfile
+    savedProfile,
+    unreadNotificationsCount,
+    pendingInvites
   });
 });
 
@@ -362,46 +750,92 @@ app.post('/api/user/sync', (req, res) => {
     return res.status(400).json({ error: 'Invalid user payload' });
   }
   const email = String(user.email).toLowerCase().trim();
-  const savedIds = Array.isArray(req.body?.savedIds) ? req.body.savedIds : store.usersByEmail[email]?.savedIds || ['opp-1'];
-
-  const rawPhoto = typeof user.photoUrl === 'string' ? user.photoUrl.trim() : '';
-  const safePhoto =
-    rawPhoto.startsWith('data:image/') ||
-    rawPhoto.startsWith('https://') ||
-    rawPhoto.startsWith('http://')
-      ? rawPhoto
-      : '';
+  const existing = store.usersByEmail[email] || {};
+  const savedIds = Array.isArray(req.body?.savedIds) ? req.body.savedIds : existing.savedIds || ['opp-1'];
+  const safePhoto = sanitizePhotoUrl(user.photoUrl);
+  const univ = String(user.univ || existing.univ || 'Universitas Indonesia').trim();
+  const major = String(user.major || existing.major || 'Mahasiswa').trim();
 
   store.usersByEmail[email] = {
     email,
     name: String(user.name).trim(),
-    univ: String(user.univ || 'Universitas Indonesia').trim(),
-    major: String(user.major || 'Mahasiswa').trim(),
-    batch: String(user.batch || '2024').trim(),
-    photoUrl: safePhoto,
-    interests: Array.isArray(user.interests) ? user.interests : ['Lomba & Kompetisi'],
-    skills: Array.isArray(user.skills) ? user.skills : ['Kolaborasi Tim'],
-    achievements: Array.isArray(user.achievements) ? user.achievements : [],
-    savedIds
+    univ,
+    major,
+    batch: String(user.batch || existing.batch || '2024').trim(),
+    photoUrl: safePhoto || existing.photoUrl || '',
+    interests: Array.isArray(user.interests) ? user.interests : existing.interests || ['Lomba & Kompetisi'],
+    skills: Array.isArray(user.skills) ? user.skills : existing.skills || ['Kolaborasi Tim'],
+    achievements: Array.isArray(user.achievements) ? user.achievements : existing.achievements || [],
+    savedIds,
+    googleSub: existing.googleSub || null,
+    authProvider: String(user.authProvider || existing.authProvider || 'demo'),
+    onboardingCompleted: Boolean(univ && major)
   };
   persistStore();
-  res.json({ user: store.usersByEmail[email] });
+  setSessionCookie(res, email);
+  res.json({ ok: true, user: store.usersByEmail[email] });
+});
+
+app.get('/api/opportunities', (req, res) => {
+  closeExpiredOpportunities();
+  const category = String(req.query.category || '').trim().toLowerCase();
+  const statusParam = String(req.query.status || '').trim().toLowerCase();
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const activeParam = String(req.query.active || '').trim().toLowerCase();
+
+  const filtered = store.opportunities.filter((o) => {
+    if (category && category !== 'all' && category !== 'semua' && String(o.category || '').toLowerCase() !== category) {
+      return false;
+    }
+    const oppStatus = String(o.status || 'published').toLowerCase();
+    if (statusParam && statusParam !== 'all' && oppStatus !== statusParam) {
+      return false;
+    }
+    if (q) {
+      const benefitsStr = Array.isArray(o.benefits) ? o.benefits.join(' ') : '';
+      const hay = `${o.title || ''} ${o.organizer || ''} ${o.category || ''} ${o.format || ''} ${benefitsStr}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (['true', '1', 'yes'].includes(activeParam)) {
+      const dl = typeof o.deadline === 'number' ? o.deadline : Date.parse(o.deadline || '');
+      if (Number.isFinite(dl) && dl < Date.now()) return false;
+      if (oppStatus === 'closed' || oppStatus === 'rejected') return false;
+    }
+    return true;
+  });
+
+  const results = filtered.map(serializeApiOpportunity);
+  res.json({ count: results.length, results });
 });
 
 app.post('/api/opportunities', (req, res) => {
-  const { title, category, organizer, format, days, benefits, initiator } = req.body || {};
+  const { title, category, organizer, format, days, deadline, benefits, initiator, registrationUrl, registration_url } = req.body || {};
   if (!title || !category || !organizer) {
     return res.status(400).json({ error: 'Judul, kategori, dan penyelenggara wajib diisi.' });
   }
 
-  const cleanDays = Math.max(1, Math.min(365, Number(days) || 7));
+  let deadlineMs;
+  if (deadline) {
+    const parsed = Date.parse(String(deadline));
+    deadlineMs = Number.isNaN(parsed) ? Date.now() + 7 * DAY_MS : parsed;
+  } else {
+    const cleanDays = Math.max(1, Math.min(365, Number(days) || 7));
+    deadlineMs = Date.now() + cleanDays * DAY_MS;
+  }
+
+  const actorEmail = getActorEmail(req) || (initiator?.email ? String(initiator.email).toLowerCase().trim() : '');
+  const safeRegUrl = sanitizeExternalUrl(registrationUrl || registration_url || '');
   const opp = {
     id: `opp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    isApiCreated: true,
+    createdByEmail: actorEmail,
+    status: deadlineMs < Date.now() ? 'closed' : 'published',
     title: String(title).trim(),
     category: String(category).trim(),
     organizer: String(organizer).trim(),
     format: String(format || 'Online • Gratis').trim(),
-    deadline: Date.now() + cleanDays * DAY_MS,
+    registrationUrl: safeRegUrl,
+    deadline: deadlineMs,
     benefits: Array.isArray(benefits) && benefits.length ? benefits.map((b) => String(b).trim()).filter(Boolean) : ['Sertifikat Peserta'],
     roomOpeners: initiator?.name
       ? [
@@ -411,7 +845,7 @@ app.post('/api/opportunities', (req, res) => {
             role: 'Inisiator Info',
             initials: getInitials(initiator.name),
             color: '#4f46e5',
-            email: initiator.email ? String(initiator.email).toLowerCase().trim() : ''
+            email: actorEmail
           }
         ]
       : []
@@ -419,56 +853,131 @@ app.post('/api/opportunities', (req, res) => {
 
   store.opportunities.unshift(opp);
   persistStore();
-  broadcast('opportunity:created', opp);
-  res.status(201).json({ opportunity: opp });
+  const serialized = serializeApiOpportunity(opp);
+  broadcast('opportunity:created', serialized);
+  res.status(201).json({ ...serialized, opportunity: opp });
+});
+
+app.patch('/api/opportunities/:oppId', (req, res) => {
+  const { oppId } = req.params;
+  const opp = store.opportunities.find((o) => String(o.id) === String(oppId));
+  if (!opp) {
+    return res.status(404).json({ error: 'Opportunity tidak ditemukan.' });
+  }
+  const actorEmail = getActorEmail(req);
+  if (!opp.createdByEmail || actorEmail !== opp.createdByEmail.toLowerCase()) {
+    return res.status(403).json({ error: 'Hanya pembuat info yang diizinkan mengubah peluang ini.' });
+  }
+
+  const { title, category, organizer, format, benefits, deadline, registrationUrl, registration_url } = req.body || {};
+  if (typeof title === 'string' && title.trim()) opp.title = title.trim();
+  if (typeof category === 'string' && category.trim()) opp.category = category.trim();
+  if (typeof organizer === 'string' && organizer.trim()) opp.organizer = organizer.trim();
+  if (typeof format === 'string') opp.format = format.trim();
+  if (registrationUrl !== undefined || registration_url !== undefined) {
+    opp.registrationUrl = sanitizeExternalUrl(registrationUrl ?? registration_url ?? '');
+  }
+  if (Array.isArray(benefits)) {
+    opp.benefits = benefits.map((b) => String(b).trim()).filter(Boolean);
+  }
+  if (deadline) {
+    const parsed = Date.parse(String(deadline));
+    if (!Number.isNaN(parsed)) {
+      opp.deadline = parsed;
+      opp.status = parsed < Date.now() ? 'closed' : 'published';
+    }
+  }
+
+  persistStore();
+  const serialized = serializeApiOpportunity(opp);
+  broadcast('opportunity:updated', serialized);
+  res.json(serialized);
+});
+
+app.delete('/api/opportunities/:oppId', (req, res) => {
+  const { oppId } = req.params;
+  const idx = store.opportunities.findIndex((o) => String(o.id) === String(oppId));
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Opportunity tidak ditemukan.' });
+  }
+  const opp = store.opportunities[idx];
+  const actorEmail = getActorEmail(req);
+  if (!opp.createdByEmail || actorEmail !== opp.createdByEmail.toLowerCase()) {
+    return res.status(403).json({ error: 'Hanya pembuat info yang diizinkan menghapus peluang ini.' });
+  }
+  store.opportunities.splice(idx, 1);
+  persistStore();
+  broadcast('opportunity:deleted', { id: oppId });
+  res.json({ message: `Opportunity #${oppId} berhasil dihapus.`, id: oppId });
+});
+
+app.get('/api/rooms', (req, res) => {
+  const oppParam = String(req.query.opportunity || '').trim();
+  const statusParam = String(req.query.status || '').trim().toLowerCase();
+  let list = store.rooms;
+  if (oppParam) {
+    list = list.filter((r) => String(r.oppId) === oppParam);
+  }
+  if (statusParam === 'open' || statusParam === 'closed') {
+    list = list.filter((r) => (r.status || 'open') === statusParam);
+  }
+  const results = list.map(serializeRoom);
+  res.json({ count: results.length, results });
+});
+
+app.get('/api/rooms/:roomId', (req, res) => {
+  const room = store.rooms.find((r) => String(r.id) === String(req.params.roomId));
+  if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
+  res.json(serializeRoom(room));
 });
 
 app.post('/api/rooms', (req, res) => {
-  const { oppId, roomName, neededRoles, note, bio, chatOpen, leader } = req.body || {};
+  const { oppId, roomName, title, neededRoles, needed_roles, note, bio, description, slotsTotal, slots_total, chatOpen, leader } = req.body || {};
   const opp = store.opportunities.find((o) => o.id === oppId);
-  if (!opp || !roomName || !leader?.name) {
+  const cleanName = String(roomName || title || '').trim();
+  const actorEmail = getActorEmail(req) || String(leader?.email || '').toLowerCase().trim();
+  const leaderName = String(leader?.name || store.usersByEmail[actorEmail]?.name || 'Ketua Tim').trim();
+  if (!opp || !cleanName) {
     return res.status(400).json({ error: 'Data Team Room tidak lengkap.' });
   }
 
-  const roles = Array.isArray(neededRoles) ? neededRoles.map((r) => String(r).trim()).filter(Boolean) : ['Anggota Tim'];
-  const bioText = String(bio || note || 'Mencari rekan tim yang berkomitmen hingga tahap final.').trim();
+  const rawRoles = Array.isArray(neededRoles) ? neededRoles : Array.isArray(needed_roles) ? needed_roles : [];
+  const roles = rawRoles.map((r) => String(r).trim()).filter(Boolean);
+  const bioText = String(bio || description || note || 'Mencari rekan tim yang berkomitmen hingga tahap final.').trim();
   const safeChatOpen = Boolean(chatOpen);
-  const rawLeaderPhoto = typeof leader.photoUrl === 'string' ? leader.photoUrl.trim() : '';
-  const safeLeaderPhoto =
-    rawLeaderPhoto.startsWith('data:image/') ||
-    rawLeaderPhoto.startsWith('https://') ||
-    rawLeaderPhoto.startsWith('http://')
-      ? rawLeaderPhoto
-      : '';
+  const safeSlotsTotal = Math.max(2, Math.min(20, Number(slotsTotal ?? slots_total ?? Math.max(2, roles.length + 1)) || 4));
+  const rawLeaderPhoto = typeof leader?.photoUrl === 'string' ? leader.photoUrl.trim() : '';
+  const safeLeaderPhoto = sanitizePhotoUrl(rawLeaderPhoto);
 
-  const room = {
+  const room = normalizeRoomRecord({
     id: `room-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     oppId: opp.id,
     oppTitle: opp.title,
     category: opp.category,
-    roomName: String(roomName).trim(),
-    leaderName: String(leader.name).trim(),
-    leaderUniv: String(leader.univ || 'Universitas Indonesia').trim(),
-    leaderEmail: String(leader.email || '').toLowerCase().trim(),
+    roomName: cleanName,
+    leaderName,
+    leaderUniv: String(leader?.univ || store.usersByEmail[actorEmail]?.univ || 'Universitas Indonesia').trim(),
+    leaderEmail: actorEmail,
     leaderPhotoUrl: safeLeaderPhoto,
     neededRoles: roles.length ? roles : ['Anggota Tim'],
     slotsFilled: 1,
-    slotsTotal: Math.max(2, roles.length + 1),
+    slotsTotal: safeSlotsTotal,
     note: bioText,
     bio: bioText,
+    status: 'open',
     chatOpen: safeChatOpen,
-    joinedEmails: leader.email ? [String(leader.email).toLowerCase().trim()] : [],
+    joinedEmails: actorEmail ? [actorEmail] : [],
     joinRequests: [],
     invitedKeys: [],
     invitedList: []
-  };
+  });
 
   store.rooms.unshift(room);
   if (!Array.isArray(opp.roomOpeners)) opp.roomOpeners = [];
   opp.roomOpeners.unshift({
     name: room.leaderName,
     univ: room.leaderUniv,
-    role: leader.role || 'Team Leader',
+    role: leader?.role || 'Team Leader',
     initials: getInitials(room.leaderName),
     color: '#4f46e5',
     email: room.leaderEmail
@@ -484,43 +993,257 @@ app.post('/api/rooms', (req, res) => {
         senderUniv: room.leaderUniv,
         senderInitials: getInitials(room.leaderName),
         isSystem: true,
-        text: `Group Room Chat untuk tim "${room.roomName}" otomatis dibuat. ${safeChatOpen ? 'Ketua telah membuka fitur chat — silakan berdiskusi!' : 'Fitur chat saat ini dikunci oleh Ketua sampai dibuka.'}`,
+        text: `Group Room Chat untuk tim "${room.roomName}" otomatis dibuat. ${safeChatOpen ? 'Ketua telah membuka fitur chat.' : 'Fitur chat saat ini dikunci oleh Ketua sampai dibuka.'}`,
         createdAt: new Date().toISOString()
       }
     ];
   }
 
   persistStore();
-  broadcast('room:created', { room, opportunity: opp, messages: store.roomMessages[room.id] });
-  res.status(201).json({ room, opportunity: opp, messages: store.roomMessages[room.id] });
+  const sRoom = serializeRoom(room);
+  broadcast('room:created', { room: sRoom, opportunity: opp, messages: store.roomMessages[room.id] });
+  res.status(201).json({ room: sRoom, opportunity: opp, messages: store.roomMessages[room.id] });
+});
+
+app.patch('/api/rooms/:roomId', (req, res) => {
+  const { roomId } = req.params;
+  const room = store.rooms.find((r) => String(r.id) === String(roomId));
+  if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
+
+  const actorEmail = String(req.body?.leaderEmail || getActorEmail(req) || '').toLowerCase().trim();
+  const cleanLeader = String(room.leaderEmail || '').toLowerCase().trim();
+  if (!actorEmail || !cleanLeader || actorEmail !== cleanLeader) {
+    return res.status(403).json({ error: 'Hanya Ketua Room yang dapat mengubah pengaturan room ini.' });
+  }
+
+  const { roomName, title, bio, note, description, neededRoles, needed_roles, slotsTotal, slots_total, status } = req.body || {};
+  const nextName = typeof (roomName ?? title) === 'string' ? String(roomName ?? title).trim() : null;
+  if (nextName !== null) {
+    if (!nextName || nextName.length > 150) {
+      return res.status(400).json({ error: 'Nama room wajib diisi dan maksimal 150 karakter.' });
+    }
+    room.roomName = nextName;
+    room.title = nextName;
+  }
+
+  const nextBio = bio ?? description ?? note;
+  if (typeof nextBio === 'string') {
+    room.bio = nextBio.trim();
+    room.note = nextBio.trim();
+    room.description = nextBio.trim();
+  }
+
+  const rawRoles = neededRoles ?? needed_roles;
+  if (Array.isArray(rawRoles)) {
+    room.neededRoles = rawRoles.map((r) => String(r).trim()).filter(Boolean);
+  }
+
+  const rawSlots = slotsTotal ?? slots_total;
+  if (rawSlots !== undefined) {
+    const parsedSlots = Number(rawSlots);
+    if (!Number.isInteger(parsedSlots) || parsedSlots < 1 || parsedSlots > 20) {
+      return res.status(400).json({ error: 'Total slot harus angka antara 1 sampai 20.' });
+    }
+    if (parsedSlots < room.slotsFilled) {
+      return res.status(400).json({ error: `Kuota tidak boleh lebih kecil dari jumlah anggota saat ini (${room.slotsFilled}).` });
+    }
+    room.slotsTotal = parsedSlots;
+  }
+
+  if (status !== undefined) {
+    if (status !== 'open' && status !== 'closed') {
+      return res.status(400).json({ error: 'Status room harus open atau closed.' });
+    }
+    room.status = status;
+  }
+
+  persistStore();
+  const sRoom = serializeRoom(room);
+  broadcast('room:updated', { room: sRoom, messages: store.roomMessages[roomId] || [] });
+  res.json({ ok: true, room: sRoom, ...sRoom });
+});
+
+app.delete('/api/rooms/:roomId', (req, res) => {
+  const { roomId } = req.params;
+  const idx = store.rooms.findIndex((r) => String(r.id) === String(roomId));
+  if (idx === -1) return res.status(404).json({ error: 'Room tidak ditemukan.' });
+  const room = store.rooms[idx];
+
+  const actorEmail = String(req.body?.leaderEmail || getActorEmail(req) || '').toLowerCase().trim();
+  const cleanLeader = String(room.leaderEmail || '').toLowerCase().trim();
+  if (!actorEmail || !cleanLeader || actorEmail !== cleanLeader) {
+    return res.status(403).json({ error: 'Hanya Ketua Room yang dapat menghapus room ini.' });
+  }
+
+  store.rooms.splice(idx, 1);
+  delete store.roomMessages[roomId];
+  store.roomInvites = (store.roomInvites || []).filter((inv) => String(inv.room_id) !== String(roomId));
+
+  const opp = store.opportunities.find((o) => String(o.id) === String(room.oppId));
+  if (opp && Array.isArray(opp.roomOpeners)) {
+    opp.roomOpeners = opp.roomOpeners.filter((op) => String(op.email || '').toLowerCase() !== cleanLeader);
+  }
+
+  persistStore();
+  broadcast('room:deleted', { roomId, oppId: room.oppId });
+  res.json({ ok: true, message: `Room "${room.roomName}" berhasil dihapus.`, roomId });
+});
+
+app.post('/api/rooms/:roomId/leave', (req, res) => {
+  const { roomId } = req.params;
+  const room = store.rooms.find((r) => String(r.id) === String(roomId));
+  if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
+
+  const actorEmail = String(req.body?.userEmail || getActorEmail(req) || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Kamu harus login.' });
+  const cleanLeader = String(room.leaderEmail || '').toLowerCase().trim();
+  if (actorEmail === cleanLeader) {
+    return res.status(400).json({ error: 'Ketua tim tidak bisa keluar. Hapus atau tutup room jika ingin mengakhiri.' });
+  }
+
+  if (!Array.isArray(room.joinedEmails)) room.joinedEmails = [];
+  const wasMember = room.joinedEmails.includes(actorEmail);
+  const hasAcceptedReq = (room.joinRequests || []).some(
+    (rq) => String(rq.email || '').toLowerCase() === actorEmail && rq.status === 'accepted'
+  );
+  if (!wasMember && !hasAcceptedReq) {
+    return res.status(400).json({ error: 'Kamu bukan anggota room ini.' });
+  }
+
+  room.joinedEmails = room.joinedEmails.filter((e) => e !== actorEmail);
+  if (Array.isArray(room.joinRequests)) {
+    room.joinRequests = room.joinRequests.map((rq) =>
+      String(rq.email || '').toLowerCase() === actorEmail && rq.status === 'accepted'
+        ? { ...rq, status: 'left' }
+        : rq
+    );
+  }
+  room.slotsFilled = Math.max(1, room.slotsFilled - 1);
+
+  const actorProfile = store.usersByEmail[actorEmail];
+  const actorName = actorProfile?.name || actorEmail.split('@')[0];
+  if (!Array.isArray(store.roomMessages[roomId])) store.roomMessages[roomId] = [];
+  store.roomMessages[roomId].push({
+    id: `msg-leave-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    roomId,
+    senderName: actorName,
+    senderEmail: actorEmail,
+    senderUniv: actorProfile?.univ || 'Kampus',
+    senderInitials: getInitials(actorName),
+    isSystem: true,
+    text: `${actorName} keluar dari Team Room "${room.roomName}".`,
+    createdAt: new Date().toISOString()
+  });
+
+  if (cleanLeader) {
+    createNotification(
+      cleanLeader,
+      'room_left',
+      `Anggota keluar dari ${room.roomName}`,
+      `${actorName} memutuskan keluar dari tim "${room.roomName}".`
+    );
+  }
+
+  persistStore();
+  const sRoom = serializeRoom(room);
+  broadcast('room:updated', { room: sRoom, messages: store.roomMessages[roomId] });
+  res.json({ ok: true, room: sRoom, messages: store.roomMessages[roomId] });
+});
+
+app.post('/api/rooms/:roomId/kick', (req, res) => {
+  const { roomId } = req.params;
+  const room = store.rooms.find((r) => String(r.id) === String(roomId));
+  if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
+
+  const actorEmail = String(req.body?.leaderEmail || getActorEmail(req) || '').toLowerCase().trim();
+  const cleanLeader = String(room.leaderEmail || '').toLowerCase().trim();
+  if (!actorEmail || !cleanLeader || actorEmail !== cleanLeader) {
+    return res.status(403).json({ error: 'Hanya Ketua Room yang boleh mengeluarkan anggota.' });
+  }
+
+  const targetEmail = String(req.body?.email || '').toLowerCase().trim();
+  if (!targetEmail) return res.status(400).json({ error: 'Email anggota wajib diisi.' });
+  if (targetEmail === cleanLeader) {
+    return res.status(400).json({ error: 'Ketua tim tidak bisa dikeluarkan dari room.' });
+  }
+  if (!Array.isArray(room.joinedEmails) || !room.joinedEmails.includes(targetEmail)) {
+    return res.status(404).json({ error: 'Email tersebut bukan anggota room ini.' });
+  }
+
+  room.joinedEmails = room.joinedEmails.filter((e) => e !== targetEmail);
+  room.invitedKeys = (room.invitedKeys || []).filter((k) => k !== targetEmail);
+  room.invitedList = (room.invitedList || []).filter((i) => String(i.friendKey || '').toLowerCase() !== targetEmail);
+  if (Array.isArray(room.joinRequests)) {
+    room.joinRequests = room.joinRequests.map((rq) =>
+      String(rq.email || '').toLowerCase() === targetEmail && rq.status === 'accepted'
+        ? { ...rq, status: 'kicked' }
+        : rq
+    );
+  }
+  room.slotsFilled = Math.max(1, room.slotsFilled - 1);
+
+  const targetProfile = store.usersByEmail[targetEmail];
+  const targetName = targetProfile?.name || targetEmail;
+  if (!Array.isArray(store.roomMessages[roomId])) store.roomMessages[roomId] = [];
+  store.roomMessages[roomId].push({
+    id: `msg-kick-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    roomId,
+    senderName: room.leaderName,
+    senderEmail: room.leaderEmail,
+    senderUniv: room.leaderUniv,
+    senderInitials: getInitials(room.leaderName),
+    isSystem: true,
+    text: `Ketua Tim (${room.leaderName}) mengeluarkan ${targetName} dari Team Room "${room.roomName}".`,
+    createdAt: new Date().toISOString()
+  });
+
+  createNotification(
+    targetEmail,
+    'room_kicked',
+    `Dikeluarkan dari ${room.roomName}`,
+    `Ketua room mengeluarkanmu dari Team Room "${room.roomName}".`
+  );
+
+  persistStore();
+  const sRoom = serializeRoom(room);
+  broadcast('room:updated', { room: sRoom, messages: store.roomMessages[roomId] });
+  res.json({ ok: true, room: sRoom, messages: store.roomMessages[roomId] });
 });
 
 app.post('/api/rooms/:roomId/join', (req, res) => {
   const { roomId } = req.params;
-  const { userEmail, userName, userUniv, desiredRole, letter } = req.body || {};
+  const { userEmail, userName, userUniv, desiredRole, desired_role, name, letter } = req.body || {};
   const room = store.rooms.find((r) => r.id === roomId);
   if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
+  if (room.status === 'closed') return res.status(409).json({ error: 'Room sudah ditutup.' });
 
   const cleanLetter = String(letter || '').trim();
-  if (cleanLetter.length < 10) {
-    return res.status(400).json({ error: 'Wajib menuliskan cover letter minimal 10 karakter sebelum bergabung ke tim.' });
+  if (cleanLetter.length < 10 || cleanLetter.length > 500) {
+    return res.status(400).json({ error: 'Wajib menuliskan cover letter 10-500 karakter sebelum bergabung ke tim.' });
   }
 
-  const cleanEmail = String(userEmail || '').toLowerCase().trim();
-  const cleanName = String(userName || 'Mahasiswa').trim();
-  const cleanUniv = String(userUniv || 'Universitas Indonesia').trim();
-  const cleanRole = String(desiredRole || (room.neededRoles && room.neededRoles[0]) || 'Anggota Tim').trim();
+  const cleanEmail = String(userEmail || getActorEmail(req) || '').toLowerCase().trim();
+  const cleanName = String(userName || name || store.usersByEmail[cleanEmail]?.name || 'Mahasiswa').trim();
+  const cleanUniv = String(userUniv || store.usersByEmail[cleanEmail]?.univ || 'Universitas Indonesia').trim();
+  const cleanRole = String(desiredRole || desired_role || (room.neededRoles && room.neededRoles[0]) || 'Anggota Tim').trim();
 
   if (!Array.isArray(room.joinedEmails)) room.joinedEmails = [];
   if (!Array.isArray(room.joinRequests)) room.joinRequests = [];
 
   let alreadyJoined = false;
-  if (cleanEmail && room.joinedEmails.includes(cleanEmail)) {
-    alreadyJoined = true;
-  } else {
-    if (cleanEmail) room.joinedEmails.push(cleanEmail);
-    if (room.slotsFilled < room.slotsTotal) room.slotsFilled += 1;
+  let pending = false;
 
+  if (cleanEmail && (room.joinedEmails.includes(cleanEmail) || cleanEmail === String(room.leaderEmail || '').toLowerCase())) {
+    alreadyJoined = true;
+  } else if (room.slotsFilled >= room.slotsTotal) {
+    return res.status(409).json({ error: 'Kuota room sudah penuh.' });
+  } else if (
+    cleanEmail &&
+    room.joinRequests.some((rq) => String(rq.email || '').toLowerCase() === cleanEmail && rq.status === 'pending')
+  ) {
+    pending = true;
+  } else {
+    pending = true;
     room.joinRequests.unshift({
       id: `req-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       email: cleanEmail,
@@ -528,7 +1251,7 @@ app.post('/api/rooms/:roomId/join', (req, res) => {
       univ: cleanUniv,
       role: cleanRole,
       letter: cleanLetter,
-      status: 'joined',
+      status: 'pending',
       createdAt: new Date().toISOString()
     });
 
@@ -540,15 +1263,129 @@ app.post('/api/rooms/:roomId/join', (req, res) => {
       senderEmail: cleanEmail,
       senderUniv: cleanUniv,
       senderInitials: getInitials(cleanName),
-      text: `${cleanName} (${cleanUniv}) mengajukan Request to Join sebagai ${cleanRole} dengan letter: "${cleanLetter}"`,
+      text: `${cleanName} (${cleanUniv}) mengajukan Request to Join sebagai ${cleanRole} (menunggu persetujuan Ketua) dengan letter: "${cleanLetter}"`,
       isSystem: true,
       createdAt: new Date().toISOString()
     });
+
+    if (room.leaderEmail) {
+      createNotification(
+        room.leaderEmail,
+        'join_request',
+        `Permintaan bergabung ke ${room.roomName}`,
+        `${cleanName} ingin bergabung sebagai ${cleanRole}.`
+      );
+    }
+
     persistStore();
-    broadcast('room:updated', { room, messages: store.roomMessages[roomId] });
+    broadcast('room:updated', { room: serializeRoom(room), messages: store.roomMessages[roomId] });
   }
 
-  res.json({ room, alreadyJoined, messages: store.roomMessages[roomId] || [] });
+  res.json({ room: serializeRoom(room), alreadyJoined, pending, messages: store.roomMessages[roomId] || [] });
+});
+
+function handleJoinDecision(req, res, explicitRoomId = null) {
+  const { reqId } = req.params;
+  const rawDecision = req.body?.decision ?? req.body?.action;
+  const cleanDecision = String(rawDecision || '').trim().toLowerCase();
+  const normalizedDecision =
+    cleanDecision === 'accept' || cleanDecision === 'accepted'
+      ? 'accepted'
+      : cleanDecision === 'reject' || cleanDecision === 'rejected'
+        ? 'rejected'
+        : '';
+
+  if (!normalizedDecision) {
+    return res.status(400).json({ error: 'Keputusan harus accepted atau rejected.' });
+  }
+
+  let room = explicitRoomId ? store.rooms.find((r) => String(r.id) === String(explicitRoomId)) : null;
+  let targetReq = null;
+  if (room) {
+    targetReq = (room.joinRequests || []).find((rq) => String(rq.id) === String(reqId));
+  } else {
+    for (const r of store.rooms) {
+      const found = (r.joinRequests || []).find((rq) => String(rq.id) === String(reqId));
+      if (found) {
+        room = r;
+        targetReq = found;
+        break;
+      }
+    }
+  }
+
+  if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
+  if (!targetReq) return res.status(404).json({ error: 'Permintaan bergabung tidak ditemukan.' });
+
+  const cleanRequester = String(req.body?.leaderEmail || getActorEmail(req) || '').toLowerCase().trim();
+  const cleanLeader = String(room.leaderEmail || '').toLowerCase().trim();
+  if (!cleanRequester || (cleanLeader && cleanRequester !== cleanLeader)) {
+    return res.status(403).json({ error: 'Hanya Ketua Room yang dapat menyetujui atau menolak permintaan bergabung.' });
+  }
+  if (targetReq.status !== 'pending') {
+    return res.status(409).json({ error: 'Permintaan ini sudah direspons.' });
+  }
+
+  if (!Array.isArray(room.joinRequests)) room.joinRequests = [];
+  if (!Array.isArray(room.joinedEmails)) room.joinedEmails = [];
+
+  const applicantEmail = String(targetReq.email || '').toLowerCase().trim();
+
+  if (normalizedDecision === 'accepted') {
+    if (room.status === 'closed') return res.status(409).json({ error: 'Room sudah ditutup.' });
+    if (applicantEmail && !room.joinedEmails.includes(applicantEmail)) {
+      if (room.slotsFilled >= room.slotsTotal) {
+        return res.status(409).json({ error: 'Kuota room sudah penuh.' });
+      }
+      room.joinedEmails.push(applicantEmail);
+      room.slotsFilled += 1;
+    }
+  }
+
+  targetReq.status = normalizedDecision;
+  targetReq.respondedAt = new Date().toISOString();
+
+  if (!Array.isArray(store.roomMessages[room.id])) store.roomMessages[room.id] = [];
+  store.roomMessages[room.id].push({
+    id: `msg-decide-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    roomId: room.id,
+    senderName: room.leaderName,
+    senderEmail: room.leaderEmail,
+    senderUniv: room.leaderUniv,
+    senderInitials: getInitials(room.leaderName),
+    isSystem: true,
+    text:
+      normalizedDecision === 'accepted'
+        ? `Ketua Tim (${room.leaderName}) menyetujui ${targetReq.name} bergabung ke Team Room "${room.roomName}" sebagai ${targetReq.role || 'Anggota Tim'}.`
+        : `Permintaan bergabung dari ${targetReq.name} tidak disetujui oleh Ketua Tim.`,
+    createdAt: new Date().toISOString()
+  });
+
+  if (applicantEmail) {
+    createNotification(
+      applicantEmail,
+      normalizedDecision === 'accepted' ? 'request_accepted' : 'request_rejected',
+      normalizedDecision === 'accepted'
+        ? `Permintaan ke ${room.roomName} diterima`
+        : `Permintaan ke ${room.roomName} ditolak`,
+      normalizedDecision === 'accepted'
+        ? `Selamat! Kamu sekarang menjadi anggota "${room.roomName}".`
+        : `Ketua room belum bisa menerima permintaanmu untuk bergabung ke "${room.roomName}".`
+    );
+  }
+
+  persistStore();
+  const sRoom = serializeRoom(room);
+  broadcast('room:updated', { room: sRoom, messages: store.roomMessages[room.id] });
+  res.json({ ok: true, room: sRoom, messages: store.roomMessages[room.id] });
+}
+
+app.post('/api/rooms/:roomId/requests/:reqId/decide', (req, res) => {
+  handleJoinDecision(req, res, req.params.roomId);
+});
+
+app.post('/api/join-requests/:reqId/respond', (req, res) => {
+  handleJoinDecision(req, res, null);
 });
 
 app.post('/api/rooms/:roomId/chat-toggle', (req, res) => {
@@ -557,7 +1394,7 @@ app.post('/api/rooms/:roomId/chat-toggle', (req, res) => {
   const room = store.rooms.find((r) => r.id === roomId);
   if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
 
-  const cleanRequester = String(userEmail || '').toLowerCase().trim();
+  const cleanRequester = String(userEmail || getActorEmail(req) || '').toLowerCase().trim();
   const cleanLeader = String(room.leaderEmail || '').toLowerCase().trim();
   if (!cleanRequester || (cleanLeader && cleanRequester !== cleanLeader)) {
     return res.status(403).json({ error: 'Hanya Ketua Room yang dapat membuka atau mengunci fitur chat tim.' });
@@ -575,50 +1412,89 @@ app.post('/api/rooms/:roomId/chat-toggle', (req, res) => {
     senderInitials: getInitials(room.leaderName),
     isSystem: true,
     text: room.chatOpen
-      ? `🔓 Ketua Tim (${room.leaderName}) membuka fitur Group Room Chat. Anggota kini dapat mengirim pesan!`
-      : `🔒 Ketua Tim (${room.leaderName}) mengunci fitur Group Room Chat sementara.`,
+      ? `Ketua Tim (${room.leaderName}) membuka fitur Group Room Chat. Anggota kini dapat mengirim pesan.`
+      : `Ketua Tim (${room.leaderName}) mengunci fitur Group Room Chat sementara.`,
     createdAt: new Date().toISOString()
   });
 
   persistStore();
-  broadcast('room:updated', { room, messages: store.roomMessages[roomId] });
-  res.json({ room, messages: store.roomMessages[roomId] });
+  const sRoom = serializeRoom(room);
+  broadcast('room:updated', { room: sRoom, messages: store.roomMessages[roomId] });
+  res.json({ room: sRoom, messages: store.roomMessages[roomId] });
 });
 
 app.post('/api/rooms/:roomId/invite', (req, res) => {
   const { roomId } = req.params;
-  const { leaderEmail, friend } = req.body || {};
+  const { leaderEmail, friend, email } = req.body || {};
   const room = store.rooms.find((r) => r.id === roomId);
   if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
 
-  const cleanRequester = String(leaderEmail || '').toLowerCase().trim();
+  const cleanRequester = String(leaderEmail || getActorEmail(req) || '').toLowerCase().trim();
   const cleanLeader = String(room.leaderEmail || '').toLowerCase().trim();
   if (!cleanRequester || (cleanLeader && cleanRequester !== cleanLeader)) {
     return res.status(403).json({ error: 'Hanya Ketua Room yang dapat mengundang teman ke tim ini.' });
   }
+  if (room.status === 'closed') return res.status(409).json({ error: 'Room sudah ditutup.' });
+  if (room.slotsFilled >= room.slotsTotal) return res.status(409).json({ error: 'Kuota room sudah penuh.' });
 
-  if (!friend || !friend.name) {
+  const targetKey = String(email || friend?.friendKey || friend?.email || friend?.name || '').toLowerCase().trim();
+  if (!targetKey) {
     return res.status(400).json({ error: 'Data teman yang diundang tidak valid.' });
   }
 
-  const friendKey = String(friend.friendKey || friend.email || friend.name).toLowerCase().trim();
   if (!Array.isArray(room.invitedKeys)) room.invitedKeys = [];
   if (!Array.isArray(room.invitedList)) room.invitedList = [];
   if (!Array.isArray(room.joinedEmails)) room.joinedEmails = [];
+  if (!Array.isArray(store.roomInvites)) store.roomInvites = [];
 
-  const alreadyInvited = room.invitedKeys.includes(friendKey);
-  if (!alreadyInvited) {
-    room.invitedKeys.push(friendKey);
-    room.invitedList.unshift({
-      friendKey,
-      name: String(friend.name).trim(),
-      univ: String(friend.univ || 'Kampus').trim(),
-      major: String(friend.major || 'Mahasiswa').trim(),
-      invitedAt: new Date().toISOString()
-    });
+  if (room.joinedEmails.includes(targetKey)) {
+    return res.status(409).json({ error: 'Orang tersebut sudah menjadi anggota.' });
+  }
 
-    if (friendKey.includes('@') && !room.joinedEmails.includes(friendKey)) {
-      room.joinedEmails.push(friendKey);
+  const targetName = String(friend?.name || store.usersByEmail[targetKey]?.name || targetKey).trim();
+  const targetUniv = String(friend?.univ || store.usersByEmail[targetKey]?.univ || 'Kampus').trim();
+  const targetMajor = String(friend?.major || store.usersByEmail[targetKey]?.major || 'Mahasiswa').trim();
+
+  let invite = store.roomInvites.find(
+    (inv) => String(inv.room_id) === String(roomId) && inv.invited_email === targetKey
+  );
+  let alreadyInvited = false;
+
+  if (invite && invite.status === 'pending') {
+    alreadyInvited = true;
+  } else {
+    if (!invite) {
+      invite = {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        room_id: roomId,
+        room_title: room.roomName,
+        room_opp_title: room.oppTitle,
+        leader_name: room.leaderName,
+        slots_filled: room.slotsFilled,
+        slots_total: room.slotsTotal,
+        invited_email: targetKey,
+        invited_by_email: cleanRequester,
+        status: 'pending',
+        created_at: new Date().toISOString(),
+        responded_at: null
+      };
+      store.roomInvites.unshift(invite);
+    } else {
+      invite.status = 'pending';
+      invite.invited_by_email = cleanRequester;
+      invite.responded_at = null;
+      invite.created_at = new Date().toISOString();
+    }
+
+    if (!room.invitedKeys.includes(targetKey)) {
+      room.invitedKeys.push(targetKey);
+      room.invitedList.unshift({
+        friendKey: targetKey,
+        name: targetName,
+        univ: targetUniv,
+        major: targetMajor,
+        invitedAt: new Date().toISOString()
+      });
     }
 
     if (!Array.isArray(store.roomMessages[roomId])) store.roomMessages[roomId] = [];
@@ -630,13 +1506,19 @@ app.post('/api/rooms/:roomId/invite', (req, res) => {
       senderUniv: room.leaderUniv,
       senderInitials: getInitials(room.leaderName),
       isSystem: true,
-      text: `📩 ${room.leaderName} mengundang ${String(friend.name).trim()} (${String(friend.univ || 'Kampus').trim()}) ke Team Room "${room.roomName}".`,
+      text: `${room.leaderName} mengirim undangan ke ${targetName} (${targetUniv}) untuk bergabung ke Team Room "${room.roomName}".`,
       createdAt: new Date().toISOString()
     });
 
-    // Also send a DM notification thread entry to the invited friend
+    createNotification(
+      targetKey,
+      'room_invite',
+      `Undangan ke ${room.roomName}`,
+      `${room.leaderName} mengundangmu bergabung ke "${room.roomName}".`
+    );
+
     if (cleanRequester) {
-      const threadKey = getDmThreadKey(cleanRequester, friendKey);
+      const threadKey = getDmThreadKey(cleanRequester, targetKey);
       if (!Array.isArray(store.dmMessages[threadKey])) store.dmMessages[threadKey] = [];
       const dmMsg = {
         id: `dm-invite-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -645,7 +1527,8 @@ app.post('/api/rooms/:roomId/invite', (req, res) => {
         senderName: room.leaderName,
         senderUniv: room.leaderUniv,
         senderInitials: getInitials(room.leaderName),
-        text: `Halo ${String(friend.name).trim()}! Saya mengundang kamu bergabung ke tim "${room.roomName}" untuk "${room.oppTitle}". Yuk masuk ke Group Room Chat tim kami!`,
+        text: `Halo ${targetName}! Saya mengundang kamu bergabung ke tim "${room.roomName}" untuk "${room.oppTitle}". Silakan cek menu Team Rooms untuk menerima undangan.`,
+        is_read: false,
         createdAt: new Date().toISOString()
       };
       store.dmMessages[threadKey].push(dmMsg);
@@ -653,48 +1536,359 @@ app.post('/api/rooms/:roomId/invite', (req, res) => {
     }
 
     persistStore();
-    broadcast('room:updated', { room, messages: store.roomMessages[roomId] });
+    broadcast('room:updated', { room: serializeRoom(room), messages: store.roomMessages[roomId] });
   }
 
-  res.json({ room, alreadyInvited, messages: store.roomMessages[roomId] || [] });
+  res.status(alreadyInvited ? 200 : 201).json({
+    ok: true,
+    invite: serializeInvite(invite),
+    room: serializeRoom(room),
+    alreadyInvited,
+    messages: store.roomMessages[roomId] || []
+  });
+});
+
+app.get('/api/invites', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.query.email || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Kamu harus login.' });
+  const statusParam = String(req.query.status || '').trim().toLowerCase();
+  let list = (store.roomInvites || []).filter((inv) => inv.invited_email === actorEmail);
+  if (statusParam) {
+    list = list.filter((inv) => inv.status === statusParam);
+  }
+  const results = list.map(serializeInvite);
+  res.json({ count: results.length, results });
+});
+
+app.post('/api/invites/:inviteId/respond', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.body?.userEmail || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Kamu harus login.' });
+
+  const rawAction = String(req.body?.action || '').trim().toLowerCase();
+  const action = rawAction === 'reject' ? 'decline' : rawAction;
+  if (action !== 'accept' && action !== 'decline') {
+    return res.status(400).json({ error: "Field 'action' harus 'accept' atau 'decline'." });
+  }
+
+  const invite = (store.roomInvites || []).find((inv) => String(inv.id) === String(req.params.inviteId));
+  if (!invite) return res.status(404).json({ error: 'Undangan tidak ditemukan.' });
+  if (invite.invited_email !== actorEmail) {
+    return res.status(403).json({ error: 'Undangan ini bukan untukmu.' });
+  }
+  if (invite.status !== 'pending') {
+    return res.status(409).json({ error: 'Undangan ini sudah direspons.' });
+  }
+
+  const room = store.rooms.find((r) => String(r.id) === String(invite.room_id));
+  if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
+
+  const actorProfile = store.usersByEmail[actorEmail];
+  const actorName = actorProfile?.name || actorEmail.split('@')[0];
+
+  if (action === 'decline') {
+    invite.status = 'declined';
+    invite.responded_at = new Date().toISOString();
+    room.invitedKeys = (room.invitedKeys || []).filter((k) => k !== actorEmail);
+    room.invitedList = (room.invitedList || []).filter((i) => String(i.friendKey || '').toLowerCase() !== actorEmail);
+    if (room.leaderEmail) {
+      createNotification(
+        room.leaderEmail,
+        'general',
+        `Undangan ke ${room.roomName} ditolak`,
+        `${actorName} menolak undangan bergabung ke "${room.roomName}".`
+      );
+    }
+    persistStore();
+    const sRoom = serializeRoom(room);
+    broadcast('room:updated', { room: sRoom, messages: store.roomMessages[room.id] || [] });
+    return res.json({ ok: true, invite: serializeInvite(invite), room: sRoom });
+  }
+
+  if (room.status === 'closed') return res.status(409).json({ error: 'Room sudah ditutup.' });
+  if (room.slotsFilled >= room.slotsTotal) return res.status(409).json({ error: 'Kuota room sudah penuh.' });
+
+  if (!Array.isArray(room.joinedEmails)) room.joinedEmails = [];
+  if (!room.joinedEmails.includes(actorEmail)) {
+    room.joinedEmails.push(actorEmail);
+    room.slotsFilled += 1;
+  }
+  invite.status = 'accepted';
+  invite.responded_at = new Date().toISOString();
+
+  if (!Array.isArray(store.roomMessages[room.id])) store.roomMessages[room.id] = [];
+  store.roomMessages[room.id].push({
+    id: `msg-inv-acc-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    roomId: room.id,
+    senderName: actorName,
+    senderEmail: actorEmail,
+    senderUniv: actorProfile?.univ || 'Kampus',
+    senderInitials: getInitials(actorName),
+    isSystem: true,
+    text: `${actorName} menerima undangan dan resmi bergabung ke Team Room "${room.roomName}".`,
+    createdAt: new Date().toISOString()
+  });
+
+  if (room.leaderEmail) {
+    createNotification(
+      room.leaderEmail,
+      'request_accepted',
+      `Undangan ke ${room.roomName} diterima`,
+      `${actorName} menerima undanganmu dan bergabung ke "${room.roomName}".`
+    );
+  }
+
+  persistStore();
+  const sRoom = serializeRoom(room);
+  broadcast('room:updated', { room: sRoom, messages: store.roomMessages[room.id] });
+  res.json({ ok: true, invite: serializeInvite(invite), room: sRoom, messages: store.roomMessages[room.id] });
+});
+
+app.get('/api/notifications', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.query.email || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Kamu harus login.' });
+
+  let list = (store.notifications || []).filter((n) => n.recipient_email === actorEmail);
+  const unreadCount = list.filter((n) => !n.is_read).length;
+  if (['true', '1', 'yes'].includes(String(req.query.unread || '').toLowerCase())) {
+    list = list.filter((n) => !n.is_read);
+  }
+  const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 20));
+  const offset = Math.max(0, Number(req.query.offset) || 0);
+  const total = list.length;
+  const results = list.slice(offset, offset + limit);
+  res.json({ count: total, unread_count: unreadCount, limit, offset, results });
+});
+
+app.post('/api/notifications/read', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.body?.email || req.body?.userEmail || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Kamu harus login.' });
+
+  const { all, ids } = req.body || {};
+  let updated = 0;
+
+  if (all === true) {
+    for (const n of store.notifications || []) {
+      if (n.recipient_email === actorEmail && !n.is_read) {
+        n.is_read = true;
+        updated += 1;
+      }
+    }
+  } else if (Array.isArray(ids) && ids.length) {
+    const idSet = new Set(ids.map((x) => String(x)));
+    for (const n of store.notifications || []) {
+      if (n.recipient_email === actorEmail && !n.is_read && idSet.has(String(n.id))) {
+        n.is_read = true;
+        updated += 1;
+      }
+    }
+  } else {
+    return res.status(400).json({ error: "Kirim 'ids' (daftar id) atau 'all': true." });
+  }
+
+  const unreadCount = (store.notifications || []).filter((n) => n.recipient_email === actorEmail && !n.is_read).length;
+  persistStore();
+  res.json({ updated, unread_count: unreadCount });
+});
+
+app.get('/api/chat/unread', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.query.email || '').toLowerCase().trim();
+  if (!actorEmail) return res.json({ roomUnread: {}, dmUnread: {}, totalUnread: 0 });
+
+  const roomUnread = {};
+  const userMarkers = store.roomReadMarkers?.[actorEmail] || {};
+  for (const room of store.rooms) {
+    const isMember =
+      String(room.leaderEmail || '').toLowerCase() === actorEmail ||
+      (room.joinedEmails || []).includes(actorEmail);
+    if (!isMember) continue;
+    const lastReadMs = userMarkers[room.id] ? Date.parse(userMarkers[room.id]) : 0;
+    const msgs = store.roomMessages[room.id] || [];
+    const unread = msgs.filter((m) => {
+      if (m.isSystem) return false;
+      if (String(m.senderEmail || '').toLowerCase() === actorEmail) return false;
+      const msgMs = Date.parse(m.createdAt || '');
+      return Number.isFinite(msgMs) && msgMs > lastReadMs;
+    }).length;
+    if (unread > 0) roomUnread[room.id] = unread;
+  }
+
+  const dmUnread = {};
+  const friends = store.friendsByUser?.[actorEmail] || [];
+  for (const f of friends) {
+    const key = getDmThreadKey(actorEmail, f.friendKey);
+    const msgs = store.dmMessages[key] || [];
+    const unread = msgs.filter(
+      (m) => String(m.senderEmail || '').toLowerCase() !== actorEmail && m.is_read === false
+    ).length;
+    if (unread > 0) dmUnread[f.friendKey] = unread;
+  }
+  for (const [threadKey, msgs] of Object.entries(store.dmMessages || {})) {
+    const parts = threadKey.split('__');
+    if (parts.length !== 2 || !parts.includes(actorEmail)) continue;
+    const partnerKey = parts[0] === actorEmail ? parts[1] : parts[0];
+    if (!partnerKey || dmUnread[partnerKey] !== undefined) continue;
+    const unread = (msgs || []).filter(
+      (m) => String(m.senderEmail || '').toLowerCase() !== actorEmail && m.is_read === false
+    ).length;
+    if (unread > 0) dmUnread[partnerKey] = unread;
+  }
+
+  const totalUnread =
+    Object.values(roomUnread).reduce((a, b) => a + b, 0) +
+    Object.values(dmUnread).reduce((a, b) => a + b, 0);
+  res.json({ roomUnread, dmUnread, totalUnread });
 });
 
 app.get('/api/rooms/:roomId/messages', (req, res) => {
   const { roomId } = req.params;
-  res.json({ messages: store.roomMessages[roomId] || [] });
+  const room = store.rooms.find((r) => String(r.id) === String(roomId));
+  if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
+
+  const actorEmail = getActorEmail(req) || String(req.query.userEmail || req.query.email || '').toLowerCase().trim();
+  const allMsgs = store.roomMessages[roomId] || [];
+  const total = allMsgs.length;
+  const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
+  const offset = Math.max(0, Number(req.query.offset) || 0);
+
+  const endIdx = Math.max(0, total - offset);
+  const startIdx = Math.max(0, endIdx - limit);
+  const pageItems = allMsgs.slice(startIdx, endIdx);
+  const hasMore = startIdx > 0;
+
+  if (actorEmail && offset === 0) {
+    if (!store.roomReadMarkers || typeof store.roomReadMarkers !== 'object') store.roomReadMarkers = {};
+    if (!store.roomReadMarkers[actorEmail]) store.roomReadMarkers[actorEmail] = {};
+    store.roomReadMarkers[actorEmail][roomId] = new Date().toISOString();
+    persistStore();
+  }
+
+  res.json({
+    room_id: roomId,
+    count: total,
+    limit,
+    offset,
+    has_more: hasMore,
+    results: pageItems,
+    messages: pageItems
+  });
 });
 
 app.post('/api/rooms/:roomId/messages', (req, res) => {
   const { roomId } = req.params;
-  const { senderName, senderEmail, senderUniv, text } = req.body || {};
+  const { senderName, senderEmail, senderUniv, text, content } = req.body || {};
   const room = store.rooms.find((r) => r.id === roomId);
   if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
   if (!room.chatOpen) {
     return res.status(403).json({ error: 'Fitur chat tim sedang dikunci oleh Ketua Tim.' });
   }
-  if (!text || !String(text).trim()) return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
+
+  const actorEmail = String(senderEmail || getActorEmail(req) || '').toLowerCase().trim();
+  if (actorEmail) {
+    const isMember =
+      String(room.leaderEmail || '').toLowerCase() === actorEmail ||
+      (room.joinedEmails || []).includes(actorEmail);
+    if (!isMember) {
+      return res.status(403).json({ error: 'Hanya anggota yang disetujui yang dapat mengirim pesan di room ini.' });
+    }
+  }
+
+  const rawText = typeof content === 'string' ? content : typeof text === 'string' ? text : '';
+  const cleanText = rawText.trim();
+  if (!cleanText) return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
+  if (cleanText.length > MAX_CHAT_MESSAGE_LEN) {
+    return res.status(400).json({ error: `Pesan maksimal ${MAX_CHAT_MESSAGE_LEN} karakter.` });
+  }
 
   const msg = {
     id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     roomId,
-    senderName: String(senderName || 'Mahasiswa').trim(),
-    senderEmail: String(senderEmail || '').toLowerCase().trim(),
-    senderUniv: String(senderUniv || 'Kampus').trim(),
-    senderInitials: getInitials(senderName || 'MH'),
-    text: String(text).trim(),
+    senderName: String(senderName || store.usersByEmail[actorEmail]?.name || 'Mahasiswa').trim(),
+    senderEmail: actorEmail,
+    senderUniv: String(senderUniv || store.usersByEmail[actorEmail]?.univ || 'Kampus').trim(),
+    senderInitials: getInitials(senderName || store.usersByEmail[actorEmail]?.name || 'MH'),
+    text: cleanText,
+    content: cleanText,
     createdAt: new Date().toISOString()
   };
 
   if (!Array.isArray(store.roomMessages[roomId])) store.roomMessages[roomId] = [];
   store.roomMessages[roomId].push(msg);
+  if (actorEmail) {
+    if (!store.roomReadMarkers || typeof store.roomReadMarkers !== 'object') store.roomReadMarkers = {};
+    if (!store.roomReadMarkers[actorEmail]) store.roomReadMarkers[actorEmail] = {};
+    store.roomReadMarkers[actorEmail][roomId] = msg.createdAt;
+  }
   persistStore();
   broadcast('room:message', msg);
-  res.status(201).json({ message: msg });
+  res.status(201).json({ message: msg, ...msg });
+});
+
+app.get('/api/users/search', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.query.email || req.query.exclude || '').toLowerCase().trim();
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const map = new Map();
+
+  for (const [email, user] of Object.entries(store.usersByEmail || {})) {
+    const cleanEmail = email.toLowerCase().trim();
+    if (!cleanEmail || cleanEmail === actorEmail) continue;
+    map.set(cleanEmail, {
+      friendKey: cleanEmail,
+      email: cleanEmail,
+      name: user.name || cleanEmail.split('@')[0],
+      univ: user.univ || 'Universitas Indonesia',
+      major: `${user.major || 'Mahasiswa'}${user.batch ? ' • ' + user.batch : ''}`,
+      skills: Array.isArray(user.skills) ? user.skills : [],
+      photoUrl: user.photoUrl || '',
+      initials: getInitials(user.name || cleanEmail)
+    });
+  }
+
+  for (const room of store.rooms) {
+    const key = String(room.leaderEmail || room.leaderName || '').toLowerCase().trim();
+    if (!key || key === actorEmail || map.has(key)) continue;
+    map.set(key, {
+      friendKey: key,
+      email: room.leaderEmail || '',
+      name: room.leaderName,
+      univ: room.leaderUniv || 'Kampus',
+      major: `Ketua Room: ${room.roomName}`,
+      skills: room.neededRoles || [],
+      photoUrl: room.leaderPhotoUrl || '',
+      initials: getInitials(room.leaderName)
+    });
+  }
+
+  for (const opp of store.opportunities) {
+    for (const op of opp.roomOpeners || []) {
+      const key = String(op.email || op.name || '').toLowerCase().trim();
+      if (!key || key === actorEmail || map.has(key)) continue;
+      map.set(key, {
+        friendKey: key,
+        email: op.email || '',
+        name: op.name,
+        univ: op.univ || 'Kampus',
+        major: op.role || 'Mahasiswa',
+        skills: op.role ? [op.role] : [],
+        photoUrl: '',
+        initials: op.initials || getInitials(op.name)
+      });
+    }
+  }
+
+  let users = Array.from(map.values());
+  if (q) {
+    users = users.filter((u) => {
+      const hay = `${u.name} ${u.univ} ${u.major} ${(u.skills || []).join(' ')} ${u.email}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  res.json({ count: users.length, results: users, users });
 });
 
 // Friends & Direct Chat
 app.get('/api/friends', (req, res) => {
-  const email = String(req.query.email || '').toLowerCase().trim();
+  const email = String(req.query.email || getActorEmail(req) || '').toLowerCase().trim();
   if (!email) return res.json({ friends: [], messagesByFriend: {} });
   const friends = store.friendsByUser[email] || [];
   const messagesByFriend = {};
@@ -707,7 +1901,7 @@ app.get('/api/friends', (req, res) => {
 
 app.post('/api/friends/add', (req, res) => {
   const { userEmail, friend } = req.body || {};
-  const cleanEmail = String(userEmail || '').toLowerCase().trim();
+  const cleanEmail = String(userEmail || getActorEmail(req) || '').toLowerCase().trim();
   if (!cleanEmail || !friend?.name) {
     return res.status(400).json({ error: 'Data teman tidak valid.' });
   }
@@ -736,7 +1930,7 @@ app.post('/api/friends/add', (req, res) => {
 
 app.post('/api/friends/remove', (req, res) => {
   const { userEmail, friendKey } = req.body || {};
-  const cleanEmail = String(userEmail || '').toLowerCase().trim();
+  const cleanEmail = String(userEmail || getActorEmail(req) || '').toLowerCase().trim();
   const cleanKey = String(friendKey || '').toLowerCase().trim();
   if (!cleanEmail || !cleanKey) return res.status(400).json({ error: 'Parameter tidak valid.' });
 
@@ -745,38 +1939,111 @@ app.post('/api/friends/remove', (req, res) => {
   res.json({ friends: store.friendsByUser[cleanEmail] });
 });
 
-app.get('/api/friends/dm', (req, res) => {
-  const userEmail = String(req.query.userEmail || '').toLowerCase().trim();
-  const friendKey = String(req.query.friendKey || '').toLowerCase().trim();
-  if (!userEmail || !friendKey) return res.json({ messages: [] });
-  const key = getDmThreadKey(userEmail, friendKey);
-  res.json({ messages: store.dmMessages[key] || [] });
-});
+function handleGetDm(req, res, actorEmail, partnerKey) {
+  if (!actorEmail || !partnerKey) return res.json({ count: 0, limit: 30, offset: 0, has_more: false, results: [], messages: [] });
+  const key = getDmThreadKey(actorEmail, partnerKey);
+  const allMsgs = store.dmMessages[key] || [];
+  const total = allMsgs.length;
+  const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
+  const offset = Math.max(0, Number(req.query.offset) || 0);
 
-app.post('/api/friends/dm', (req, res) => {
-  const { userEmail, senderName, senderUniv, friendKey, text } = req.body || {};
-  const cleanUser = String(userEmail || '').toLowerCase().trim();
-  const cleanFriend = String(friendKey || '').toLowerCase().trim();
-  if (!cleanUser || !cleanFriend || !text || !String(text).trim()) {
-    return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
+  if (offset === 0) {
+    let changed = false;
+    for (const m of allMsgs) {
+      if (String(m.senderEmail || '').toLowerCase() !== actorEmail && m.is_read === false) {
+        m.is_read = true;
+        changed = true;
+      }
+    }
+    if (changed) persistStore();
   }
 
+  const endIdx = Math.max(0, total - offset);
+  const startIdx = Math.max(0, endIdx - limit);
+  const pageItems = allMsgs.slice(startIdx, endIdx);
+  const hasMore = startIdx > 0;
+
+  res.json({
+    partner_email: partnerKey,
+    count: total,
+    limit,
+    offset,
+    has_more: hasMore,
+    results: pageItems,
+    messages: pageItems
+  });
+}
+
+function handlePostDm(req, res, actorEmail, partnerKey) {
+  const { senderName, sender_name, senderUniv, text, content } = req.body || {};
+  const cleanUser = String(actorEmail || '').toLowerCase().trim();
+  const cleanFriend = String(partnerKey || '').toLowerCase().trim();
+  if (!cleanUser) return res.status(401).json({ error: 'Kamu harus login.' });
+  if (!cleanFriend) return res.status(400).json({ error: 'Penerima DM tidak valid.' });
+  if (cleanUser === cleanFriend) return res.status(400).json({ error: 'Tidak bisa mengirim DM ke diri sendiri.' });
+
+  const rawText = typeof content === 'string' ? content : typeof text === 'string' ? text : '';
+  const cleanText = rawText.trim();
+  if (!cleanText) return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
+  if (cleanText.length > MAX_CHAT_MESSAGE_LEN) {
+    return res.status(400).json({ error: `Pesan maksimal ${MAX_CHAT_MESSAGE_LEN} karakter.` });
+  }
+
+  const finalName = String(senderName || sender_name || store.usersByEmail[cleanUser]?.name || 'Mahasiswa').trim();
   const threadKey = getDmThreadKey(cleanUser, cleanFriend);
   if (!Array.isArray(store.dmMessages[threadKey])) store.dmMessages[threadKey] = [];
   const msg = {
     id: `dm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     threadKey,
     senderEmail: cleanUser,
-    senderName: String(senderName || 'Mahasiswa').trim(),
-    senderUniv: String(senderUniv || 'Kampus').trim(),
-    senderInitials: getInitials(senderName || 'MH'),
-    text: String(text).trim(),
+    senderName: finalName,
+    senderUniv: String(senderUniv || store.usersByEmail[cleanUser]?.univ || 'Kampus').trim(),
+    senderInitials: getInitials(finalName),
+    text: cleanText,
+    content: cleanText,
+    is_read: false,
     createdAt: new Date().toISOString()
   };
   store.dmMessages[threadKey].push(msg);
+
+  if (cleanFriend.includes('@')) {
+    createNotification(
+      cleanFriend,
+      'dm_received',
+      `Pesan baru dari ${finalName}`,
+      cleanText.slice(0, 140),
+      { senderEmail: cleanUser, senderName: finalName }
+    );
+  }
+
   persistStore();
   broadcast('dm:message', msg);
-  res.status(201).json({ message: msg });
+  res.status(201).json({ message: msg, ...msg });
+}
+
+app.get('/api/friends/dm', (req, res) => {
+  const userEmail = String(req.query.userEmail || getActorEmail(req) || '').toLowerCase().trim();
+  const friendKey = String(req.query.friendKey || '').toLowerCase().trim();
+  handleGetDm(req, res, userEmail, friendKey);
+});
+
+app.post('/api/friends/dm', (req, res) => {
+  const userEmail = String(req.body?.userEmail || getActorEmail(req) || '').toLowerCase().trim();
+  const friendKey = String(req.body?.friendKey || '').toLowerCase().trim();
+  handlePostDm(req, res, userEmail, friendKey);
+});
+
+app.get('/api/dm/:partnerEmail', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.query.userEmail || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Kamu harus login.' });
+  const partner = decodeURIComponent(String(req.params.partnerEmail || '')).toLowerCase().trim();
+  handleGetDm(req, res, actorEmail, partner);
+});
+
+app.post('/api/dm/:partnerEmail', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.body?.userEmail || '').toLowerCase().trim();
+  const partner = decodeURIComponent(String(req.params.partnerEmail || '')).toLowerCase().trim();
+  handlePostDm(req, res, actorEmail, partner);
 });
 
 // ClaudeHolic Feedback / Community Messages (Persisted across reloads)

@@ -6,7 +6,7 @@ const NOW = Date.now();
 const DAY_MS = 86400000;
 const HOUR_MS = 3600000;
 
-const INITIAL_OPPORTUNITIES = [
+const FALLBACK_OPPORTUNITIES = [
   {
     id: "opp-1",
     title: "GEMASTIK XVIII — Divisi Pengembangan Perangkat Lunak & UX",
@@ -117,7 +117,7 @@ const INITIAL_OPPORTUNITIES = [
   }
 ];
 
-const INITIAL_ROOMS = [
+const FALLBACK_ROOMS = [
   {
     id: "room-101",
     oppId: "opp-1",
@@ -214,66 +214,179 @@ function escapeHTML(str) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
+function sanitizeExternalUrl(raw) {
+  const value = String(raw || "").trim();
+  if (!value) return "";
+  const candidate = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(value) ? value : `https://${value}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+  } catch (_err) {}
+  return "";
+}
+
+function svgIcon(name, size = 14) {
+  const s = Number(size) || 14;
+  const attrs = `class="ui-ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
+  switch (name) {
+    case "starFilled":
+      return `<svg class="ui-ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+    case "star":
+      return `<svg ${attrs}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+    case "edit":
+      return `<svg ${attrs}><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+    case "lock":
+      return `<svg ${attrs}><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+    case "unlock":
+      return `<svg ${attrs}><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`;
+    case "chat":
+      return `<svg ${attrs}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`;
+    case "mail":
+      return `<svg ${attrs}><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>`;
+    case "clock":
+      return `<svg ${attrs}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+    case "check":
+      return `<svg ${attrs}><polyline points="20 6 9 17 4 12"/></svg>`;
+    case "close":
+      return `<svg ${attrs}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+    case "camera":
+      return `<svg ${attrs}><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`;
+    case "search":
+      return `<svg ${attrs}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
+    case "users":
+      return `<svg ${attrs}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
+    case "award":
+      return `<svg ${attrs}><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>`;
+    case "trash":
+      return `<svg ${attrs}><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+    case "leave":
+      return `<svg ${attrs}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`;
+    default:
+      return "";
+  }
+}
+
 function fromApiOpportunity(api) {
-  const deadlineMs = api.deadline ? Date.parse(api.deadline) : NaN;
+  const deadlineMs =
+    typeof api.deadline === "number"
+      ? api.deadline
+      : api.deadline
+      ? Date.parse(api.deadline)
+      : NaN;
+  const regUrl = sanitizeExternalUrl(api.registration_url || api.registrationUrl || "");
+  const rawId = api.id ?? api.apiId;
+  const id = rawId != null ? String(rawId) : "";
   return {
-    id: `db-${api.id}`,
-    apiId: api.id,
-    createdBy: (api.created_by_email || "").toLowerCase(),
+    id,
+    apiId: api.apiId ?? rawId,
+    createdBy: (api.createdBy || api.created_by_email || "").toLowerCase(),
     title: api.title,
     category: api.category,
     organizer: api.organizer || "-",
     format: api.format || "-",
     deadline: Number.isNaN(deadlineMs) ? NOW + 365 * DAY_MS : deadlineMs,
     benefits: Array.isArray(api.benefits) ? api.benefits : [],
-    roomOpeners: []
+    registrationUrl: regUrl,
+    status: api.status || "active",
+    isExpired: Boolean(api.is_expired ?? api.isExpired),
+    roomOpeners: Array.isArray(api.roomOpeners) ? api.roomOpeners : []
+  };
+}
+
+function normalizeClientRoom(r) {
+  if (!r || typeof r !== "object") return null;
+  const joinedEmails = Array.isArray(r.joinedEmails)
+    ? r.joinedEmails
+    : Array.isArray(r.member_emails)
+    ? r.member_emails
+    : [];
+  const neededRoles = Array.isArray(r.neededRoles)
+    ? r.neededRoles
+    : Array.isArray(r.needed_roles)
+    ? r.needed_roles
+    : [];
+  const slotsFilled =
+    typeof r.slots_filled === "number"
+      ? r.slots_filled
+      : typeof r.slotsFilled === "number"
+      ? r.slotsFilled
+      : Math.max(1, joinedEmails.length || 1);
+  const slotsTotal =
+    typeof r.slots_total === "number"
+      ? r.slots_total
+      : typeof r.slotsTotal === "number"
+      ? r.slotsTotal
+      : Math.max(slotsFilled, neededRoles.length + 1);
+  const roomName = r.roomName || r.title || "Team Room";
+  const bio = r.bio || r.note || r.description || "";
+  return {
+    ...r,
+    id: String(r.id),
+    oppId: r.oppId != null ? String(r.oppId) : "",
+    oppTitle: r.oppTitle || "",
+    category: r.category || "Lomba & Kompetisi",
+    roomName,
+    title: roomName,
+    leaderName: r.leaderName || "Ketua Tim",
+    leaderUniv: r.leaderUniv || "Universitas",
+    leaderEmail: String(r.leaderEmail || r.leader_email || "").toLowerCase(),
+    neededRoles,
+    needed_roles: neededRoles,
+    slotsFilled,
+    slots_filled: slotsFilled,
+    slotsTotal,
+    slots_total: slotsTotal,
+    status: r.status === "closed" ? "closed" : "open",
+    note: bio,
+    bio,
+    description: bio,
+    chatOpen: Boolean(r.chatOpen),
+    joinedEmails,
+    member_emails: joinedEmails,
+    joinRequests: Array.isArray(r.joinRequests) ? r.joinRequests : [],
+    invitedKeys: Array.isArray(r.invitedKeys) ? r.invitedKeys : [],
+    invitedList: Array.isArray(r.invitedList) ? r.invitedList : []
   };
 }
 
 async function loadOpportunitiesFromApi() {
   if (!ENABLE_BACKEND_SYNC) return;
   try {
-    const res = await fetch("/api/opportunities");
+    const params = new URLSearchParams();
+    params.set("active", "true");
+    if (state.selectedCategory && state.selectedCategory !== "Semua") {
+      params.set("category", state.selectedCategory);
+    }
+    if (state.searchQuery && state.searchQuery.trim()) {
+      params.set("q", state.searchQuery.trim());
+    }
+    const res = await fetch(`/api/opportunities?${params.toString()}`);
     if (!res.ok) return;
     const data = await res.json();
     const list = Array.isArray(data)
       ? data
       : Array.isArray(data.results)
-        ? data.results
-        : Array.isArray(data.opportunities)
-          ? data.opportunities
-          : [];
+      ? data.results
+      : Array.isArray(data.opportunities)
+      ? data.opportunities
+      : [];
 
-    const mapped = list.map((item) => {
-      const parsed = fromApiOpportunity(item);
-      // Pastikan id unik dan apiId selalu ada untuk DELETE /api/opportunities/<id>
-      const apiId = item.id ?? item.apiId ?? parsed.apiId;
-      return {
-        ...parsed,
-        apiId,
-        id: parsed.id || (apiId != null ? `api-${apiId}` : parsed.id)
-      };
-    });
+    state.opportunities = list.map((item) => fromApiOpportunity(item));
+    state.opportunitiesLoadedFromApi = true;
 
-    if (!mapped.length) return;
-
-    // Gabungkan data dari API dengan data seed lokal yang tidak ada di API,
-    // lalu prioritaskan data terbaru dari API agar lomba baru tidak hilang saat refresh
-    const apiIds = new Set(mapped.map((o) => String(o.apiId ?? o.id)));
-    const localOnly = (state.opportunities || []).filter(
-      (o) => !o.apiId && !apiIds.has(String(o.id))
-    );
-
-    state.opportunities = [...mapped, ...localOnly];
-
-    if (typeof renderOpportunities === "function") {
+    if (typeof renderOpportunities === "function" && state.activeTab === "explore") {
       renderOpportunities();
     }
     if (state.activeTab === "save" && typeof renderSaved === "function") {
       renderSaved();
     }
   } catch (_err) {
-    // biarkan pakai data seed lokal jika server belum merespons
+    if (!state.opportunitiesLoadedFromApi && !state.opportunities.length) {
+      state.opportunities = [...FALLBACK_OPPORTUNITIES];
+      if (state.activeTab === "explore") renderOpportunities();
+    }
   }
 }
 
@@ -281,7 +394,7 @@ let editingOppId = null;
 
 function canManageOpp(opp) {
   return Boolean(
-    state.user && opp.apiId && opp.createdBy && opp.createdBy === state.user.email.toLowerCase()
+    state.user && opp && (opp.apiId || opp.id) && opp.createdBy && opp.createdBy === state.user.email.toLowerCase()
   );
 }
 
@@ -301,12 +414,14 @@ function openEditOpportunityModal(opp) {
   document.getElementById("post-days").value = Math.min(120, Math.max(1, Math.ceil((opp.deadline - Date.now()) / DAY_MS)));
   document.getElementById("post-format").value = opp.format;
   document.getElementById("post-benefits").value = (opp.benefits || []).join(", ");
+  const regUrlInput = document.getElementById("post-registration-url");
+  if (regUrlInput) regUrlInput.value = opp.registrationUrl || "";
   document.querySelector("#modal-post-info .modal-title").textContent = "Edit Informasi Kegiatan";
   document.querySelector("#form-post-info button[type='submit']").textContent = "Simpan Perubahan";
   openModal("modal-post-info");
 }
 
-function showDeleteConfirmModal(title) {
+function showDeleteConfirmModal(title, heading = "HAPUS INFO", bodyMessage = null) {
   return new Promise((resolve) => {
     let modal = document.getElementById("modal-confirm-delete");
     if (!modal) {
@@ -318,15 +433,15 @@ function showDeleteConfirmModal(title) {
       modal.setAttribute("aria-modal", "true");
       modal.innerHTML = `
         <div class="modal-card modal-sm" style="text-align: center;">
-          <button type="button" class="modal-close" id="btn-close-delete-modal" aria-label="Tutup">✕</button>
+          <button type="button" class="modal-close" id="btn-close-delete-modal" aria-label="Tutup">&times;</button>
           <div class="modal-brand-top" style="justify-content: center;">
-            <span class="modal-brand-word">HAPUS INFO</span>
+            <span class="modal-brand-word" id="confirm-delete-brand">HAPUS INFO</span>
             <span class="creator-badge creator-badge-sm">Konfirmasi</span>
           </div>
           <h3 class="modal-title">Yakin Mau Dihapus?</h3>
           <p id="confirm-delete-text" class="modal-subtitle" style="margin-bottom: 1.35rem;"></p>
           <div style="display: flex; gap: 0.7rem; justify-content: center;">
-            <button type="button" id="btn-cancel-delete" class="btn-save-card" style="flex: 1; justify-content: center;">Eh, Gak Jadi</button>
+            <button type="button" id="btn-cancel-delete" class="btn-save-card" style="flex: 1; justify-content: center;">Batal</button>
             <button type="button" id="btn-confirm-delete" class="btn-danger-outline" style="flex: 1; background: rgba(239, 68, 68, 0.88); border-color: rgba(252, 165, 165, 0.45); color: #ffffff;">Ya, Hapus</button>
           </div>
         </div>
@@ -334,8 +449,10 @@ function showDeleteConfirmModal(title) {
       document.body.appendChild(modal);
     }
 
+    const brandEl = document.getElementById("confirm-delete-brand");
+    if (brandEl) brandEl.textContent = heading;
     document.getElementById("confirm-delete-text").textContent =
-      `Info "${title}" akan dihapus permanen. Lanjutkan proses penghapusan sekarang?`;
+      bodyMessage || `Info "${title}" akan dihapus permanen. Lanjutkan proses penghapusan sekarang?`;
 
     const cleanupAndClose = () => {
       modal.classList.add("hidden");
@@ -383,7 +500,7 @@ async function deleteOpportunity(opp) {
   const confirmed = await showDeleteConfirmModal(opp.title);
   if (!confirmed) return;
 
-  const targetId = opp.apiId ?? String(opp.id || "").replace(/^(db-|api-|opp-)/, "");
+  const targetId = opp.apiId ?? opp.id;
 
   try {
     const res = await fetch(`/api/opportunities/${encodeURIComponent(targetId)}`, {
@@ -393,7 +510,6 @@ async function deleteOpportunity(opp) {
       }
     });
 
-    // Kalau bukan 200 dan bukan 404 (misal 403 bukan pemilik), baru batalkan
     if (!res.ok && res.status !== 404) {
       const d = await res.json().catch(() => ({}));
       showToast(d.error || `Gagal menghapus (status ${res.status}).`);
@@ -414,8 +530,13 @@ async function deleteOpportunity(opp) {
   triggerDeletePandaLoader(async () => {
     await loadOpportunitiesFromApi();
     showToast("Info lomba berhasil dihapus.");
-    if (state.activeTab === "save") renderSaved();
-    else renderOpportunities();
+    if (state.activeTab === "opp-detail") {
+      switchTab(state.returnTab || "explore", false);
+    } else if (state.activeTab === "save") {
+      renderSaved();
+    } else {
+      renderOpportunities();
+    }
   });
 }
 
@@ -571,11 +692,19 @@ async function hydrateSessionFromDjango() {
       if (Array.isArray(data.savedIds)) {
         state.savedIds = new Set(data.savedIds);
       }
-      try {
-        localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
-      } catch (_err) {}
-      syncNavbarAuthUI();
-      if (state.activeTab === "profile") renderProfile();
+    try {
+      localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
+    } catch (_err) {}
+    syncNavbarAuthUI();
+    bootstrapFromServer();
+    fetchNotifications();
+    fetchChatUnread();
+    if (state.activeTab === "profile") renderProfile();
+    if (state.activeTab === "friends") renderFriendsPage();
+    if (state.activeTab === "rooms") {
+      loadInvitesFromApi();
+      renderRooms();
+    }
     }
   } catch (_err) {
     // Fallback ke localStorage
@@ -625,6 +754,9 @@ async function handleGoogleCredentialResponse(response) {
     } catch (_err) {}
 
     closeModal("modal-google-login");
+    await bootstrapFromServer();
+    await fetchNotifications();
+    await fetchChatUnread();
     syncNavbarAuthUI();
     showToast(`Selamat datang, ${state.user.name}! Masuk via Google.`);
 
@@ -636,7 +768,7 @@ async function handleGoogleCredentialResponse(response) {
       renderOpportunities();
     }
   } catch (_err) {
-    showGoogleAuthError("Gagal menghubungi server Django. Pastikan `python manage.py runserver` berjalan.");
+    showGoogleAuthError("Gagal menghubungi server. Silakan coba beberapa saat lagi.");
   }
 }
 
@@ -681,17 +813,27 @@ const state = {
   selectedOppId: null,
   selectedCategory: "Semua",
   searchQuery: "",
-  opportunities: [...INITIAL_OPPORTUNITIES],
-  rooms: [...INITIAL_ROOMS],
+  opportunities: [],
+  opportunitiesLoadedFromApi: false,
+  rooms: [],
+  roomsLoadedFromApi: false,
   roomMessages: {},
   friends: [],
   dmMessages: {},
+  notifications: [],
+  unreadNotificationsCount: 0,
+  pendingInvites: [],
+  unreadRooms: {},
+  unreadDms: {},
+  discoveredApiUsers: [],
   savedIds: new Set(["opp-1"]),
   joinedRoomIds: new Set(),
+  pendingRoomIds: new Set(),
   requestedOpenerKeys: loadRequestedOpenerKeys(),
   connectedCandidateIds: new Set(),
   pendingPostLoginAction: null,
-  activeChat: null // { type: "room"|"dm", targetId, title, subtitle }
+  activeChat: null, // { type: "room"|"dm", targetId, title, subtitle }
+  chatPagination: { limit: 30, offset: 0, total: 0, hasMore: false, loadingOlder: false }
 };
 
 let pendingJoinTarget = null; // { type: "room"|"opener", roomId, oppId, opener, onDone }
@@ -838,6 +980,10 @@ function openModal(id) {
 function closeModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.add("hidden");
+  if (id === "modal-team-chat") {
+    state.activeChat = null;
+    setChatComposerError("");
+  }
   syncModalScrollLock();
 }
 
@@ -937,7 +1083,7 @@ function syncNavbarAuthUI() {
   const guestBanner = document.getElementById("guest-mode-banner");
   const initialsSpan = document.getElementById("nav-avatar-initials");
   const dashAddAchBtn = document.getElementById("dash-btn-add-ach");
-  const dashFriendsBtn = document.getElementById("dash-btn-friends");
+  const notifBellWrap = document.getElementById("notif-bell-wrap");
 
   const heroAddAchBtn = document.getElementById("hero-btn-add-ach");
   const heroProfileBtn = document.getElementById("hero-profile-btn");
@@ -954,7 +1100,7 @@ function syncNavbarAuthUI() {
     if (guestBanner) guestBanner.classList.add("hidden");
     renderAvatarButtonContent(profileBtn, initialsSpan, photoUrl, initials, state.user.name);
     if (dashAddAchBtn) dashAddAchBtn.classList.remove("hidden");
-    if (dashFriendsBtn) dashFriendsBtn.classList.remove("hidden");
+    if (notifBellWrap) notifBellWrap.classList.remove("hidden");
     if (heroAddAchBtn) heroAddAchBtn.classList.remove("hidden");
     if (heroProfileBtn) heroProfileBtn.classList.remove("hidden");
     renderAvatarButtonContent(heroProfileBtn, heroInitialsSpan, photoUrl, initials, state.user.name);
@@ -965,7 +1111,7 @@ function syncNavbarAuthUI() {
     if (profileBtn) profileBtn.classList.add("hidden");
     if (guestBanner) guestBanner.classList.remove("hidden");
     if (dashAddAchBtn) dashAddAchBtn.classList.add("hidden");
-    if (dashFriendsBtn) dashFriendsBtn.classList.add("hidden");
+    if (notifBellWrap) notifBellWrap.classList.add("hidden");
     if (heroAddAchBtn) heroAddAchBtn.classList.add("hidden");
     if (heroProfileBtn) heroProfileBtn.classList.add("hidden");
     if (heroMobileAddAch) heroMobileAddAch.classList.add("hidden");
@@ -976,12 +1122,14 @@ function syncNavbarAuthUI() {
   const mobileCountPill = document.getElementById("mobile-saved-count-pill");
   if (mobileCountPill) mobileCountPill.textContent = state.savedIds.size;
 
-  const friendsPill = document.getElementById("friends-count-pill");
-  if (friendsPill) friendsPill.textContent = state.friends.length;
+  const navFriendsPill = document.getElementById("nav-friends-count-pill");
+  if (navFriendsPill) navFriendsPill.textContent = state.friends.length;
   const mobileFriendsPill = document.getElementById("mobile-friends-count-pill");
   if (mobileFriendsPill) mobileFriendsPill.textContent = state.friends.length;
   const friendsModalTabCount = document.getElementById("my-friends-tab-count");
   if (friendsModalTabCount) friendsModalTabCount.textContent = state.friends.length;
+
+  renderNotificationsUI();
 }
 
 function closeMobileDrawers() {
@@ -1004,6 +1152,7 @@ function switchTab(tabName, withLoader = true) {
     }
     state.activeTab = tabName;
     closeMobileDrawers();
+    closeNotificationsPopover();
     const navMatchTab = tabName === "opp-detail" ? (state.returnTab || "explore") : tabName;
     document.querySelectorAll(".dash-nav-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === navMatchTab);
@@ -1014,6 +1163,7 @@ function switchTab(tabName, withLoader = true) {
       const labelMap = {
         explore: "Explore",
         rooms: "Rooms",
+        friends: "Teman",
         match: "Match",
         save: "Save",
         profile: "Profil",
@@ -1022,7 +1172,7 @@ function switchTab(tabName, withLoader = true) {
       mobileLabel.textContent = labelMap[tabName] || "Menu";
     }
 
-    ["explore", "rooms", "match", "save", "profile", "opp-detail"].forEach((t) => {
+    ["explore", "rooms", "friends", "match", "save", "profile", "opp-detail"].forEach((t) => {
       const sec = document.getElementById(`tab-${t}`);
       if (sec) sec.classList.toggle("hidden", t !== tabName);
     });
@@ -1036,7 +1186,14 @@ function switchTab(tabName, withLoader = true) {
     }
 
     if (tabName === "explore") renderOpportunities();
-    if (tabName === "rooms") renderRooms();
+    if (tabName === "rooms") {
+      loadInvitesFromApi();
+      renderRooms();
+    }
+    if (tabName === "friends") {
+      loadDiscoverableUsersFromApi(document.getElementById("friends-page-find-search")?.value || "");
+      renderFriendsPage();
+    }
     if (tabName === "match") renderSmartMatch();
     if (tabName === "save") renderSaved();
     if (tabName === "profile") renderProfile();
@@ -1057,11 +1214,12 @@ function switchTab(tabName, withLoader = true) {
     const labels = {
       explore: "Nyam nyam... Membuka Explore",
       rooms: "Mengibarkan bendera... Menyiapkan Team Rooms",
+      friends: "Menyiapkan Jaringan Teman Mahasiswa",
       match: "Memindai radar... Mencocokkan Rekan Tim",
       save: "Menjaga tenggat... Membuka Daftar Save",
       profile: "Nyam nyam... Memuat Profil Mahasiswa"
     };
-    triggerPandaTransition(tabName, labels[tabName], executeSwitch);
+    triggerPandaTransition(tabName === "friends" ? "match" : tabName, labels[tabName], executeSwitch);
   } else {
     executeSwitch();
   }
@@ -1113,6 +1271,7 @@ function getCategoryClass(category) {
 
 function createOpportunityCardHTML(opp) {
   const isSaved = state.savedIds.has(opp.id);
+  const regUrl = sanitizeExternalUrl(opp.registrationUrl);
   const openers = opp.roomOpeners || [];
   const visibleOpeners = openers.slice(0, 3);
   const extraCount = Math.max(0, openers.length - 3);
@@ -1161,22 +1320,29 @@ function createOpportunityCardHTML(opp) {
         </div>
       </div>
 
-      <!-- LIVE DEADLINE COUNTER DI SAMPING TOMBOL SAVE -->
+      <!-- LIVE DEADLINE COUNTER DI SAMPING TOMBOL DAFTAR & SAVE -->
       <div class="card-bottom-bar">
         <div class="deadline-counter-box">
           <span class="deadline-caption">Sisa Waktu Daftar</span>
           <span class="deadline-timer" data-deadline="${opp.deadline}">${formatCountdown(opp.deadline)}</span>
         </div>
 
-        <button type="button" class="btn-save-card ${isSaved ? "saved" : ""}" data-toggle-save="${escapeHTML(opp.id)}">
-          <span>${isSaved ? "★ Tersimpan" : "☆ Save"}</span>
-        </button>
+        <div class="card-bottom-actions">
+          ${
+            regUrl
+              ? `<a href="${escapeHTML(regUrl)}" target="_blank" rel="noopener noreferrer" class="btn-register-card">Daftar ↗</a>`
+              : ""
+          }
+          <button type="button" class="btn-save-card ${isSaved ? "saved" : ""}" data-toggle-save="${escapeHTML(opp.id)}">
+            <span class="ui-ico-row">${isSaved ? `${svgIcon("starFilled", 13)}<span>Tersimpan</span>` : `${svgIcon("star", 13)}<span>Save</span>`}</span>
+          </button>
+        </div>
       </div>
       ${
         canManageOpp(opp)
           ? `<div style="display:flex;gap:0.5rem;justify-content:flex-end;">
-               <button type="button" class="btn-inline-add" data-edit-opp="${escapeHTML(opp.id)}">✎ Edit</button>
-               <button type="button" class="profile-photo-remove-btn" data-delete-opp="${escapeHTML(opp.id)}">Hapus</button>
+               <button type="button" class="btn-inline-add ui-ico-row" data-edit-opp="${escapeHTML(opp.id)}">${svgIcon("edit", 13)}<span>Edit</span></button>
+               <button type="button" class="profile-photo-remove-btn ui-ico-row" data-delete-opp="${escapeHTML(opp.id)}">${svgIcon("trash", 13)}<span>Hapus</span></button>
              </div>`
           : ""
       }
@@ -1336,10 +1502,23 @@ function getDiscoverablePeers() {
         univ: peer.univ || "Universitas Indonesia",
         major: peer.major || peer.role || "Mahasiswa",
         skills: Array.isArray(peer.skills) ? peer.skills : peer.role ? [peer.role] : [],
-        initials: peer.initials || getInitials(peer.name)
+        initials: peer.initials || getInitials(peer.name || "MH"),
+        photoUrl: peer.photoUrl || ""
       });
     }
   };
+
+  (state.discoveredApiUsers || []).forEach((u) =>
+    register({
+      friendKey: u.friendKey || u.email,
+      name: u.name,
+      univ: u.univ,
+      major: u.major,
+      skills: u.skills || [],
+      initials: u.initials,
+      photoUrl: u.photoUrl
+    })
+  );
 
   SMART_MATCH_CANDIDATES.forEach((c) =>
     register({
@@ -1375,6 +1554,207 @@ function getDiscoverablePeers() {
   });
 
   return Array.from(map.values());
+}
+
+async function loadDiscoverableUsersFromApi(query = "") {
+  if (!ENABLE_BACKEND_SYNC) return;
+  try {
+    const params = new URLSearchParams();
+    if (query && query.trim()) params.set("q", query.trim());
+    if (state.user?.email) params.set("exclude", state.user.email);
+    const res = await fetch(`/api/users/search?${params.toString()}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    state.discoveredApiUsers = Array.isArray(data.results) ? data.results : [];
+    if (state.activeTab === "friends") renderFriendsPage();
+    const friendsModal = document.getElementById("modal-friends");
+    if (friendsModal && !friendsModal.classList.contains("hidden")) {
+      renderFriendsModalContent();
+    }
+  } catch (_err) {}
+}
+
+function getDmUnreadCount(friendKey) {
+  const key = String(friendKey || "").toLowerCase().trim();
+  return Number(state.unreadDms?.[key] || 0);
+}
+
+function getRoomUnreadCount(roomId) {
+  const key = String(roomId || "").trim();
+  return Number(state.unreadRooms?.[key] || 0);
+}
+
+async function fetchChatUnread() {
+  if (!ENABLE_BACKEND_SYNC || !state.user?.email) {
+    state.unreadRooms = {};
+    state.unreadDms = {};
+    return;
+  }
+  try {
+    const res = await fetch(`/api/chat/unread?email=${encodeURIComponent(state.user.email)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    state.unreadRooms = data.roomUnread && typeof data.roomUnread === "object" ? data.roomUnread : {};
+    state.unreadDms = data.dmUnread && typeof data.dmUnread === "object" ? data.dmUnread : {};
+    refreshUnreadAwareViews();
+  } catch (_err) {}
+}
+
+function refreshUnreadAwareViews() {
+  if (state.activeTab === "rooms") renderRooms();
+  if (state.activeTab === "friends") renderFriendsPage();
+  if (state.activeTab === "profile") renderProfile();
+  if (state.activeTab === "opp-detail" && state.selectedOppId) {
+    const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+    if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
+  }
+  const friendsModal = document.getElementById("modal-friends");
+  if (friendsModal && !friendsModal.classList.contains("hidden")) {
+    renderFriendsModalContent();
+  }
+}
+
+async function fetchNotifications() {
+  if (!ENABLE_BACKEND_SYNC || !state.user?.email) {
+    state.notifications = [];
+    state.unreadNotificationsCount = 0;
+    renderNotificationsUI();
+    return;
+  }
+  try {
+    const res = await fetch(`/api/notifications?email=${encodeURIComponent(state.user.email)}&limit=30`);
+    if (!res.ok) return;
+    const data = await res.json();
+    state.notifications = Array.isArray(data.results) ? data.results : [];
+    state.unreadNotificationsCount =
+      typeof data.unread_count === "number"
+        ? data.unread_count
+        : state.notifications.filter((n) => !n.is_read).length;
+    renderNotificationsUI();
+  } catch (_err) {}
+}
+
+function closeNotificationsPopover() {
+  const pop = document.getElementById("notifications-popover");
+  const btn = document.getElementById("btn-notifications");
+  if (pop) pop.classList.add("hidden");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+function formatRelativeTime(isoStr) {
+  try {
+    const diffMs = Date.now() - Date.parse(isoStr);
+    if (Number.isNaN(diffMs)) return "";
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return "Baru saja";
+    if (mins < 60) return `${mins}m lalu`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}j lalu`;
+    const days = Math.floor(hours / 24);
+    return `${days}h lalu`;
+  } catch (_err) {
+    return "";
+  }
+}
+
+function renderNotificationsUI() {
+  const badge = document.getElementById("notif-unread-badge");
+  const listEl = document.getElementById("notifications-list");
+  const count = Number(state.unreadNotificationsCount || 0);
+
+  if (badge) {
+    badge.textContent = count > 99 ? "99+" : String(count);
+    badge.classList.toggle("hidden", count <= 0);
+  }
+
+  if (!listEl) return;
+  if (!state.user) {
+    listEl.innerHTML = `<p class="empty-state-text">Masuk terlebih dahulu untuk melihat notifikasi.</p>`;
+    return;
+  }
+
+  if (!state.notifications.length) {
+    listEl.innerHTML = `<p class="empty-state-text" style="padding:1rem;">Belum ada notifikasi baru.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = state.notifications
+    .map(
+      (n) => `
+      <button type="button" class="notif-item ${n.is_read ? "" : "is-unread"}" data-notif-id="${escapeHTML(n.id)}" data-notif-type="${escapeHTML(n.type || "")}">
+        <div class="notif-item-top">
+          <span class="notif-item-title">${escapeHTML(n.title || "Notifikasi")}</span>
+          ${n.is_read ? "" : `<span class="notif-unread-dot" aria-label="Belum dibaca"></span>`}
+        </div>
+        <p class="notif-item-body">${escapeHTML(n.body || "")}</p>
+        <span class="notif-item-time">${escapeHTML(formatRelativeTime(n.created_at))}</span>
+      </button>
+    `
+    )
+    .join("");
+
+  listEl.querySelectorAll("[data-notif-id]").forEach((el) => {
+    el.addEventListener("click", async () => {
+      const nid = String(el.dataset.notifId || "");
+      const ntype = el.dataset.notifType || "";
+      const notifObj = state.notifications.find((x) => String(x.id) === nid);
+      if (nid && notifObj && !notifObj.is_read) {
+        await markNotificationsRead({ ids: [notifObj.id] });
+      }
+      closeNotificationsPopover();
+      if (ntype === "dm_received" || ntype === "direct_message") {
+        const senderEmail = notifObj?.meta?.senderEmail;
+        if (senderEmail) {
+          const friend =
+            state.friends.find((f) => f.friendKey === senderEmail.toLowerCase()) ||
+            getDiscoverablePeers().find((p) => p.friendKey === senderEmail.toLowerCase()) || {
+              friendKey: senderEmail.toLowerCase(),
+              name: notifObj?.meta?.senderName || senderEmail,
+              univ: "Kampus",
+              major: "Mahasiswa"
+            };
+          openFriendChatModal(friend);
+        } else {
+          switchTab("friends", false);
+        }
+      } else if (
+        ["room_invite", "request_accepted", "request_rejected", "join_request", "room_joined", "room_left", "room_kicked"].includes(
+          ntype
+        )
+      ) {
+        switchTab("rooms", false);
+      }
+    });
+  });
+}
+
+async function markNotificationsRead({ all = false, ids = [] } = {}) {
+  if (!state.user?.email) return;
+  try {
+    const res = await fetch("/api/notifications/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userEmail: state.user.email,
+        all,
+        ids
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (all) {
+        state.notifications = state.notifications.map((n) => ({ ...n, is_read: true }));
+      } else if (Array.isArray(ids) && ids.length) {
+        const idSet = new Set(ids.map((x) => String(x)));
+        state.notifications = state.notifications.map((n) => (idSet.has(String(n.id)) ? { ...n, is_read: true } : n));
+      }
+      state.unreadNotificationsCount =
+        typeof data.unread_count === "number"
+          ? data.unread_count
+          : state.notifications.filter((n) => !n.is_read).length;
+      renderNotificationsUI();
+    }
+  } catch (_err) {}
 }
 
 async function addFriendPerson(person) {
@@ -1428,6 +1808,7 @@ async function removeFriendByKey(friendKey) {
 }
 
 function refreshFriendAwareViews() {
+  if (state.activeTab === "friends") renderFriendsPage();
   if (state.activeTab === "match") renderSmartMatch();
   if (state.activeTab === "rooms") renderRooms();
   if (state.activeTab === "profile") renderProfile();
@@ -1453,9 +1834,36 @@ function formatChatTime(isoStr) {
   }
 }
 
-function renderActiveChatMessages() {
+function setChatComposerError(msg = "") {
+  const errEl = document.getElementById("chat-composer-error");
+  if (!errEl) return;
+  if (!msg) {
+    errEl.textContent = "";
+    errEl.classList.add("hidden");
+    return;
+  }
+  errEl.textContent = msg;
+  errEl.classList.remove("hidden");
+}
+
+function mergeChatMessagesUnique(older, current) {
+  const seen = new Set();
+  const merged = [];
+  [...(older || []), ...(current || [])].forEach((m) => {
+    if (!m || !m.id || seen.has(m.id)) return;
+    seen.add(m.id);
+    merged.push(m);
+  });
+  merged.sort((a, b) => Date.parse(a.createdAt || 0) - Date.parse(b.createdAt || 0));
+  return merged;
+}
+
+function renderActiveChatMessages(opts = {}) {
   const box = document.getElementById("chat-messages-box");
   if (!box || !state.activeChat) return;
+
+  const prevHeight = box.scrollHeight;
+  const prevTop = box.scrollTop;
 
   let msgs = [];
   if (state.activeChat.type === "room") {
@@ -1465,13 +1873,19 @@ function renderActiveChatMessages() {
     msgs = state.dmMessages[threadKey] || [];
   }
 
-  if (!msgs.length) {
+  if (!msgs.length && !state.chatPagination.hasMore) {
     box.innerHTML = `<div class="chat-empty-state">Belum ada pesan di percakapan ini. Mulai sapa dan koordinasikan kolaborasi timmu!</div>`;
     return;
   }
 
+  const loadOlderBtnHTML = state.chatPagination.hasMore
+    ? `<div class="chat-load-older-wrap"><button type="button" id="btn-chat-load-older" class="chat-load-older-btn" ${
+        state.chatPagination.loadingOlder ? "disabled" : ""
+      }>${state.chatPagination.loadingOlder ? "Memuat riwayat..." : "Muat pesan sebelumnya"}</button></div>`
+    : "";
+
   const myEmail = state.user?.email?.toLowerCase().trim() || "";
-  box.innerHTML = msgs
+  const msgsHTML = msgs
     .map((m) => {
       if (m.isSystem) {
         return `<div class="chat-msg-row system"><span class="chat-msg-system-pill">${escapeHTML(m.text)}</span></div>`;
@@ -1492,7 +1906,61 @@ function renderActiveChatMessages() {
     })
     .join("");
 
-  box.scrollTop = box.scrollHeight;
+  box.innerHTML = loadOlderBtnHTML + msgsHTML;
+
+  document.getElementById("btn-chat-load-older")?.addEventListener("click", () => {
+    loadOlderChatMessages();
+  });
+
+  if (opts.preserveScroll) {
+    box.scrollTop = Math.max(0, box.scrollHeight - prevHeight + prevTop);
+  } else {
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
+async function loadOlderChatMessages() {
+  if (!state.activeChat || !state.user || state.chatPagination.loadingOlder || !state.chatPagination.hasMore) return;
+  const nextOffset = state.chatPagination.offset + state.chatPagination.limit;
+  state.chatPagination.loadingOlder = true;
+  renderActiveChatMessages({ preserveScroll: true });
+
+  try {
+    let url = "";
+    if (state.activeChat.type === "room") {
+      url = `/api/rooms/${encodeURIComponent(state.activeChat.targetId)}/messages?email=${encodeURIComponent(
+        state.user.email
+      )}&limit=${state.chatPagination.limit}&offset=${nextOffset}`;
+    } else {
+      url = `/api/friends/dm?userEmail=${encodeURIComponent(state.user.email)}&friendKey=${encodeURIComponent(
+        state.activeChat.targetId
+      )}&limit=${state.chatPagination.limit}&offset=${nextOffset}`;
+    }
+
+    const res = await fetch(url);
+    if (res.ok) {
+      const data = await res.json();
+      const olderMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+      state.chatPagination.offset = nextOffset;
+      state.chatPagination.hasMore = Boolean(data.has_more);
+      state.chatPagination.total = Number(data.count || 0);
+
+      if (state.activeChat.type === "room") {
+        state.roomMessages[state.activeChat.targetId] = mergeChatMessagesUnique(
+          olderMsgs,
+          state.roomMessages[state.activeChat.targetId] || []
+        );
+      } else {
+        const threadKey = getDmThreadKey(state.user.email, state.activeChat.targetId);
+        state.dmMessages[threadKey] = mergeChatMessagesUnique(olderMsgs, state.dmMessages[threadKey] || []);
+      }
+    }
+  } catch (_err) {
+    setChatComposerError("Gagal memuat riwayat pesan sebelumnya.");
+  } finally {
+    state.chatPagination.loadingOlder = false;
+    renderActiveChatMessages({ preserveScroll: true });
+  }
 }
 
 function syncRoomChatLockUI(room) {
@@ -1526,11 +1994,13 @@ function syncRoomChatLockUI(room) {
   banner?.classList.toggle("is-locked", !isOpen);
 
   if (subbadge) {
-    subbadge.textContent = isOpen ? "💬 Chat Terbuka" : "🔒 Chat Terkunci";
+    subbadge.innerHTML = isOpen
+      ? `<span class="ui-ico-row">${svgIcon("chat", 12)}<span>Chat Terbuka</span></span>`
+      : `<span class="ui-ico-row">${svgIcon("lock", 12)}<span>Chat Terkunci</span></span>`;
   }
 
   if (isOpen) {
-    if (iconEl) iconEl.textContent = "💬";
+    if (iconEl) iconEl.innerHTML = svgIcon("unlock", 16);
     if (titleEl) titleEl.textContent = "Group Room Chat Terbuka";
     if (descEl) descEl.textContent = "Seluruh anggota tim bisa berkomunikasi secara real-time di room ini.";
     if (inputEl) {
@@ -1540,7 +2010,7 @@ function syncRoomChatLockUI(room) {
     if (sendBtn) sendBtn.disabled = false;
     composer?.classList.remove("is-locked");
   } else {
-    if (iconEl) iconEl.textContent = "🔒";
+    if (iconEl) iconEl.innerHTML = svgIcon("lock", 16);
     if (titleEl) titleEl.textContent = `Fitur Chat Dikunci oleh ${formatShortLeaderName(room.leaderName)}`;
     if (descEl) {
       descEl.textContent = isSelfLeader
@@ -1550,7 +2020,7 @@ function syncRoomChatLockUI(room) {
     if (inputEl) {
       inputEl.disabled = true;
       inputEl.value = "";
-      inputEl.placeholder = "🔒 Chat dikunci oleh Ketua Tim — belum bisa mengirim pesan";
+      inputEl.placeholder = "Chat dikunci oleh Ketua Tim — belum bisa mengirim pesan";
     }
     if (sendBtn) sendBtn.disabled = true;
     composer?.classList.add("is-locked");
@@ -1560,7 +2030,9 @@ function syncRoomChatLockUI(room) {
     if (toggleBtn) {
       toggleBtn.classList.remove("hidden");
       toggleBtn.classList.toggle("is-unlock", !isOpen);
-      toggleBtn.textContent = isOpen ? "🔒 Kunci Chat" : "🔓 Buka Chat";
+      toggleBtn.innerHTML = isOpen
+        ? `<span class="ui-ico-row">${svgIcon("lock", 13)}<span>Kunci Chat</span></span>`
+        : `<span class="ui-ico-row">${svgIcon("unlock", 13)}<span>Buka Chat</span></span>`;
     }
     if (inviteBtn) {
       inviteBtn.classList.remove("hidden");
@@ -1590,8 +2062,9 @@ async function toggleRoomChatAccess(roomId) {
         return;
       }
       if (data.room) {
-        const idx = state.rooms.findIndex((r) => r.id === data.room.id);
-        if (idx >= 0) state.rooms[idx] = data.room;
+        const normalized = normalizeClientRoom(data.room);
+        const idx = state.rooms.findIndex((r) => r.id === normalized.id);
+        if (idx >= 0) state.rooms[idx] = normalized;
       }
       if (Array.isArray(data.messages)) {
         state.roomMessages[roomId] = data.messages;
@@ -1606,7 +2079,7 @@ async function toggleRoomChatAccess(roomId) {
         const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
         if (opp) refreshOppRoomsSectionOnly(opp);
       }
-      showToast(updatedRoom.chatOpen ? "🔓 Group Room Chat dibuka untuk tim!" : "🔒 Group Room Chat dikunci.");
+      showToast(updatedRoom.chatOpen ? "Group Room Chat dibuka untuk tim." : "Group Room Chat dikunci.");
     } catch (_err) {
       showToast("Gagal terhubung ke server.");
     }
@@ -1617,12 +2090,15 @@ async function openRoomChatModal(roomId) {
   const room = state.rooms.find((r) => r.id === roomId);
   if (!room) return;
   requireAuth("Masuk dengan Google untuk membuka Group Room Chat tim.", async () => {
+    setChatComposerError("");
+    state.chatPagination = { limit: 30, offset: 0, total: 0, hasMore: false, loadingOlder: false };
     state.activeChat = {
       type: "room",
       targetId: room.id,
       title: room.roomName,
       subtitle: `${room.oppTitle} · Ketua: ${room.leaderName}`
     };
+    state.unreadRooms[room.id] = 0;
 
     const badge = document.getElementById("chat-modal-badge");
     const titleEl = document.getElementById("chat-modal-title");
@@ -1637,11 +2113,22 @@ async function openRoomChatModal(roomId) {
     renderActiveChatMessages();
 
     try {
-      const res = await fetch(`/api/rooms/${encodeURIComponent(room.id)}/messages`);
+      const res = await fetch(
+        `/api/rooms/${encodeURIComponent(room.id)}/messages?email=${encodeURIComponent(
+          state.user.email
+        )}&limit=${state.chatPagination.limit}&offset=0`
+      );
       if (res.ok) {
         const data = await res.json();
-        state.roomMessages[room.id] = Array.isArray(data.messages) ? data.messages : [];
+        const msgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+        state.roomMessages[room.id] = msgs;
+        state.chatPagination.hasMore = Boolean(data.has_more);
+        state.chatPagination.total = Number(data.count || msgs.length);
         renderActiveChatMessages();
+        refreshUnreadAwareViews();
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setChatComposerError(errData.error || "Gagal memuat pesan room.");
       }
     } catch (_err) {}
   });
@@ -1649,6 +2136,8 @@ async function openRoomChatModal(roomId) {
 
 async function openFriendChatModal(friend) {
   requireAuth("Masuk dengan Google untuk mengirim pesan langsung ke teman.", async () => {
+    setChatComposerError("");
+    state.chatPagination = { limit: 30, offset: 0, total: 0, hasMore: false, loadingOlder: false };
     const friendKey = getFriendKey(friend);
     const threadKey = getDmThreadKey(state.user.email, friendKey);
     state.activeChat = {
@@ -1657,6 +2146,7 @@ async function openFriendChatModal(friend) {
       title: friend.name,
       subtitle: `${friend.univ || "Kampus"} • ${friend.major || "Mahasiswa"}`
     };
+    state.unreadDms[friendKey] = 0;
 
     const badge = document.getElementById("chat-modal-badge");
     const subbadge = document.getElementById("chat-modal-subbadge");
@@ -1676,12 +2166,21 @@ async function openFriendChatModal(friend) {
 
     try {
       const res = await fetch(
-        `/api/friends/dm?userEmail=${encodeURIComponent(state.user.email)}&friendKey=${encodeURIComponent(friendKey)}`
+        `/api/friends/dm?userEmail=${encodeURIComponent(state.user.email)}&friendKey=${encodeURIComponent(
+          friendKey
+        )}&limit=${state.chatPagination.limit}&offset=0`
       );
       if (res.ok) {
         const data = await res.json();
-        state.dmMessages[threadKey] = Array.isArray(data.messages) ? data.messages : [];
+        const msgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+        state.dmMessages[threadKey] = msgs;
+        state.chatPagination.hasMore = Boolean(data.has_more);
+        state.chatPagination.total = Number(data.count || msgs.length);
         renderActiveChatMessages();
+        refreshUnreadAwareViews();
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setChatComposerError(errData.error || "Gagal memuat riwayat percakapan.");
       }
     } catch (_err) {}
   });
@@ -1692,20 +2191,37 @@ async function openFriendChatModal(friend) {
 // =====================================================================
 function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) {
   const joined = isRoomJoinedByUser(room);
+  const pending = isRoomPendingByUser(room);
   const leaderKey = getFriendKey({ email: room.leaderEmail, name: room.leaderName });
   const leaderAdded = isFriend(leaderKey);
   const isSelfLeader = Boolean(
     state.user && room.leaderEmail && room.leaderEmail.toLowerCase() === state.user.email.toLowerCase()
   );
   const msgCount = (state.roomMessages[room.id] || []).length;
+  const unreadCount = getRoomUnreadCount(room.id);
   const bioText = room.bio || room.note || "Mencari rekan tim yang siap berkolaborasi.";
   const shortLeader = formatShortLeaderName(room.leaderName);
   const shortUniv = formatShortUniv(room.leaderUniv);
   const leaderPhoto = resolveLeaderPhoto(room.leaderEmail, room.leaderPhotoUrl);
   const joinRequests = Array.isArray(room.joinRequests) ? room.joinRequests : [];
+  const pendingRequestsCount = joinRequests.filter((rq) => (rq.status || "pending") === "pending").length;
   const invitedList = Array.isArray(room.invitedList) ? room.invitedList : [];
   const isExpanded = expandedRequestsRoomIds.has(room.id);
   const chatOpen = Boolean(room.chatOpen);
+  const isClosed = room.status === "closed";
+
+  const joinedEmails = Array.isArray(room.joinedEmails) ? room.joinedEmails : [];
+  const kickableMembers = joinedEmails.filter(
+    (e) => e && (!room.leaderEmail || e.toLowerCase() !== room.leaderEmail.toLowerCase())
+  );
+
+  const memberDisplayName = (email) => {
+    const req = joinRequests.find((rq) => String(rq.email || "").toLowerCase() === String(email).toLowerCase());
+    if (req?.name) return req.name;
+    const inv = invitedList.find((iv) => String(iv.friendKey || "").toLowerCase() === String(email).toLowerCase());
+    if (inv?.name) return inv.name;
+    return String(email).split("@")[0];
+  };
 
   return `
     <article class="room-elongated-card motion-card" data-room-card="${escapeHTML(room.id)}">
@@ -1730,8 +2246,9 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
                   : ""
               }
               <span class="opp-detail-slot-pill">Slot ${room.slotsFilled}/${room.slotsTotal}</span>
+              ${isClosed ? `<span class="room-chat-status-pill is-locked">Room Ditutup</span>` : ""}
               <span class="room-chat-status-pill ${chatOpen ? "is-open" : "is-locked"}">
-                ${chatOpen ? "💬 Chat Terbuka" : "🔒 Chat Terkunci"}
+                <span class="ui-ico-row">${chatOpen ? `${svgIcon("chat", 12)}<span>Chat Terbuka</span>` : `${svgIcon("lock", 12)}<span>Chat Terkunci</span>`}</span>
               </span>
             </div>
           </div>
@@ -1751,34 +2268,68 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
             </div>
             ${
               invitedList.length
-                ? `<span class="room-invited-pill">📩 ${invitedList.length} Diundang</span>`
+                ? `<span class="room-invited-pill ui-ico-row">${svgIcon("mail", 12)}<span>${invitedList.length} Diundang</span></span>`
                 : ""
             }
           </div>
+
+          ${
+            isSelfLeader && kickableMembers.length
+              ? `
+                <div class="room-members-manage-box">
+                  <p class="room-members-manage-label">Anggota Tim (${kickableMembers.length})</p>
+                  <div class="room-member-chips">
+                    ${kickableMembers
+                      .map(
+                        (mEmail) => `
+                        <span class="room-member-chip">
+                          <span>${escapeHTML(memberDisplayName(mEmail))}</span>
+                          <button type="button" class="btn-kick-member" data-room-kick-member="${escapeHTML(room.id)}" data-member-email="${escapeHTML(mEmail)}" title="Keluarkan ${escapeHTML(memberDisplayName(mEmail))}">Keluarkan</button>
+                        </span>
+                      `
+                      )
+                      .join("")}
+                  </div>
+                </div>
+              `
+              : ""
+          }
 
           ${
             isSelfLeader && joinRequests.length
               ? `
                 <div class="room-requests-drawer">
                   <button type="button" class="btn-toggle-letters" data-toggle-room-letters="${escapeHTML(room.id)}">
-                    <span>📩 ${joinRequests.length} Cover Letter Masuk</span>
+                    <span class="ui-ico-row">${svgIcon("mail", 13)}<span>${pendingRequestsCount ? `${pendingRequestsCount} Permintaan Masuk` : `${joinRequests.length} Riwayat Cover Letter`}</span></span>
                     <span>${isExpanded ? "▲" : "▼"}</span>
                   </button>
                   ${
                     isExpanded
                       ? `<div class="room-letters-list">
                           ${joinRequests
-                            .map(
-                              (req) => `
+                            .map((req) => {
+                              const reqStatus = String(req.status || "pending").toLowerCase();
+                              const isDecided = reqStatus === "accepted" || reqStatus === "rejected";
+                              return `
                             <div class="room-letter-item">
                               <div class="room-letter-head">
                                 <strong>${escapeHTML(req.name)}</strong>
                                 <span>${escapeHTML(formatShortUniv(req.univ))} • ${escapeHTML(req.role || "Anggota")}</span>
                               </div>
                               <p class="room-letter-body">"${escapeHTML(req.letter)}"</p>
+                              <div class="room-letter-actions">
+                                ${
+                                  isDecided
+                                    ? `<span class="room-letter-status-pill is-${escapeHTML(reqStatus)} ui-ico-row">${reqStatus === "accepted" ? `${svgIcon("check", 12)}<span>Disetujui</span>` : `${svgIcon("close", 12)}<span>Ditolak</span>`}</span>`
+                                    : `
+                                      <button type="button" class="btn-letter-accept ui-ico-row" data-decide-room-req="accepted" data-room-id="${escapeHTML(room.id)}" data-req-id="${escapeHTML(req.id || "")}">${svgIcon("check", 12)}<span>Setujui</span></button>
+                                      <button type="button" class="btn-letter-reject ui-ico-row" data-decide-room-req="rejected" data-room-id="${escapeHTML(room.id)}" data-req-id="${escapeHTML(req.id || "")}">${svgIcon("close", 12)}<span>Tolak</span></button>
+                                    `
+                                }
+                              </div>
                             </div>
-                          `
-                            )
+                          `;
+                            })
                             .join("")}
                         </div>`
                       : ""
@@ -1792,29 +2343,330 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
 
       <div class="room-elongated-actions">
         <button type="button" class="btn-chat-room ${chatOpen ? "" : "is-locked-btn"}" data-room-chat-btn="${escapeHTML(room.id)}">
-          <span>${chatOpen ? "💬 Group Chat" : "🔒 Group Chat"}</span>
-          <span class="chat-badge-count">${msgCount}</span>
+          <span class="ui-ico-row">${chatOpen ? `${svgIcon("chat", 13)}<span>Group Chat</span>` : `${svgIcon("lock", 13)}<span>Group Chat</span>`}</span>
+          ${
+            unreadCount > 0
+              ? `<span class="chat-unread-badge" title="Pesan belum dibaca">${unreadCount}</span>`
+              : `<span class="chat-badge-count">${msgCount}</span>`
+          }
         </button>
         ${
           isSelfLeader
             ? `
               <button type="button" class="btn-chat-lock-toggle ${chatOpen ? "" : "is-unlock"}" data-room-toggle-chat="${escapeHTML(room.id)}">
-                ${chatOpen ? "🔒 Kunci Chat" : "🔓 Buka Chat"}
+                <span class="ui-ico-row">${chatOpen ? `${svgIcon("lock", 13)}<span>Kunci Chat</span>` : `${svgIcon("unlock", 13)}<span>Buka Chat</span>`}</span>
               </button>
               <button type="button" class="btn-friend-mini" data-room-invite-btn="${escapeHTML(room.id)}">+ Invite Teman</button>
+              <button type="button" class="btn-room-role-action ui-ico-row" data-room-edit-btn="${escapeHTML(room.id)}">${svgIcon("edit", 13)}<span>Edit Room</span></button>
+              <button type="button" class="btn-room-role-action is-danger ui-ico-row" data-room-delete-btn="${escapeHTML(room.id)}">${svgIcon("trash", 13)}<span>Hapus</span></button>
             `
             : `
               <button type="button" class="btn-friend-mini ${leaderAdded ? "is-friend" : ""}" data-room-friend-btn="${escapeHTML(room.id)}">
-                ${leaderAdded ? "✓ Chat Teman" : "+ Add Friend"}
+                ${leaderAdded ? `<span class="ui-ico-row">${svgIcon("chat", 13)}<span>Chat Teman</span></span>` : "+ Add Friend"}
               </button>
-              <button type="button" class="btn-request-join ${joined ? "requested" : ""}" data-room-join-btn="${escapeHTML(room.id)}">
-                ${joined ? "✓ Sudah Bergabung" : "Request to Join"}
-              </button>
+              ${
+                joined
+                  ? `<button type="button" class="btn-room-role-action is-danger ui-ico-row" data-room-leave-btn="${escapeHTML(room.id)}">${svgIcon("leave", 13)}<span>Keluar Room</span></button>`
+                  : `<button type="button" class="btn-request-join ${pending ? "requested" : ""}" data-room-join-btn="${escapeHTML(room.id)}">
+                      ${pending ? `<span class="ui-ico-row">${svgIcon("clock", 13)}<span>Menunggu Persetujuan</span></span>` : "Request to Join"}
+                    </button>`
+              }
             `
         }
       </div>
     </article>
   `;
+}
+
+function openEditRoomModal(roomId) {
+  const room = state.rooms.find((r) => r.id === roomId);
+  if (!room) return;
+  requireAuth("Masuk dengan Google untuk mengedit Team Room.", () => {
+    const errEl = document.getElementById("edit-room-error");
+    if (errEl) {
+      errEl.textContent = "";
+      errEl.classList.add("hidden");
+    }
+    document.getElementById("edit-room-id").value = room.id;
+    document.getElementById("edit-room-name").value = room.roomName || "";
+    document.getElementById("edit-room-roles").value = (room.neededRoles || []).join(", ");
+    document.getElementById("edit-room-slots").value = String(room.slotsTotal || 3);
+    document.getElementById("edit-room-status").value = room.status === "closed" ? "closed" : "open";
+    document.getElementById("edit-room-bio").value = room.bio || room.note || "";
+    openModal("modal-edit-room");
+  });
+}
+
+async function deleteRoom(roomId) {
+  const room = state.rooms.find((r) => r.id === roomId);
+  if (!room || !state.user) return;
+  const confirmed = await showDeleteConfirmModal(
+    room.roomName,
+    "HAPUS ROOM",
+    `Team Room "${room.roomName}" beserta seluruh riwayat pesannya akan dihapus permanen. Lanjutkan?`
+  );
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch(
+      `/api/rooms/${encodeURIComponent(roomId)}?email=${encodeURIComponent(state.user.email)}`,
+      {
+        method: "DELETE",
+        headers: { "X-User-Email": state.user.email }
+      }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || "Gagal menghapus Team Room.");
+      return;
+    }
+    state.rooms = state.rooms.filter((r) => r.id !== roomId);
+    state.joinedRoomIds.delete(roomId);
+    state.pendingRoomIds.delete(roomId);
+    delete state.roomMessages[roomId];
+    if (state.activeChat?.type === "room" && state.activeChat.targetId === roomId) {
+      closeModal("modal-team-chat");
+    }
+    showToast("Team Room berhasil dihapus.");
+    renderRooms();
+    renderOpportunities();
+    if (state.activeTab === "opp-detail" && state.selectedOppId) {
+      const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+      if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
+    }
+    fetchNotifications();
+  } catch (_err) {
+    showToast("Gagal terhubung ke server.");
+  }
+}
+
+async function kickRoomMember(roomId, memberEmail, onUpdated) {
+  if (!state.user || !roomId || !memberEmail) return;
+  const confirmed = await showDeleteConfirmModal(
+    memberEmail,
+    "KELUARKAN ANGGOTA",
+    `Keluarkan ${memberEmail} dari Team Room ini?`
+  );
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/kick`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        leaderEmail: state.user.email,
+        memberEmail
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || "Gagal mengeluarkan anggota.");
+      return;
+    }
+    if (data.room) {
+      const normalized = normalizeClientRoom(data.room);
+      const idx = state.rooms.findIndex((r) => r.id === normalized.id);
+      if (idx >= 0) state.rooms[idx] = normalized;
+    }
+    if (Array.isArray(data.messages)) {
+      state.roomMessages[roomId] = data.messages;
+    }
+    showToast("Anggota telah dikeluarkan dan jumlah slot diperbarui.");
+    fetchNotifications();
+    if (typeof onUpdated === "function") onUpdated();
+    if (state.activeTab === "rooms" && onUpdated !== renderRooms) renderRooms();
+    if (state.activeTab === "opp-detail" && state.selectedOppId) {
+      const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+      if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
+    }
+  } catch (_err) {
+    showToast("Gagal terhubung ke server.");
+  }
+}
+
+async function leaveRoom(roomId, onUpdated) {
+  if (!state.user || !roomId) return;
+  const room = state.rooms.find((r) => r.id === roomId);
+  const confirmed = await showDeleteConfirmModal(
+    room?.roomName || "Team Room",
+    "KELUAR ROOM",
+    `Yakin ingin keluar dari Team Room "${room?.roomName || ""}"?`
+  );
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/leave`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userEmail: state.user.email })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || "Gagal keluar dari room.");
+      return;
+    }
+    state.joinedRoomIds.delete(roomId);
+    state.pendingRoomIds.delete(roomId);
+    if (data.room) {
+      const normalized = normalizeClientRoom(data.room);
+      const idx = state.rooms.findIndex((r) => r.id === normalized.id);
+      if (idx >= 0) state.rooms[idx] = normalized;
+    }
+    if (Array.isArray(data.messages)) {
+      state.roomMessages[roomId] = data.messages;
+    }
+    if (state.activeChat?.type === "room" && state.activeChat.targetId === roomId) {
+      closeModal("modal-team-chat");
+    }
+    showToast("Kamu telah keluar dari Team Room.");
+    fetchNotifications();
+    if (typeof onUpdated === "function") onUpdated();
+    if (state.activeTab === "rooms" && onUpdated !== renderRooms) renderRooms();
+    if (state.activeTab === "opp-detail" && state.selectedOppId) {
+      const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+      if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
+    }
+  } catch (_err) {
+    showToast("Gagal terhubung ke server.");
+  }
+}
+
+async function loadInvitesFromApi() {
+  if (!ENABLE_BACKEND_SYNC || !state.user?.email) {
+    state.pendingInvites = [];
+    renderIncomingInvites();
+    return;
+  }
+  try {
+    const res = await fetch(
+      `/api/invites?email=${encodeURIComponent(state.user.email)}&status=pending`
+    );
+    if (!res.ok) return;
+    const data = await res.json();
+    state.pendingInvites = Array.isArray(data.results) ? data.results : [];
+    renderIncomingInvites();
+  } catch (_err) {}
+}
+
+function renderIncomingInvites() {
+  const sec = document.getElementById("invites-incoming-section");
+  const listEl = document.getElementById("incoming-invites-list");
+  const countEl = document.getElementById("incoming-invites-count");
+  if (!sec || !listEl) return;
+
+  const pending = Array.isArray(state.pendingInvites)
+    ? state.pendingInvites.filter((i) => (i.status || "pending") === "pending")
+    : [];
+
+  if (!state.user || !pending.length) {
+    sec.classList.add("hidden");
+    listEl.innerHTML = "";
+    if (countEl) countEl.textContent = "0";
+    return;
+  }
+
+  sec.classList.remove("hidden");
+  if (countEl) countEl.textContent = String(pending.length);
+
+  listEl.innerHTML = pending
+    .map(
+      (inv) => `
+      <div class="invite-row" data-invite-id="${escapeHTML(inv.id)}">
+        <div class="invite-row-info">
+          <p class="invite-row-title">${escapeHTML(inv.room_name || "Team Room")}</p>
+          <p class="invite-row-meta">Diundang oleh <strong>${escapeHTML(inv.invited_by_name || inv.invited_by || "Ketua Tim")}</strong> • ${escapeHTML(inv.opp_title || "Kompetisi")}</p>
+        </div>
+        <div class="invite-row-actions">
+          <button type="button" class="btn-letter-accept ui-ico-row" data-respond-invite="accept" data-invite-id="${escapeHTML(inv.id)}">${svgIcon("check", 13)}<span>Terima</span></button>
+          <button type="button" class="btn-letter-reject ui-ico-row" data-respond-invite="reject" data-invite-id="${escapeHTML(inv.id)}">${svgIcon("close", 13)}<span>Tolak</span></button>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  listEl.querySelectorAll("[data-respond-invite]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      respondToInvite(btn.dataset.inviteId, btn.dataset.respondInvite);
+    });
+  });
+}
+
+async function respondToInvite(inviteId, action) {
+  if (!state.user || !inviteId) return;
+  try {
+    const res = await fetch(`/api/invites/${encodeURIComponent(inviteId)}/respond`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userEmail: state.user.email,
+        action
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || "Gagal memproses undangan room.");
+      return;
+    }
+    state.pendingInvites = state.pendingInvites.filter((i) => i.id !== inviteId);
+    if (data.room) {
+      const normalized = normalizeClientRoom(data.room);
+      const idx = state.rooms.findIndex((r) => r.id === normalized.id);
+      if (idx >= 0) state.rooms[idx] = normalized;
+      else state.rooms.unshift(normalized);
+      if (action === "accept") {
+        state.joinedRoomIds.add(normalized.id);
+        state.pendingRoomIds.delete(normalized.id);
+      }
+    }
+    renderIncomingInvites();
+    renderRooms();
+    fetchNotifications();
+    if (state.activeTab === "opp-detail" && state.selectedOppId) {
+      const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+      if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
+    }
+    showToast(action === "accept" ? "Undangan diterima! Kamu telah bergabung ke Team Room." : "Undangan ditolak.");
+  } catch (_err) {
+    showToast("Gagal terhubung ke server.");
+  }
+}
+
+async function decideRoomJoinRequest(roomId, reqId, decision, onUpdated) {
+  if (!state.user || !roomId || !reqId) return;
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/requests/${encodeURIComponent(reqId)}/decide`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        leaderEmail: state.user.email,
+        decision
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || "Gagal memproses permintaan bergabung.");
+      return;
+    }
+    if (data.room) {
+      const normalized = normalizeClientRoom(data.room);
+      const idx = state.rooms.findIndex((r) => r.id === normalized.id);
+      if (idx >= 0) state.rooms[idx] = normalized;
+    }
+    if (Array.isArray(data.messages)) {
+      state.roomMessages[roomId] = data.messages;
+    }
+    showToast(decision === "accepted" ? "Anggota disetujui & masuk ke Team Room!" : "Permintaan bergabung ditolak.");
+    fetchNotifications();
+    if (typeof onUpdated === "function") onUpdated();
+    if (state.activeTab === "rooms" && onUpdated !== renderRooms) renderRooms();
+    if (state.activeTab === "opp-detail" && state.selectedOppId) {
+      const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+      if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
+    }
+  } catch (_err) {
+    showToast("Gagal terhubung ke server.");
+  }
 }
 
 function bindElongatedRoomCardEvents(container, onUpdated) {
@@ -1844,12 +2696,42 @@ function bindElongatedRoomCardEvents(container, onUpdated) {
     });
   });
 
+  container.querySelectorAll("[data-room-edit-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openEditRoomModal(btn.dataset.roomEditBtn);
+    });
+  });
+
+  container.querySelectorAll("[data-room-delete-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      deleteRoom(btn.dataset.roomDeleteBtn);
+    });
+  });
+
+  container.querySelectorAll("[data-room-kick-member]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      kickRoomMember(btn.dataset.roomKickMember, btn.dataset.memberEmail, onUpdated);
+    });
+  });
+
+  container.querySelectorAll("[data-room-leave-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      leaveRoom(btn.dataset.roomLeaveBtn, onUpdated);
+    });
+  });
+
   container.querySelectorAll("[data-toggle-room-letters]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.toggleRoomLetters;
       if (expandedRequestsRoomIds.has(id)) expandedRequestsRoomIds.delete(id);
       else expandedRequestsRoomIds.add(id);
       if (typeof onUpdated === "function") onUpdated();
+    });
+  });
+
+  container.querySelectorAll("[data-decide-room-req]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      decideRoomJoinRequest(btn.dataset.roomId, btn.dataset.reqId, btn.dataset.decideRoomReq, onUpdated);
     });
   });
 
@@ -1874,15 +2756,142 @@ function bindElongatedRoomCardEvents(container, onUpdated) {
 }
 
 function renderRooms() {
+  renderIncomingInvites();
   const grid = document.getElementById("rooms-grid");
   if (!grid) return;
   grid.classList.add("rooms-list-elongated");
-  grid.innerHTML = state.rooms.length
-    ? state.rooms.map((room) => buildElongatedActiveRoomCardHTML(room, { showTargetOpp: true })).join("")
-    : `<p class="empty-state-text">Belum ada Team Room aktif saat ini.</p>`;
+  if (!state.user) {
+    grid.innerHTML = `<p class="empty-state-text">Masuk dengan Google terlebih dahulu untuk melihat Team Room yang sudah disetujui untuk akunmu.</p>`;
+    return;
+  }
+
+  const approvedRooms = state.rooms.filter((room) => isRoomApprovedForUser(room));
+  grid.innerHTML = approvedRooms.length
+    ? approvedRooms.map((room) => buildElongatedActiveRoomCardHTML(room, { showTargetOpp: true })).join("")
+    : `<p class="empty-state-text">Belum ada Team Room yang disetujui untuk akunmu. Ajukan Request to Join pada detail lomba atau buat room baru.</p>`;
 
   if (window.SinfoMotion) window.SinfoMotion.animateCards(grid, ".motion-card", true);
   bindElongatedRoomCardEvents(grid, renderRooms);
+}
+
+function renderFriendsPage() {
+  const myList = document.getElementById("friends-page-my-list");
+  const findList = document.getElementById("friends-page-find-list");
+  const totalCountEl = document.getElementById("friends-page-total-count");
+  const myBadgeEl = document.getElementById("friends-page-my-badge");
+
+  if (totalCountEl) totalCountEl.textContent = String(state.friends.length);
+  if (myBadgeEl) myBadgeEl.textContent = String(state.friends.length);
+
+  if (myList) {
+    if (!state.user) {
+      myList.innerHTML = `<p class="empty-state-text">Masuk dengan Google untuk menyimpan dan mengelola daftar temanmu.</p>`;
+    } else {
+      const myQuery = (document.getElementById("friends-page-my-search")?.value || "").toLowerCase().trim();
+      const filteredFriends = state.friends.filter(
+        (f) =>
+          !myQuery ||
+          f.name.toLowerCase().includes(myQuery) ||
+          (f.univ || "").toLowerCase().includes(myQuery) ||
+          (f.major || "").toLowerCase().includes(myQuery) ||
+          (f.skills || []).some((s) => s.toLowerCase().includes(myQuery))
+      );
+
+      myList.innerHTML = filteredFriends.length
+        ? filteredFriends
+            .map((f) => {
+              const unreadDm = getDmUnreadCount(f.friendKey);
+              return `
+              <div class="friend-row-card">
+                <div class="friend-row-info">
+                  <span class="opener-avatar" style="margin-left:0;background:#4f46e5;">${escapeHTML(f.initials || getInitials(f.name))}</span>
+                  <div>
+                    <p class="friend-row-name">${escapeHTML(f.name)}</p>
+                    <p class="friend-row-sub">${escapeHTML(f.univ)} • ${escapeHTML(f.major)}</p>
+                  </div>
+                </div>
+                <div class="friend-row-actions">
+                  <button type="button" class="btn-friend-mini ui-ico-row" data-page-chat-friend="${escapeHTML(f.friendKey)}">
+                    ${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}
+                  </button>
+                  <button type="button" class="ach-delete-btn" data-page-remove-friend="${escapeHTML(f.friendKey)}" aria-label="Hapus teman">${svgIcon("close", 13)}</button>
+                </div>
+              </div>
+            `;
+            })
+            .join("")
+        : `<p class="empty-state-text">${
+            state.friends.length
+              ? "Tidak ada teman yang cocok dengan kata kunci pencarianmu."
+              : "Belum ada teman ditambahkan. Cari mahasiswa pada panel di samping untuk mulai terhubung."
+          }</p>`;
+
+      myList.querySelectorAll("[data-page-chat-friend]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const f = state.friends.find((x) => x.friendKey === btn.dataset.pageChatFriend);
+          if (f) openFriendChatModal(f);
+        });
+      });
+
+      myList.querySelectorAll("[data-page-remove-friend]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          removeFriendByKey(btn.dataset.pageRemoveFriend);
+        });
+      });
+    }
+  }
+
+  if (findList) {
+    const query = (document.getElementById("friends-page-find-search")?.value || "").toLowerCase().trim();
+    const peers = getDiscoverablePeers().filter(
+      (p) =>
+        !query ||
+        p.name.toLowerCase().includes(query) ||
+        p.univ.toLowerCase().includes(query) ||
+        p.major.toLowerCase().includes(query) ||
+        p.friendKey.toLowerCase().includes(query) ||
+        (p.skills || []).some((s) => s.toLowerCase().includes(query))
+    );
+
+    findList.innerHTML = peers.length
+      ? peers
+          .map((p) => {
+            const added = isFriend(p.friendKey);
+            const unreadDm = added ? getDmUnreadCount(p.friendKey) : 0;
+            return `
+              <div class="friend-row-card">
+                <div class="friend-row-info">
+                  <span class="opener-avatar" style="margin-left:0;background:#7c3aed;">${escapeHTML(p.initials)}</span>
+                  <div>
+                    <p class="friend-row-name">${escapeHTML(p.name)}</p>
+                    <p class="friend-row-sub">${escapeHTML(p.univ)} • ${escapeHTML(p.major)}</p>
+                  </div>
+                </div>
+                <button type="button" class="btn-friend-mini ${added ? "is-friend ui-ico-row" : ""}" data-page-add-peer="${escapeHTML(p.friendKey)}">
+                  ${
+                    added
+                      ? `${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}`
+                      : "+ Add Friend"
+                  }
+                </button>
+              </div>
+            `;
+          })
+          .join("")
+      : `<p class="empty-state-text">Tidak ditemukan rekan mahasiswa yang sesuai.</p>`;
+
+    findList.querySelectorAll("[data-page-add-peer]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const peer = peers.find((p) => p.friendKey === btn.dataset.pageAddPeer);
+        if (!peer) return;
+        if (isFriend(peer.friendKey)) {
+          openFriendChatModal(peer);
+        } else {
+          addFriendPerson(peer);
+        }
+      });
+    });
+  }
 }
 
 function renderSmartMatch() {
@@ -1906,10 +2915,10 @@ function renderSmartMatch() {
         </div>
         <div class="match-card-actions">
           <button type="button" class="btn-add-friend ${friendAdded ? "is-friend" : ""}" data-friend-cand="${escapeHTML(cand.id)}">
-            ${friendAdded ? "✓ Chat Teman" : "+ Add Friend"}
+            ${friendAdded ? `<span class="ui-ico-row">${svgIcon("chat", 13)}<span>Chat Teman</span></span>` : "+ Add Friend"}
           </button>
           <button type="button" class="btn-primary-indigo" data-connect-cand="${escapeHTML(cand.id)}">
-            ${connected ? "✓ Undangan Terkirim" : "Ajak Kolaborasi"}
+            ${connected ? `<span class="ui-ico-row">${svgIcon("check", 13)}<span>Undangan Terkirim</span></span>` : "Ajak Kolaborasi"}
           </button>
         </div>
       </article>
@@ -1964,13 +2973,13 @@ function renderProfile() {
                 : `<span>${escapeHTML(getInitials(u.name))}</span>`
             }
           </button>
-          <button type="button" id="profile-photo-badge-trigger" class="profile-photo-badge-btn" title="Unggah Foto Profil" aria-label="Unggah Foto Profil">📷</button>
+          <button type="button" id="profile-photo-badge-trigger" class="profile-photo-badge-btn" title="Unggah Foto Profil" aria-label="Unggah Foto Profil">${svgIcon("camera", 14)}</button>
         </div>
         <div>
           <h3 class="section-title">${escapeHTML(u.name)}</h3>
           <p class="section-desc">${escapeHTML(u.email)}</p>
           <div class="profile-photo-actions">
-            <button type="button" id="profile-btn-upload-photo" class="btn-inline-add">${hasPhoto ? "📷 Ganti Foto" : "+ Tambah Foto Profil"}</button>
+            <button type="button" id="profile-btn-upload-photo" class="btn-inline-add ui-ico-row">${hasPhoto ? `${svgIcon("camera", 13)}<span>Ganti Foto</span>` : "+ Tambah Foto Profil"}</button>
             ${
               hasPhoto
                 ? `<button type="button" id="profile-btn-remove-photo" class="profile-photo-remove-btn">Hapus Foto</button>`
@@ -1999,7 +3008,7 @@ function renderProfile() {
                     (interest, idx) =>
                       `<span class="skill-tag skill-tag-removable">
                         <span>${escapeHTML(interest)}</span>
-                        <button type="button" class="tag-remove-x" data-remove-interest="${idx}" aria-label="Hapus minat ${escapeHTML(interest)}">✕</button>
+                        <button type="button" class="tag-remove-x" data-remove-interest="${idx}" aria-label="Hapus minat ${escapeHTML(interest)}">${svgIcon("close", 11)}</button>
                       </span>`
                   )
                   .join("")}
@@ -2029,13 +3038,13 @@ function renderProfile() {
                     <div class="ach-item ach-item-col">
                       <div class="ach-item-top">
                         <div class="ach-item-main">
-                          <span class="ach-medal" aria-hidden="true">★</span>
+                          <span class="ach-medal" aria-hidden="true">${svgIcon("starFilled", 14)}</span>
                           <div>
                             <p class="ach-title">${escapeHTML(ach.title)}</p>
                             ${ach.meta ? `<p class="ach-meta">${escapeHTML(ach.meta)}</p>` : ""}
                           </div>
                         </div>
-                        <button type="button" class="ach-delete-btn" data-remove-ach="${escapeHTML(ach.id)}" aria-label="Hapus achievement">✕</button>
+                        <button type="button" class="ach-delete-btn" data-remove-ach="${escapeHTML(ach.id)}" aria-label="Hapus achievement">${svgIcon("close", 12)}</button>
                       </div>
                       <div class="ach-cert-profile-box">
                         ${
@@ -2043,9 +3052,9 @@ function renderProfile() {
                             ? isImg
                               ? `<button type="button" class="ach-cert-thumb-btn" data-view-cert="${escapeHTML(ach.id)}">
                                    <img src="${escapeHTML(src)}" alt="Sertifikat ${escapeHTML(ach.title)}" class="ach-cert-thumb" loading="lazy" />
-                                   <span>🔍 Lihat Sertifikat</span>
+                                   <span class="ui-ico-row">${svgIcon("search", 13)}<span>Lihat Sertifikat</span></span>
                                  </button>`
-                              : `<button type="button" class="ach-cert-pill-btn" data-view-cert="${escapeHTML(ach.id)}">🎓 Lihat Sertifikat</button>`
+                              : `<button type="button" class="ach-cert-pill-btn ui-ico-row" data-view-cert="${escapeHTML(ach.id)}">${svgIcon("award", 13)}<span>Lihat Sertifikat</span></button>`
                             : `<button type="button" class="ach-cert-attach-btn" data-attach-cert="${escapeHTML(ach.id)}">+ Lampirkan Sertifikat</button>`
                         }
                       </div>
@@ -2068,15 +3077,16 @@ function renderProfile() {
       <div class="benefits-section">
         <div class="profile-section-head">
           <p class="benefits-label" style="margin-bottom:0;">Teman &amp; Rekan Kampus (${state.friends.length})</p>
-          <button type="button" class="btn-inline-add" id="profile-btn-manage-friends">+ Cari / Kelola Teman</button>
+          <button type="button" class="btn-inline-add" id="profile-btn-manage-friends">Buka Halaman Teman</button>
         </div>
         ${
           state.friends.length
             ? `<div class="friends-panel-list">
                 ${state.friends
                   .slice(0, 4)
-                  .map(
-                    (f) => `
+                  .map((f) => {
+                    const unreadDm = getDmUnreadCount(f.friendKey);
+                    return `
                   <div class="friend-row-card">
                     <div class="friend-row-info">
                       <span class="opener-avatar" style="margin-left:0;background:#4f46e5;">${escapeHTML(f.initials || getInitials(f.name))}</span>
@@ -2085,13 +3095,15 @@ function renderProfile() {
                         <p class="friend-row-sub">${escapeHTML(f.univ)} • ${escapeHTML(f.major)}</p>
                       </div>
                     </div>
-                    <button type="button" class="btn-friend-mini" data-profile-chat-friend="${escapeHTML(f.friendKey)}">💬 Chat</button>
+                    <button type="button" class="btn-friend-mini ui-ico-row" data-profile-chat-friend="${escapeHTML(f.friendKey)}">
+                      ${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}
+                    </button>
                   </div>
-                `
-                  )
+                `;
+                  })
                   .join("")}
               </div>`
-            : `<p class="empty-state-text">Belum ada teman ditambahkan. Tambahkan teman di tab <strong>Smart Match</strong> atau <strong>Team Rooms</strong>.</p>`
+            : `<p class="empty-state-text">Belum ada teman ditambahkan. Buka halaman <strong>Teman</strong> untuk mencari dan menambahkan rekan kampus.</p>`
         }
       </div>
 
@@ -2124,7 +3136,7 @@ function renderProfile() {
   });
 
   document.getElementById("profile-btn-manage-friends")?.addEventListener("click", () => {
-    openFriendsModal("find-friends");
+    switchTab("friends", true);
   });
 
   wrap.querySelectorAll("[data-profile-chat-friend]").forEach((btn) => {
@@ -2182,6 +3194,12 @@ function renderProfile() {
     sessionStorage.removeItem("sinfo_temp_provider");
     state.user = null;
     state.friends = [];
+    state.notifications = [];
+    state.unreadNotificationsCount = 0;
+    state.pendingInvites = [];
+    state.unreadRooms = {};
+    state.unreadDms = {};
+    closeNotificationsPopover();
     saveUserSession();
     syncNavbarAuthUI();
     showToast("Kamu telah keluar dari akun.");
@@ -2326,18 +3344,18 @@ function renderAchIntModalLists() {
             return `
             <div class="ach-item">
               <div class="ach-item-main">
-                <span class="ach-medal" aria-hidden="true">★</span>
+                <span class="ach-medal" aria-hidden="true">${svgIcon("starFilled", 14)}</span>
                 <div>
                   <p class="ach-title">${escapeHTML(ach.title)}</p>
                   ${ach.meta ? `<p class="ach-meta">${escapeHTML(ach.meta)}</p>` : ""}
                   ${
                     hasCert
-                      ? `<button type="button" class="ach-cert-pill-btn" style="margin-top:0.3rem;" data-modal-view-cert="${escapeHTML(ach.id)}">🎓 Lihat Sertifikat</button>`
+                      ? `<button type="button" class="ach-cert-pill-btn ui-ico-row" style="margin-top:0.3rem;" data-modal-view-cert="${escapeHTML(ach.id)}">${svgIcon("award", 13)}<span>Lihat Sertifikat</span></button>`
                       : ""
                   }
                 </div>
               </div>
-              <button type="button" class="ach-delete-btn" data-modal-remove-ach="${escapeHTML(ach.id)}" aria-label="Hapus achievement">✕</button>
+              <button type="button" class="ach-delete-btn" data-modal-remove-ach="${escapeHTML(ach.id)}" aria-label="Hapus achievement">${svgIcon("close", 12)}</button>
             </div>
           `;
           })
@@ -2368,7 +3386,7 @@ function renderAchIntModalLists() {
             (interest, idx) => `
             <span class="skill-tag skill-tag-removable">
               <span>${escapeHTML(interest)}</span>
-              <button type="button" class="tag-remove-x" data-modal-remove-int="${idx}" aria-label="Hapus minat ${escapeHTML(interest)}">✕</button>
+              <button type="button" class="tag-remove-x" data-modal-remove-int="${idx}" aria-label="Hapus minat ${escapeHTML(interest)}">${svgIcon("close", 11)}</button>
             </span>
           `
           )
@@ -2387,7 +3405,7 @@ function renderAchIntModalLists() {
     const val = btn.dataset.pickInterest || "";
     const isSelected = lowerInterests.has(val.toLowerCase());
     btn.classList.toggle("selected", isSelected);
-    btn.textContent = isSelected ? `✓ ${val}` : `+ ${val}`;
+    btn.textContent = isSelected ? `Terpilih: ${val}` : `+ ${val}`;
   });
 }
 
@@ -2510,8 +3528,46 @@ function getRoomEntriesForOpp(opp) {
 function isRoomJoinedByUser(room) {
   if (!room) return false;
   if (state.joinedRoomIds.has(room.id)) return true;
-  if (state.user && Array.isArray(room.joinedEmails)) {
-    return room.joinedEmails.includes(state.user.email.toLowerCase());
+  if (!state.user) return false;
+  const email = state.user.email.toLowerCase().trim();
+  if (room.leaderEmail && String(room.leaderEmail).toLowerCase().trim() === email) return true;
+  if (Array.isArray(room.joinedEmails) && room.joinedEmails.some((e) => String(e).toLowerCase().trim() === email)) {
+    return true;
+  }
+  if (
+    Array.isArray(room.joinRequests) &&
+    room.joinRequests.some((rq) => String(rq.email || "").toLowerCase().trim() === email && rq.status === "accepted")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isRoomPendingByUser(room) {
+  if (!room || isRoomJoinedByUser(room)) return false;
+  if (state.pendingRoomIds.has(room.id)) return true;
+  if (!state.user) return false;
+  const email = state.user.email.toLowerCase().trim();
+  return (
+    Array.isArray(room.joinRequests) &&
+    room.joinRequests.some(
+      (rq) => String(rq.email || "").toLowerCase().trim() === email && (rq.status || "pending") === "pending"
+    )
+  );
+}
+
+function isRoomApprovedForUser(room) {
+  if (!room || !state.user) return false;
+  const email = state.user.email.toLowerCase().trim();
+  if (room.leaderEmail && String(room.leaderEmail).toLowerCase().trim() === email) return true;
+  if (Array.isArray(room.joinedEmails) && room.joinedEmails.some((e) => String(e).toLowerCase().trim() === email)) {
+    return true;
+  }
+  if (
+    Array.isArray(room.joinRequests) &&
+    room.joinRequests.some((rq) => String(rq.email || "").toLowerCase().trim() === email && rq.status === "accepted")
+  ) {
+    return true;
   }
   return false;
 }
@@ -2525,7 +3581,7 @@ function updateJoinLetterCounter() {
   const counterEl = document.getElementById("join-letter-counter");
   if (!textEl || !counterEl) return;
   const len = textEl.value.trim().length;
-  counterEl.textContent = len < 10 ? `${len} / min. 10 karakter` : `${len} karakter — siap dikirim ✓`;
+  counterEl.textContent = len < 10 ? `${len} / min. 10 karakter` : `${len} karakter — siap dikirim`;
   counterEl.classList.toggle("is-ready", len >= 10);
 }
 
@@ -2608,6 +3664,7 @@ async function submitPendingJoinWithLetter() {
 
   if (pendingJoinTarget.type === "room" && pendingJoinTarget.room) {
     const roomId = pendingJoinTarget.room.id;
+    let alreadyJoined = false;
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/join`, {
         method: "POST",
@@ -2628,21 +3685,33 @@ async function submitPendingJoinWithLetter() {
         }
         return;
       }
+      alreadyJoined = Boolean(data.alreadyJoined);
       if (data.room) {
-        const idx = state.rooms.findIndex((r) => r.id === data.room.id);
-        if (idx >= 0) state.rooms[idx] = data.room;
+        const normalized = normalizeClientRoom(data.room);
+        const idx = state.rooms.findIndex((r) => r.id === normalized.id);
+        if (idx >= 0) state.rooms[idx] = normalized;
       }
       if (Array.isArray(data.messages)) {
         state.roomMessages[roomId] = data.messages;
       }
     } catch (_err) {}
 
-    state.joinedRoomIds.add(roomId);
+    if (alreadyJoined) {
+      state.joinedRoomIds.add(roomId);
+      state.pendingRoomIds.delete(roomId);
+    } else {
+      state.pendingRoomIds.add(roomId);
+    }
+    fetchNotifications();
     const roomName = pendingJoinTarget.room.roomName;
     const doneCb = pendingJoinTarget.onDone;
     pendingJoinTarget = null;
     closeModal("modal-join-letter");
-    showToast(`Letter & Request to Join berhasil dikirim ke ${roomName}!`);
+    showToast(
+      alreadyJoined
+        ? `Kamu sudah tergabung di Team Room ${roomName}!`
+        : `Request to Join dikirim ke ${roomName}! Room akan tampil di menu Team Room setelah disetujui Ketua Tim.`
+    );
     if (state.activeTab === "rooms") renderRooms();
     if (typeof doneCb === "function") doneCb();
     return;
@@ -2690,7 +3759,12 @@ function sendJoinRoomRequest(roomId, onDone) {
     const room = state.rooms.find((r) => r.id === roomId);
     if (!room) return;
     if (isRoomJoinedByUser(room)) {
-      showToast("Kamu sudah bergabung / mengirim Request to Join ke room ini.");
+      showToast("Kamu sudah bergabung di room ini.");
+      if (typeof onDone === "function") onDone();
+      return;
+    }
+    if (isRoomPendingByUser(room)) {
+      showToast("Request to Join kamu masih menunggu persetujuan Ketua Tim.");
       if (typeof onDone === "function") onDone();
       return;
     }
@@ -2733,12 +3807,14 @@ async function inviteFriendToRoom(roomId, friend) {
       return;
     }
     if (data.room) {
-      const idx = state.rooms.findIndex((r) => r.id === data.room.id);
-      if (idx >= 0) state.rooms[idx] = data.room;
+      const normalized = normalizeClientRoom(data.room);
+      const idx = state.rooms.findIndex((r) => r.id === normalized.id);
+      if (idx >= 0) state.rooms[idx] = normalized;
     }
     if (Array.isArray(data.messages)) {
       state.roomMessages[roomId] = data.messages;
     }
+    fetchNotifications();
     renderInviteFriendsList();
     if (state.activeTab === "rooms") renderRooms();
     if (state.activeTab === "opp-detail" && state.selectedOppId) {
@@ -2751,7 +3827,7 @@ async function inviteFriendToRoom(roomId, friend) {
     showToast(
       data.alreadyInvited
         ? `${friend.name} sudah diundang ke tim ini.`
-        : `📩 ${friend.name} berhasil diundang ke "${room.roomName}"!`
+        : `${friend.name} berhasil diundang ke "${room.roomName}"!`
     );
   } catch (_err) {
     showToast("Gagal mengirim undangan teman.");
@@ -2806,7 +3882,7 @@ function renderInviteFriendsList() {
                       </div>
                     </div>
                     <button type="button" class="btn-request-join ${isInvited ? "requested" : ""}" data-invite-friend-key="${escapeHTML(key)}" ${isInvited ? "disabled" : ""}>
-                      ${isInvited ? "✓ Diundang" : "Invite ke Tim"}
+                      ${isInvited ? `<span class="ui-ico-row">${svgIcon("check", 13)}<span>Diundang</span></span>` : "Invite ke Tim"}
                     </button>
                   </div>
                 `;
@@ -3035,10 +4111,10 @@ function buildOppRoomsHTML(opp) {
               !isSelf
                 ? `
                   <button type="button" class="btn-friend-mini ${added ? "is-friend" : ""}" data-detail-friend-opener="${idx}">
-                    ${added ? "✓ Chat Teman" : "+ Add Friend"}
+                    ${added ? `<span class="ui-ico-row">${svgIcon("chat", 13)}<span>Chat Teman</span></span>` : "+ Add Friend"}
                   </button>
                   <button type="button" class="btn-request-join ${requested ? "requested" : ""}" data-detail-request-opener="${idx}">
-                    ${requested ? "✓ Sudah Request" : "Request to Join"}
+                    ${requested ? `<span class="ui-ico-row">${svgIcon("check", 13)}<span>Sudah Request</span></span>` : "Request to Join"}
                   </button>
                 `
                 : `<span class="skill-tag">Profil Kamu</span>`
@@ -3166,7 +4242,7 @@ function openOpportunityDetailPage(opp, opts = {}) {
           <article class="opp-other-card" data-other-opp-id="${escapeHTML(other.id)}" tabindex="0" role="button" aria-label="Buka info ${escapeHTML(other.title)}">
             <div class="opp-other-card-top">
               <span class="cat-kicker ${getCategoryClass(other.category)}">${escapeHTML(other.category)}</span>
-              <span class="opp-other-hover-badge">Sedang Disorot ✦</span>
+              <span class="opp-other-hover-badge">Sedang Disorot</span>
             </div>
             <h4 class="opp-other-card-title">${escapeHTML(other.title)}</h4>
             <p class="opp-other-card-org">${escapeHTML(other.organizer)} · ${escapeHTML(other.format)}</p>
@@ -3174,7 +4250,7 @@ function openOpportunityDetailPage(opp, opts = {}) {
               ${previewBenefits.map((b) => `<li>${escapeHTML(b)}</li>`).join("")}
             </ul>
             <div class="opp-other-card-foot">
-              <span class="opp-other-card-rooms">👥 ${openersCount} Room Terbuka</span>
+              <span class="opp-other-card-rooms ui-ico-row">${svgIcon("users", 13)}<span>${openersCount} Room Terbuka</span></span>
               <span class="opp-other-card-cta">Lihat Info →</span>
             </div>
           </article>
@@ -3219,10 +4295,21 @@ function openOpportunityDetailPage(opp, opts = {}) {
         </div>
 
         <div class="opp-detail-actions">
+          ${
+            sanitizeExternalUrl(opp.registrationUrl)
+              ? `<a href="${escapeHTML(sanitizeExternalUrl(opp.registrationUrl))}" target="_blank" rel="noopener noreferrer" class="btn-register-card">Daftar ↗</a>`
+              : ""
+          }
           <button type="button" class="btn-save-card ${isSaved ? "saved" : ""}" id="detail-btn-save">
-            ${isSaved ? "★ Tersimpan" : "☆ Save Info Ini"}
+            <span class="ui-ico-row">${isSaved ? `${svgIcon("starFilled", 14)}<span>Tersimpan</span>` : `${svgIcon("star", 14)}<span>Save Info Ini</span>`}</span>
           </button>
           <button type="button" class="btn-primary-indigo" id="detail-btn-create-room">+ Buka Room Baru</button>
+          ${
+            canManageOpp(opp)
+              ? `<button type="button" class="btn-inline-add ui-ico-row" id="detail-btn-edit">${svgIcon("edit", 13)}<span>Edit Info</span></button>
+                 <button type="button" class="profile-photo-remove-btn ui-ico-row" id="detail-btn-delete">${svgIcon("trash", 13)}<span>Hapus Info</span></button>`
+              : ""
+          }
         </div>
       </article>
 
@@ -3302,16 +4389,17 @@ function openOpportunityDetailPage(opp, opts = {}) {
         if (state.savedIds.has(opp.id)) {
           state.savedIds.delete(opp.id);
           btn.classList.remove("saved");
-          btn.textContent = "☆ Save Info Ini";
+          btn.innerHTML = `<span class="ui-ico-row">${svgIcon("star", 14)}<span>Save Info Ini</span></span>`;
           showToast("Dihapus dari daftar Save.");
         } else {
           state.savedIds.add(opp.id);
           btn.classList.add("saved");
-          btn.textContent = "★ Tersimpan";
+          btn.innerHTML = `<span class="ui-ico-row">${svgIcon("starFilled", 14)}<span>Tersimpan</span></span>`;
           showToast("Berhasil disimpan ke daftar Save!");
         }
         syncUserToServer();
         syncNavbarAuthUI();
+        if (state.activeTab === "save") renderSaved();
       });
     });
 
@@ -3319,6 +4407,14 @@ function openOpportunityDetailPage(opp, opts = {}) {
       requireAuth("Masuk dengan Google untuk membuka Team Room baru.", () => {
         openCreateRoomModal(opp);
       });
+    });
+
+    document.getElementById("detail-btn-edit")?.addEventListener("click", () => {
+      if (canManageOpp(opp)) openEditOpportunityModal(opp);
+    });
+
+    document.getElementById("detail-btn-delete")?.addEventListener("click", () => {
+      deleteOpportunity(opp);
     });
 
     bindOppRoomsSectionEvents(opp, extraOpeners);
@@ -3388,7 +4484,7 @@ function openCreateRoomModal(opp) {
       </label>
       <label class="pill-check room-chat-toggle-check">
         <input type="checkbox" id="new-room-chat-open" />
-        <span>🔓 Langsung buka Group Room Chat agar anggota bisa mengirim pesan sekarang</span>
+        <span class="ui-ico-row">${svgIcon("unlock", 14)}<span>Langsung buka Group Room Chat agar anggota bisa mengirim pesan sekarang</span></span>
       </label>
       <p class="modal-subtitle" style="margin-bottom:0.2rem;font-size:0.75rem;">
         Otomatis membuat Group Room Chat tim &amp; kamu bisa langsung mengundang teman setelah room terbit.
@@ -3434,22 +4530,24 @@ function openCreateRoomModal(opp) {
       if (!res.ok) throw new Error("Failed");
       const data = await res.json();
       if (data.room) {
-        createdRoomId = data.room.id;
-        if (!state.rooms.some((r) => r.id === data.room.id)) {
-          state.rooms.unshift(data.room);
+        const normalized = normalizeClientRoom(data.room);
+        createdRoomId = normalized.id;
+        if (!state.rooms.some((r) => r.id === normalized.id)) {
+          state.rooms.unshift(normalized);
         }
       }
       if (data.opportunity) {
-        const idx = state.opportunities.findIndex((o) => o.id === data.opportunity.id);
-        if (idx >= 0) state.opportunities[idx] = data.opportunity;
+        const mappedOpp = fromApiOpportunity(data.opportunity);
+        const idx = state.opportunities.findIndex((o) => o.id === mappedOpp.id);
+        if (idx >= 0) state.opportunities[idx] = mappedOpp;
       }
-      if (data.room && Array.isArray(data.messages)) {
-        state.roomMessages[data.room.id] = data.messages;
+      if (createdRoomId && Array.isArray(data.messages)) {
+        state.roomMessages[createdRoomId] = data.messages;
       }
     } catch (_err) {
       const fallbackId = "room-" + Date.now();
       createdRoomId = fallbackId;
-      const fallbackRoom = {
+      const fallbackRoom = normalizeClientRoom({
         id: fallbackId,
         oppId: opp.id,
         oppTitle: opp.title,
@@ -3469,7 +4567,7 @@ function openCreateRoomModal(opp) {
         joinRequests: [],
         invitedKeys: [],
         invitedList: []
-      };
+      });
       state.rooms.unshift(fallbackRoom);
       opp.roomOpeners.unshift({
         name: state.user.name,
@@ -3483,10 +4581,12 @@ function openCreateRoomModal(opp) {
 
     closeModal("modal-room-detail");
     showToast("Team Room & Group Room Chat berhasil dibuat!");
+    fetchNotifications();
     renderOpportunities();
     renderRooms();
     if (state.activeTab === "opp-detail" && state.selectedOppId === opp.id) {
-      refreshOppRoomsSectionOnly(opp);
+      const currentOpp = state.opportunities.find((o) => o.id === opp.id) || opp;
+      refreshOppRoomsSectionOnly(currentOpp);
     }
     if (createdRoomId && state.friends.length) {
       openInviteFriendsModal(createdRoomId);
@@ -3521,8 +4621,9 @@ function renderFriendsModalContent() {
 
     myList.innerHTML = filteredFriends.length
       ? filteredFriends
-          .map(
-            (f) => `
+          .map((f) => {
+            const unreadDm = getDmUnreadCount(f.friendKey);
+            return `
           <div class="friend-row-card">
             <div class="friend-row-info">
               <span class="opener-avatar" style="margin-left:0;background:#4f46e5;">${escapeHTML(f.initials || getInitials(f.name))}</span>
@@ -3532,12 +4633,14 @@ function renderFriendsModalContent() {
               </div>
             </div>
             <div class="friend-row-actions">
-              <button type="button" class="btn-friend-mini" data-modal-chat-friend="${escapeHTML(f.friendKey)}">💬 Chat</button>
-              <button type="button" class="ach-delete-btn" data-modal-remove-friend="${escapeHTML(f.friendKey)}" aria-label="Hapus teman">✕</button>
+              <button type="button" class="btn-friend-mini ui-ico-row" data-modal-chat-friend="${escapeHTML(f.friendKey)}">
+                ${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}
+              </button>
+              <button type="button" class="ach-delete-btn" data-modal-remove-friend="${escapeHTML(f.friendKey)}" aria-label="Hapus teman">${svgIcon("close", 13)}</button>
             </div>
           </div>
-        `
-          )
+        `;
+          })
           .join("")
       : `<p class="empty-state-text">${
           state.friends.length
@@ -3570,6 +4673,7 @@ function renderFriendsModalContent() {
         p.name.toLowerCase().includes(query) ||
         p.univ.toLowerCase().includes(query) ||
         p.major.toLowerCase().includes(query) ||
+        p.friendKey.toLowerCase().includes(query) ||
         (p.skills || []).some((s) => s.toLowerCase().includes(query))
     );
 
@@ -3577,6 +4681,7 @@ function renderFriendsModalContent() {
       ? peers
           .map((p) => {
             const added = isFriend(p.friendKey);
+            const unreadDm = added ? getDmUnreadCount(p.friendKey) : 0;
             return `
               <div class="friend-row-card">
                 <div class="friend-row-info">
@@ -3586,8 +4691,12 @@ function renderFriendsModalContent() {
                     <p class="friend-row-sub">${escapeHTML(p.univ)} • ${escapeHTML(p.major)}</p>
                   </div>
                 </div>
-                <button type="button" class="btn-friend-mini ${added ? "is-friend" : ""}" data-modal-add-peer="${escapeHTML(p.friendKey)}">
-                  ${added ? "✓ Chat" : "+ Add Friend"}
+                <button type="button" class="btn-friend-mini ${added ? "is-friend ui-ico-row" : ""}" data-modal-add-peer="${escapeHTML(p.friendKey)}">
+                  ${
+                    added
+                      ? `${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}`
+                      : "+ Add Friend"
+                  }
                 </button>
               </div>
             `;
@@ -3629,11 +4738,12 @@ async function bootstrapFromServer() {
     if (!res.ok) return;
     const data = await res.json();
 
-    if (Array.isArray(data.opportunities) && data.opportunities.length) {
-      state.opportunities = data.opportunities;
+    if (!state.opportunitiesLoadedFromApi && Array.isArray(data.opportunities)) {
+      state.opportunities = data.opportunities.map((o) => fromApiOpportunity(o));
     }
-    if (Array.isArray(data.rooms) && data.rooms.length) {
-      state.rooms = data.rooms;
+    if (Array.isArray(data.rooms)) {
+      state.rooms = data.rooms.map(normalizeClientRoom).filter(Boolean);
+      state.roomsLoadedFromApi = true;
     }
     if (data.roomMessages && typeof data.roomMessages === "object") {
       state.roomMessages = data.roomMessages;
@@ -3642,21 +4752,37 @@ async function bootstrapFromServer() {
       state.friends = data.friends;
     }
     if (data.savedProfile && Array.isArray(data.savedProfile.savedIds)) {
-      state.savedIds = new Set(data.savedProfile.savedIds);
+      state.savedIds = new Set(data.savedProfile.savedIds.map(String));
+    }
+    if (Array.isArray(data.notifications)) {
+      state.notifications = data.notifications;
+      state.unreadNotificationsCount =
+        typeof data.unreadNotificationsCount === "number"
+          ? data.unreadNotificationsCount
+          : data.notifications.filter((n) => !n.is_read).length;
+    }
+    if (Array.isArray(data.pendingInvites)) {
+      state.pendingInvites = data.pendingInvites;
+    }
+
+    if (state.user?.email) {
+      fetchChatUnread();
     }
 
     syncNavbarAuthUI();
     if (state.activeTab === "explore") renderOpportunities();
     if (state.activeTab === "rooms") renderRooms();
+    if (state.activeTab === "friends") renderFriendsPage();
     if (state.activeTab === "match") renderSmartMatch();
     if (state.activeTab === "save") renderSaved();
     if (state.activeTab === "profile") renderProfile();
   } catch (_err) {
-    // Fallback gracefully to local seed
+    if (!state.roomsLoadedFromApi && !state.rooms.length) {
+      state.rooms = FALLBACK_ROOMS.map(normalizeClientRoom).filter(Boolean);
+      if (state.activeTab === "rooms") renderRooms();
+    }
   }
 }
-
-
 
 let wsReconnectTimer = null;
 let wsEverConnected = false;
@@ -3684,45 +4810,91 @@ function connectRealtimeSocket() {
         const { type, payload } = frame || {};
 
         if (type === "opportunity:created" && payload) {
-          if (!state.opportunities.some((o) => o.id === payload.id)) {
-            state.opportunities.unshift(payload);
+          const mappedOpp = fromApiOpportunity(payload);
+          if (!state.opportunities.some((o) => o.id === mappedOpp.id || (mappedOpp.apiId && o.apiId === mappedOpp.apiId))) {
+            state.opportunities.unshift(mappedOpp);
             if (state.activeTab === "explore") renderOpportunities();
           }
+        } else if (type === "opportunity:updated" && payload) {
+          const mappedOpp = fromApiOpportunity(payload);
+          const idx = state.opportunities.findIndex(
+            (o) => o.id === mappedOpp.id || (mappedOpp.apiId && String(o.apiId) === String(mappedOpp.apiId))
+          );
+          if (idx >= 0) state.opportunities[idx] = mappedOpp;
+          if (state.activeTab === "explore") renderOpportunities();
+          if (state.activeTab === "save") renderSaved();
+          if (state.activeTab === "opp-detail" && state.selectedOppId === mappedOpp.id) {
+            openOpportunityDetailPage(mappedOpp, { withLoader: false });
+          }
+        } else if (type === "opportunity:deleted" && payload?.id != null) {
+          const delId = String(payload.id);
+          state.opportunities = state.opportunities.filter(
+            (o) => o.id !== delId && String(o.apiId ?? "") !== delId
+          );
+          state.savedIds.delete(delId);
+          syncNavbarAuthUI();
+          if (state.activeTab === "explore") renderOpportunities();
+          if (state.activeTab === "save") renderSaved();
+          if (state.activeTab === "opp-detail" && String(state.selectedOppId) === delId) {
+            switchTab(state.returnTab || "explore", false);
+          }
         } else if (type === "room:created" && payload?.room) {
-          if (!state.rooms.some((r) => r.id === payload.room.id)) {
-            state.rooms.unshift(payload.room);
+          const normalized = normalizeClientRoom(payload.room);
+          if (normalized && !state.rooms.some((r) => r.id === normalized.id)) {
+            state.rooms.unshift(normalized);
           }
           if (payload.opportunity) {
-            const idx = state.opportunities.findIndex((o) => o.id === payload.opportunity.id);
-            if (idx >= 0) state.opportunities[idx] = payload.opportunity;
+            const mappedOpp = fromApiOpportunity(payload.opportunity);
+            const idx = state.opportunities.findIndex((o) => o.id === mappedOpp.id);
+            if (idx >= 0) state.opportunities[idx] = mappedOpp;
           }
-          if (Array.isArray(payload.messages)) {
-            state.roomMessages[payload.room.id] = payload.messages;
+          if (normalized && Array.isArray(payload.messages)) {
+            state.roomMessages[normalized.id] = payload.messages;
           }
           if (state.activeTab === "explore") renderOpportunities();
           if (state.activeTab === "rooms") renderRooms();
-          if (state.activeTab === "opp-detail" && payload.room.oppId === state.selectedOppId) {
+          if (normalized && state.activeTab === "opp-detail" && normalized.oppId === state.selectedOppId) {
             const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
             if (opp) refreshOppRoomsSectionOnly(opp);
           }
         } else if (type === "room:updated" && payload?.room) {
-          const idx = state.rooms.findIndex((r) => r.id === payload.room.id);
-          if (idx >= 0) state.rooms[idx] = payload.room;
-          if (Array.isArray(payload.messages)) {
-            state.roomMessages[payload.room.id] = payload.messages;
+          const normalized = normalizeClientRoom(payload.room);
+          if (normalized) {
+            const idx = state.rooms.findIndex((r) => r.id === normalized.id);
+            if (idx >= 0) state.rooms[idx] = normalized;
+            else state.rooms.unshift(normalized);
+            if (Array.isArray(payload.messages)) {
+              state.roomMessages[normalized.id] = payload.messages;
+            }
+            if (state.user?.email) {
+              loadInvitesFromApi();
+            }
+            if (state.activeTab === "rooms") renderRooms();
+            if (state.activeTab === "opp-detail" && normalized.oppId === state.selectedOppId) {
+              const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+              if (opp) refreshOppRoomsSectionOnly(opp);
+            }
+            if (state.activeChat?.type === "room" && state.activeChat.targetId === normalized.id) {
+              syncRoomChatLockUI(normalized);
+              renderActiveChatMessages();
+            }
+            const inviteModal = document.getElementById("modal-invite-friends");
+            if (inviteModal && !inviteModal.classList.contains("hidden") && activeInviteRoomId === normalized.id) {
+              renderInviteFriendsList();
+            }
+          }
+        } else if (type === "room:deleted" && payload?.id) {
+          const delRoomId = String(payload.id);
+          state.rooms = state.rooms.filter((r) => r.id !== delRoomId);
+          delete state.roomMessages[delRoomId];
+          if (state.activeChat?.type === "room" && state.activeChat.targetId === delRoomId) {
+            closeModal("modal-team-chat");
           }
           if (state.activeTab === "rooms") renderRooms();
-          if (state.activeTab === "opp-detail" && payload.room.oppId === state.selectedOppId) {
+          if (state.activeTab === "explore") renderOpportunities();
+          if (state.activeTab === "opp-detail" && state.selectedOppId) {
             const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
             if (opp) refreshOppRoomsSectionOnly(opp);
-          }
-          if (state.activeChat?.type === "room" && state.activeChat.targetId === payload.room.id) {
-            syncRoomChatLockUI(payload.room);
-            renderActiveChatMessages();
-          }
-          const inviteModal = document.getElementById("modal-invite-friends");
-          if (inviteModal && !inviteModal.classList.contains("hidden") && activeInviteRoomId === payload.room.id) {
-            renderInviteFriendsList();
           }
         } else if (type === "room:message" && payload?.roomId) {
           if (!Array.isArray(state.roomMessages[payload.roomId])) {
@@ -3730,12 +4902,19 @@ function connectRealtimeSocket() {
           }
           if (!state.roomMessages[payload.roomId].some((m) => m.id === payload.id)) {
             state.roomMessages[payload.roomId].push(payload);
+            const isViewingThisRoom =
+              state.activeChat?.type === "room" && state.activeChat.targetId === payload.roomId;
+            const myEmail = state.user?.email?.toLowerCase().trim() || "";
+            const isFromSelf = myEmail && String(payload.senderEmail || "").toLowerCase() === myEmail;
+            if (!isViewingThisRoom && !isFromSelf && !payload.isSystem) {
+              state.unreadRooms[payload.roomId] = getRoomUnreadCount(payload.roomId) + 1;
+            }
             if (state.activeTab === "rooms") renderRooms();
             if (state.activeTab === "opp-detail" && state.selectedOppId) {
               const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
               if (opp) refreshOppRoomsSectionOnly(opp);
             }
-            if (state.activeChat?.type === "room" && state.activeChat.targetId === payload.roomId) {
+            if (isViewingThisRoom) {
               renderActiveChatMessages();
             }
           }
@@ -3745,11 +4924,30 @@ function connectRealtimeSocket() {
           }
           if (!state.dmMessages[payload.threadKey].some((m) => m.id === payload.id)) {
             state.dmMessages[payload.threadKey].push(payload);
-            if (state.activeChat?.type === "dm" && state.user) {
-              const currentThread = getDmThreadKey(state.user.email, state.activeChat.targetId);
-              if (currentThread === payload.threadKey) {
-                renderActiveChatMessages();
+            const myEmail = state.user?.email?.toLowerCase().trim() || "";
+            const currentThread =
+              state.activeChat?.type === "dm" && state.user
+                ? getDmThreadKey(state.user.email, state.activeChat.targetId)
+                : "";
+            if (currentThread === payload.threadKey) {
+              renderActiveChatMessages();
+            } else if (myEmail && String(payload.senderEmail || "").toLowerCase() !== myEmail) {
+              const partnerKey = String(payload.senderEmail || "").toLowerCase();
+              if (partnerKey) {
+                state.unreadDms[partnerKey] = getDmUnreadCount(partnerKey) + 1;
+                refreshUnreadAwareViews();
               }
+            }
+          }
+        } else if (type === "notification:new" && payload) {
+          const myEmail = state.user?.email?.toLowerCase().trim() || "";
+          if (myEmail && (!payload.recipientEmail || String(payload.recipientEmail).toLowerCase() === myEmail)) {
+            if (!state.notifications.some((n) => n.id === payload.id)) {
+              state.notifications.unshift(payload);
+              if (!payload.is_read) {
+                state.unreadNotificationsCount = Number(state.unreadNotificationsCount || 0) + 1;
+              }
+              renderNotificationsUI();
             }
           }
         }
@@ -3835,6 +5033,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".white-glass-navbar")) {
       closeMobileDrawers();
+    }
+    if (!e.target.closest("#notif-bell-wrap")) {
+      closeNotificationsPopover();
     }
   });
 
@@ -3955,13 +5156,36 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Friends Modal Button & Tabs (desktop + mobile drawer)
-  document.getElementById("dash-btn-friends")?.addEventListener("click", () => {
-    openFriendsModal("my-friends");
-  });
-  document.getElementById("dash-mobile-friends-btn")?.addEventListener("click", () => {
+  // Notification Bell Popover & Mark All Read
+  document.getElementById("btn-notifications")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const pop = document.getElementById("notifications-popover");
+    const btn = document.getElementById("btn-notifications");
+    if (!pop) return;
+    const willOpen = pop.classList.contains("hidden");
     closeMobileDrawers();
-    openFriendsModal("my-friends");
+    pop.classList.toggle("hidden", !willOpen);
+    btn?.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    if (willOpen) {
+      fetchNotifications();
+    }
+  });
+
+  document.getElementById("btn-mark-all-notifs-read")?.addEventListener("click", () => {
+    markNotificationsRead({ all: true });
+  });
+
+  // Dedicated Teman Page & Friends Modal Search
+  let userSearchDebounce = null;
+  document.getElementById("friends-page-my-search")?.addEventListener("input", () => {
+    renderFriendsPage();
+  });
+  document.getElementById("friends-page-find-search")?.addEventListener("input", (e) => {
+    renderFriendsPage();
+    clearTimeout(userSearchDebounce);
+    userSearchDebounce = setTimeout(() => {
+      loadDiscoverableUsersFromApi(e.target.value || "");
+    }, 240);
   });
 
   // Quick-add Achievement & Interest buttons (mobile drawers)
@@ -3982,11 +5206,81 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("my-friends-search")?.addEventListener("input", () => {
     renderFriendsModalContent();
   });
-  document.getElementById("find-friends-search")?.addEventListener("input", () => {
+  document.getElementById("find-friends-search")?.addEventListener("input", (e) => {
     renderFriendsModalContent();
+    clearTimeout(userSearchDebounce);
+    userSearchDebounce = setTimeout(() => {
+      loadDiscoverableUsersFromApi(e.target.value || "");
+    }, 240);
   });
   document.getElementById("invite-friends-search")?.addEventListener("input", () => {
     renderInviteFriendsList();
+  });
+
+  // Edit Team Room Form (Ketua Tim)
+  document.getElementById("form-edit-room")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!state.user) return;
+    const roomId = document.getElementById("edit-room-id").value;
+    const roomName = document.getElementById("edit-room-name").value.trim();
+    const roles = document
+      .getElementById("edit-room-roles")
+      .value.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const slotsTotal = Number(document.getElementById("edit-room-slots").value) || 3;
+    const status = document.getElementById("edit-room-status").value === "closed" ? "closed" : "open";
+    const bio = document.getElementById("edit-room-bio").value.trim();
+    const errEl = document.getElementById("edit-room-error");
+    if (errEl) {
+      errEl.textContent = "";
+      errEl.classList.add("hidden");
+    }
+
+    try {
+      const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leaderEmail: state.user.email,
+          roomName,
+          neededRoles: roles,
+          slotsTotal,
+          status,
+          bio
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (errEl) {
+          errEl.textContent = data.error || "Gagal menyimpan perubahan Team Room.";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+      if (data.room) {
+        const normalized = normalizeClientRoom(data.room);
+        const idx = state.rooms.findIndex((r) => r.id === normalized.id);
+        if (idx >= 0) state.rooms[idx] = normalized;
+        if (state.activeChat?.type === "room" && state.activeChat.targetId === normalized.id) {
+          syncRoomChatLockUI(normalized);
+        }
+      }
+      closeModal("modal-edit-room");
+      showToast("Perubahan Team Room berhasil disimpan!");
+      fetchNotifications();
+      renderRooms();
+      renderOpportunities();
+      if (state.activeTab === "opp-detail" && state.selectedOppId) {
+        const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+        if (opp) refreshOppRoomsSectionOnly(opp);
+      }
+    } catch (_err) {
+      if (errEl) {
+        errEl.textContent = "Gagal terhubung ke server.";
+        errEl.classList.remove("hidden");
+      }
+    }
   });
 
   // Mandatory Cover Letter Modal Events
@@ -4008,23 +5302,34 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Team Room & Direct Chat Composer Form
+  // Team Room & Direct Chat Composer Form (Validation & Error UI)
   document.getElementById("form-send-chat")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!state.activeChat || !state.user) return;
+    setChatComposerError("");
     const inputEl = document.getElementById("chat-message-input");
-    const text = inputEl?.value.trim();
-    if (!text) return;
+    const rawValue = inputEl ? inputEl.value : "";
+    const text = rawValue.trim();
+
+    if (!text) {
+      setChatComposerError("Pesan tidak boleh kosong.");
+      inputEl?.focus();
+      return;
+    }
+    if (text.length > 600) {
+      setChatComposerError(`Pesan melebihi batas maksimal 600 karakter (${text.length}/600).`);
+      inputEl?.focus();
+      return;
+    }
 
     if (state.activeChat.type === "room") {
       const roomId = state.activeChat.targetId;
       const room = state.rooms.find((r) => r.id === roomId);
       if (room && !room.chatOpen) {
         syncRoomChatLockUI(room);
-        showToast("🔒 Fitur chat masih dikunci oleh Ketua Tim.");
+        setChatComposerError("Fitur chat room saat ini sedang dikunci oleh Ketua Tim.");
         return;
       }
-      inputEl.value = "";
       try {
         const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/messages`, {
           method: "POST",
@@ -4036,31 +5341,30 @@ document.addEventListener("DOMContentLoaded", () => {
             text
           })
         });
-        if (res.status === 403) {
-          const errData = await res.json().catch(() => ({}));
-          if (room) room.chatOpen = false;
-          syncRoomChatLockUI(room);
-          showToast(errData.error || "🔒 Fitur chat dikunci oleh Ketua Tim.");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (res.status === 403 && room) {
+            room.chatOpen = false;
+            syncRoomChatLockUI(room);
+          }
+          setChatComposerError(data.error || "Gagal mengirim pesan ke room.");
           return;
         }
-        if (res.ok) {
-          const data = await res.json();
-          if (!Array.isArray(state.roomMessages[roomId])) state.roomMessages[roomId] = [];
-          if (data.message && !state.roomMessages[roomId].some((m) => m.id === data.message.id)) {
-            state.roomMessages[roomId].push(data.message);
-          }
-          renderActiveChatMessages();
-          if (state.activeTab === "rooms") renderRooms();
-          if (state.activeTab === "opp-detail" && state.selectedOppId) {
-            const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
-            if (opp) refreshOppRoomsSectionOnly(opp);
-          }
+        if (inputEl) inputEl.value = "";
+        if (!Array.isArray(state.roomMessages[roomId])) state.roomMessages[roomId] = [];
+        if (data.message && !state.roomMessages[roomId].some((m) => m.id === data.message.id)) {
+          state.roomMessages[roomId].push(data.message);
+        }
+        renderActiveChatMessages();
+        if (state.activeTab === "rooms") renderRooms();
+        if (state.activeTab === "opp-detail" && state.selectedOppId) {
+          const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+          if (opp) refreshOppRoomsSectionOnly(opp);
         }
       } catch (_err) {
-        showToast("Gagal mengirim pesan room.");
+        setChatComposerError("Gagal terhubung ke server untuk mengirim pesan.");
       }
     } else if (state.activeChat.type === "dm") {
-      inputEl.value = "";
       const friendKey = state.activeChat.targetId;
       const threadKey = getDmThreadKey(state.user.email, friendKey);
       try {
@@ -4075,16 +5379,20 @@ document.addEventListener("DOMContentLoaded", () => {
             text
           })
         });
-        if (res.ok) {
-          const data = await res.json();
-          if (!Array.isArray(state.dmMessages[threadKey])) state.dmMessages[threadKey] = [];
-          if (data.message && !state.dmMessages[threadKey].some((m) => m.id === data.message.id)) {
-            state.dmMessages[threadKey].push(data.message);
-          }
-          renderActiveChatMessages();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setChatComposerError(data.error || "Gagal mengirim pesan langsung.");
+          return;
         }
+        if (inputEl) inputEl.value = "";
+        if (!Array.isArray(state.dmMessages[threadKey])) state.dmMessages[threadKey] = [];
+        if (data.message && !state.dmMessages[threadKey].some((m) => m.id === data.message.id)) {
+          state.dmMessages[threadKey].push(data.message);
+        }
+        renderActiveChatMessages();
+        fetchNotifications();
       } catch (_err) {
-        showToast("Gagal mengirim pesan teman.");
+        setChatComposerError("Gagal terhubung ke server untuk mengirim pesan.");
       }
     }
   });
@@ -4213,19 +5521,25 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Category Filter Chips
+  // Category Filter Chips (Full backend filter sync)
   document.querySelectorAll(".filter-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       state.selectedCategory = chip.dataset.cat;
       syncFilterChips();
       renderOpportunities();
+      loadOpportunitiesFromApi();
     });
   });
 
-  // Search Input
+  // Search Input (Full backend search sync)
+  let oppSearchDebounce = null;
   document.getElementById("explore-search").addEventListener("input", (e) => {
     state.searchQuery = e.target.value;
     renderOpportunities();
+    clearTimeout(oppSearchDebounce);
+    oppSearchDebounce = setTimeout(() => {
+      loadOpportunitiesFromApi();
+    }, 220);
   });
 
   // Google Login Form Submit (Email & Password -> Restore saved profile or Onboarding)
@@ -4258,10 +5572,20 @@ document.addEventListener("DOMContentLoaded", () => {
         if (data.savedProfile && data.savedProfile.name) {
           state.user = normalizeUserSession(data.savedProfile);
           if (Array.isArray(data.friends)) state.friends = data.friends;
-          if (Array.isArray(data.savedProfile.savedIds)) state.savedIds = new Set(data.savedProfile.savedIds);
+          if (Array.isArray(data.savedProfile.savedIds)) state.savedIds = new Set(data.savedProfile.savedIds.map(String));
+          if (Array.isArray(data.rooms)) state.rooms = data.rooms.map(normalizeClientRoom).filter(Boolean);
+          if (Array.isArray(data.notifications)) {
+            state.notifications = data.notifications;
+            state.unreadNotificationsCount =
+              typeof data.unreadNotificationsCount === "number"
+                ? data.unreadNotificationsCount
+                : data.notifications.filter((n) => !n.is_read).length;
+          }
+          if (Array.isArray(data.pendingInvites)) state.pendingInvites = data.pendingInvites;
           saveUserSession();
           closeModal("modal-google-login");
           syncNavbarAuthUI();
+          fetchChatUnread();
           showToast(`Selamat datang kembali, ${state.user.name}!`);
           const nextAction = state.pendingPostLoginAction;
           state.pendingPostLoginAction = null;
@@ -4352,15 +5676,23 @@ document.addEventListener("DOMContentLoaded", () => {
       .value.split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    const rawRegUrl = (document.getElementById("post-registration-url")?.value || "").trim();
+    const registrationUrl = sanitizeExternalUrl(rawRegUrl);
+    if (rawRegUrl && !registrationUrl) {
+      showToast("Link pendaftaran harus berupa URL http/https yang valid.");
+      return;
+    }
 
-          if (editingOppId) {
+    if (editingOppId) {
       const target = state.opportunities.find((o) => o.id === editingOppId);
       if (!target || !canManageOpp(target)) {
         showToast("Kamu tidak berhak mengubah info ini.");
         return;
       }
+      const patchId = target.apiId ?? target.id;
+      let updatedOpp = target;
       try {
-        const res = await fetch(`/api/opportunities/${target.apiId}`, {
+        const res = await fetch(`/api/opportunities/${encodeURIComponent(patchId)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json", "X-User-Email": state.user.email },
           body: JSON.stringify({
@@ -4369,6 +5701,8 @@ document.addEventListener("DOMContentLoaded", () => {
             organizer,
             format,
             benefits,
+            registrationUrl,
+            registration_url: registrationUrl,
             deadline: new Date(Date.now() + days * DAY_MS).toISOString()
           })
         });
@@ -4377,8 +5711,9 @@ document.addEventListener("DOMContentLoaded", () => {
           showToast(data.error || "Gagal menyimpan perubahan.");
           return;
         }
+        updatedOpp = fromApiOpportunity(data);
         const idx = state.opportunities.findIndex((o) => o.id === target.id);
-        if (idx >= 0) state.opportunities[idx] = fromApiOpportunity(data);
+        if (idx >= 0) state.opportunities[idx] = updatedOpp;
       } catch (_err) {
         showToast("Gagal terhubung ke server.");
         return;
@@ -4386,7 +5721,15 @@ document.addEventListener("DOMContentLoaded", () => {
       resetPostFormMode();
       closeModal("modal-post-info");
       showToast("Perubahan berhasil disimpan!");
-      renderOpportunities();
+      await loadOpportunitiesFromApi();
+      syncNavbarAuthUI();
+      if (state.activeTab === "save") renderSaved();
+      else if (state.activeTab === "opp-detail" && state.selectedOppId === target.id) {
+        const refreshed = state.opportunities.find((o) => o.id === updatedOpp.id) || updatedOpp;
+        openOpportunityDetailPage(refreshed, { withLoader: false });
+      } else {
+        renderOpportunities();
+      }
       return;
     }
 
@@ -4403,17 +5746,18 @@ document.addEventListener("DOMContentLoaded", () => {
           organizer,
           format,
           benefits,
+          registrationUrl,
+          registration_url: registrationUrl,
           deadline: new Date(Date.now() + days * DAY_MS).toISOString()
         })
       });
       if (!res.ok) throw new Error("Failed");
       const opp = fromApiOpportunity(await res.json());
-      if (!state.opportunities.some((o) => o.id === opp.id)) {
+      if (!state.opportunities.some((o) => o.id === opp.id || (opp.apiId && o.apiId === opp.apiId))) {
         state.opportunities.unshift(opp);
       }
-    }
-
-    catch (_err) {
+      await loadOpportunitiesFromApi();
+    } catch (_err) {
       state.opportunities.unshift({
         id: "opp-" + Date.now(),
         title,
@@ -4422,6 +5766,8 @@ document.addEventListener("DOMContentLoaded", () => {
         format,
         deadline: Date.now() + days * DAY_MS,
         benefits,
+        registrationUrl,
+        createdBy: state.user?.email?.toLowerCase() || "",
         roomOpeners: state.user
           ? [
               {
