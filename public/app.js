@@ -836,6 +836,32 @@ const state = {
   chatPagination: { limit: 30, offset: 0, total: 0, hasMore: false, loadingOlder: false }
 };
 
+const LAST_PAGE_STATE_KEY = "sinfo_last_page_state";
+
+function saveLastPageState() {
+  try {
+    const isDashboardVisible = !document.getElementById("dashboard-view")?.classList.contains("hidden");
+    const payload = {
+      inDashboard: Boolean(isDashboardVisible),
+      activeTab: state.activeTab || "explore",
+      returnTab: state.returnTab || "explore",
+      selectedOppId: state.selectedOppId || null,
+      selectedCategory: state.selectedCategory || "Semua"
+    };
+    sessionStorage.setItem(LAST_PAGE_STATE_KEY, JSON.stringify(payload));
+  } catch (_err) {}
+}
+
+function getLastPageState() {
+  try {
+    const raw = sessionStorage.getItem(LAST_PAGE_STATE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (_err) {
+    return null;
+  }
+}
+
 let pendingJoinTarget = null; // { type: "room"|"opener", roomId, oppId, opener, onDone }
 let activeInviteRoomId = null;
 const expandedRequestsRoomIds = new Set();
@@ -1014,6 +1040,7 @@ function enterDashboard(categoryFilter = "Semua", targetTab = "explore") {
   syncNavbarAuthUI();
   syncFilterChips();
   switchTab(targetTab, false);
+  saveLastPageState();
 }
 
 function isSafeAvatarSrc(src) {
@@ -1151,6 +1178,7 @@ function switchTab(tabName, withLoader = true) {
       window.SinfoMotion.destroyOppOtherPinnedScroll();
     }
     state.activeTab = tabName;
+    saveLastPageState();
     closeMobileDrawers();
     closeNotificationsPopover();
     const navMatchTab = tabName === "opp-detail" ? (state.returnTab || "explore") : tabName;
@@ -4972,14 +5000,38 @@ function connectRealtimeSocket() {
 // =====================================================================
 // 9. EVENT LISTENERS INITIALIZATION
 // =====================================================================
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   initPixelStars();
   syncNavbarAuthUI();
   initGoogleAuth();
-  hydrateSessionFromDjango();
-  bootstrapFromServer();
-  loadOpportunitiesFromApi();
+  await hydrateSessionFromDjango();
+  await bootstrapFromServer();
+  await loadOpportunitiesFromApi();
   connectRealtimeSocket();
+
+  const savedPage = getLastPageState();
+  if (savedPage && savedPage.inDashboard) {
+    const targetTab = savedPage.activeTab || "explore";
+    state.selectedCategory = savedPage.selectedCategory || "Semua";
+    state.returnTab = savedPage.returnTab || "explore";
+
+    document.getElementById("hero-view")?.classList.add("hidden");
+    document.getElementById("dashboard-view")?.classList.remove("hidden");
+    document.body.classList.add("dashboard-active");
+    syncNavbarAuthUI();
+    syncFilterChips();
+
+    if (targetTab === "opp-detail" && savedPage.selectedOppId) {
+      const targetOpp = state.opportunities.find((o) => String(o.id) === String(savedPage.selectedOppId));
+      if (targetOpp) {
+        openOpportunityDetailPage(targetOpp, { withLoader: false });
+      } else {
+        switchTab("explore", false);
+      }
+    } else {
+      switchTab(targetTab, false);
+    }
+  }
 
   if (window.SinfoMotion) {
     window.SinfoMotion.initSmoothScroll();
@@ -5102,6 +5154,7 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("dashboard-view").classList.add("hidden");
         document.getElementById("hero-view").classList.remove("hidden");
         document.body.classList.remove("dashboard-active");
+        saveLastPageState();
         if (window.SinfoMotion) {
           window.SinfoMotion.scrollToTopImmediate();
           window.SinfoMotion.refreshScrollTrigger();
