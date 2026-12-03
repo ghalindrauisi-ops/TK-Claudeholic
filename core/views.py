@@ -3,6 +3,7 @@ import json
 from django.conf import settings
 from django.contrib.auth import get_user_model, login as django_login, logout as django_logout
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -11,7 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from .google_auth import HAS_GOOGLE_AUTH_SDK, verify_google_id_token
-from .models import Opportunity, StudentProfile
+from .models import Friendship, Opportunity, StudentProfile
 
 User = get_user_model()
 VALID_STATUSES = {value for value, _ in Opportunity.STATUS_CHOICES}
@@ -475,3 +476,123 @@ def opportunity_detail(request, opp_id: int):
         opp.save()
 
     return JsonResponse(_serialize_opportunity(opp), status=200)
+
+def _serialize_user_mini(u) -> dict:
+    profile = StudentProfile.objects.filter(user=u).first()
+    return {
+        "id": u.id,
+        "email": u.email,
+        "name": (profile.name if profile and profile.name else (u.get_full_name() or u.username)),
+        "univ": profile.univ if profile else "",
+        "major": profile.major if profile else "",
+        "batch": profile.batch if profile else "",
+        "photoUrl": profile.photo_url if profile else "",
+    }
+
+
+@require_http_methods(["GET"])
+def api_friends(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Login dulu untuk melihat teman."}, status=401)
+
+    accepted = (
+        Friendship.objects.filter(status=Friendship.Status.ACCEPTED)
+        .filter(Q(from_user=request.user) | Q(to_user=request.user))
+        .select_related("from_user", "to_user")
+    )
+
+    friends = []
+    for item in accepted:
+        other = item.to_user if item.from_user_id == request.user.id else item.from_user
+        friends.append(_serialize_user_mini(other))
+
+    incoming = Friendship.objects.filter(
+        to_user=request.user,
+        status=Friendship.Status.PENDING,
+    ).select_related("from_user")
+
+    pending_requests = [
+        {
+            "request_id": req.id,
+            "from_user": _serialize_user_mini(req.from_user),
+        }
+        for req in incoming
+    ]
+
+    return JsonResponse({
+        "friends": friends,
+        "pending_requests": pending_requests,
+    }, status=200)
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def api_friend_request(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Harus punya akun dan login dulu."}, status=401)
+
+    data, err = _parse_json_body(request)
+    if err:
+        return JsonResponse({"error": err}, status=400)
+
+    target_id = data.get("user_id")
+    target_email = _s(data.get("email")).lower()
+    target_username = _s(data.get("username"))
+
+    target_user = None
+    if target_id:
+        target_user = User.objects.filter(id=target_id).first()
+    elif target_email:
+        target_user = User.objects.filter(email__iexact=target_email).first()
+    elif target_username:
+        target_user = User.objects.filter(username__iexact=target_username).first()
+    else:
+        return JsonResponse({"error": "Pilih user target (user_id / email / username)."}, status=400)
+
+    if not target_user:
+        return JsonResponse({"error": "Akun tujuan tidak ditemukan di database."}, status=404)
+
+    if target_user.id == request.user.id:
+        return JsonResponse({"error": "Tidak bisa add diri sendiri."}, status=400)
+
+    reverse_pending = Friendship.objects.filter(
+        from_user=target_user,
+        to_user=request.user,
+        status=Friendship.Status.PENDING,
+    ).first()
+    if reverse_pending:
+        reverse_pending.status = Friendship.Status.ACCEPTED
+        reverse_pending.save(update_fields=["status", "updated_at"])
+        return JsonResponse({
+            "status": "accepted",
+            "friend": _serialize_user_mini(target_user),
+        }, status=200)
+
+    friendship, created = Friendship.objects.get_or_create(
+        from_user=request.user,
+        to_user=target_user,
+        defaults={"status": Friendship.Status.PENDING},
+    )
+
+    return JsonResponse({
+        "request_id": friendship.id,
+        "status": friendship.status,
+        "created": created,
+        "target": _serialize_user_mini(target_user),
+    }, status=201 if created else 200)
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def api_friend_accept(request, request_id: int):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Harus login dulu."}, status=401)
+
+    friendship = get_object_or_404(Friendship, id=request_id, to_user=request.user)
+    friendship.status = Friendship.Status.ACCEPTED
+    friendship.save(update_fields=["status", "updated_at"])
+
+    return JsonResponse({
+        "status": "accepted",
+        "friend": _serialize_user_mini(friendship.from_user),
+    }, status=200)

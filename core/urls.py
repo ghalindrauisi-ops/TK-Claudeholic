@@ -28,5 +28,8 @@ urlpatterns = [
     path("api/notifications/read", notification_views.notifications_read, name="notifications_read"),
     path("api/rooms/<int:room_id>/messages", chat_views.room_messages, name="room_messages"),
     path("api/dm/<str:partner_email>", chat_views.direct_messages, name="direct_messages"),
+    path("api/friends/", views.api_friends, name="api_friends"),
+    path("api/friends/request/", views.api_friend_request, name="api_friend_request"),
+    path("api/friends/<int:request_id>/accept/", views.api_friend_accept, name="api_friend_accept"),
 
 ]
