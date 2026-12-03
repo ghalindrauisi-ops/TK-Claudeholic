@@ -360,10 +360,9 @@ def opportunities_collection(request):
                 | Q(summary__icontains=q)
                 | Q(description__icontains=q)
             )
-            if active_param in ("true", "1", "yes"):
-                qs = qs.filter(status="published").filter(
-                    Q(deadline__isnull=True) | Q(deadline__gte=timezone.now())
-            
+        if active_param in ("true", "1", "yes"):
+            qs = qs.filter(status="published").filter(
+                Q(deadline__isnull=True) | Q(deadline__gte=timezone.now())
             )
 
         items = [_serialize_opportunity(opp) for opp in qs]

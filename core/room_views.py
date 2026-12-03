@@ -5,6 +5,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from .models import Opportunity, Room, RoomInvite
+from .notification_views import notify
 from .views import _get_actor_email, _is_admin_actor, _parse_json_body, _s
 
 VALID_ROOM_STATUSES = {value for value, _ in Room.STATUS_CHOICES}
@@ -262,6 +263,12 @@ def room_invite(request, room_id: int):
             invite.invited_by_email = actor
             invite.responded_at = None
             invite.save()
+        notify(
+            target,
+            "room_invite",
+            f"Undangan ke {room.title}",
+            f"{actor or 'Ketua room'} mengundangmu bergabung ke \"{room.title}\".",
+        )
         return JsonResponse(_serialize_invite(invite), status=201)
 
 

@@ -116,6 +116,27 @@ class RoomInvite(models.Model):
     def __str__(self):
         return f"{self.invited_email} -> {self.room.title} ({self.status})"
 
+class RoomJoinRequest(models.Model):
+    REQUEST_STATUS = [
+        ("pending", "Pending"),
+        ("accepted", "Accepted"),
+        ("rejected", "Rejected"),
+    ]
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="join_requests")
+    requester_email = models.EmailField()
+    requester_name = models.CharField(max_length=120, blank=True)
+    desired_role = models.CharField(max_length=100, blank=True)
+    letter = models.TextField()
+    status = models.CharField(max_length=20, choices=REQUEST_STATUS, default="pending")
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ("room", "requester_email")
+
+    def __str__(self):
+        return f"{self.requester_email} -> {self.room.title} ({self.status})"
 
 class RoomMessage(models.Model):
     room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="messages")
@@ -127,6 +148,19 @@ class RoomMessage(models.Model):
     def __str__(self):
         return f"[{self.room.title}] {self.sender_email}: {self.content[:30]}"
 
+class DirectMessage(models.Model):
+    sender_email = models.EmailField(db_index=True)
+    sender_name = models.CharField(max_length=120, blank=True)
+    recipient_email = models.EmailField(db_index=True)
+    content = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"DM {self.sender_email} -> {self.recipient_email}: {self.content[:30]}"
 
 class Notification(models.Model):
     NOTIF_TYPE_CHOICES = [

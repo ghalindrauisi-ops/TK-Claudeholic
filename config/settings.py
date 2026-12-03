@@ -12,10 +12,19 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
+SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-fallback-dev-key")
+DEBUG = os.environ.get("DEBUG", "False").strip().lower() in ("1", "true", "yes")
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    if h.strip()
+]
 # Muat file .env jika tersedia
 try:
     from dotenv import load_dotenv
