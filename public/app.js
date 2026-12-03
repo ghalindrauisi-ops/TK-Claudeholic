@@ -351,15 +351,50 @@ function normalizeClientRoom(r) {
   };
 }
 
+function syncAllOpportunitiesPool(mappedList, isFiltered) {
+  if (!isFiltered) {
+    state.allOpportunities = [...mappedList];
+    return;
+  }
+  if (!state.allOpportunities.length) {
+    state.allOpportunities = [...mappedList];
+    return;
+  }
+  const map = new Map(state.allOpportunities.map((o) => [String(o.id), o]));
+  mappedList.forEach((o) => map.set(String(o.id), o));
+  state.allOpportunities = Array.from(map.values());
+}
+
+function getOpportunityPoolForSave() {
+  return state.allOpportunities.length ? state.allOpportunities : state.opportunities;
+}
+
+function getSavedOpportunities() {
+  if (!state.user) return [];
+  const pool = getOpportunityPoolForSave();
+  return pool.filter((o) => state.savedIds.has(String(o.id)));
+}
+
+function getSavedCount() {
+  if (!state.user) return 0;
+  const pool = getOpportunityPoolForSave();
+  if (pool.length > 0 || state.opportunitiesLoadedFromApi) {
+    return getSavedOpportunities().length;
+  }
+  return state.savedIds.size;
+}
+
 async function loadOpportunitiesFromApi() {
   if (!ENABLE_BACKEND_SYNC) return;
   try {
     const params = new URLSearchParams();
     params.set("active", "true");
-    if (state.selectedCategory && state.selectedCategory !== "Semua") {
+    const hasCategoryFilter = Boolean(state.selectedCategory && state.selectedCategory !== "Semua");
+    const hasSearchFilter = Boolean(state.searchQuery && state.searchQuery.trim());
+    if (hasCategoryFilter) {
       params.set("category", state.selectedCategory);
     }
-    if (state.searchQuery && state.searchQuery.trim()) {
+    if (hasSearchFilter) {
       params.set("q", state.searchQuery.trim());
     }
     const res = await fetch(`/api/opportunities?${params.toString()}`);
@@ -373,9 +408,14 @@ async function loadOpportunitiesFromApi() {
       ? data.opportunities
       : [];
 
-    state.opportunities = list.map((item) => fromApiOpportunity(item));
+    const mapped = list.map((item) => fromApiOpportunity(item));
+    state.opportunities = mapped;
     state.opportunitiesLoadedFromApi = true;
+    syncAllOpportunitiesPool(mapped, hasCategoryFilter || hasSearchFilter);
 
+    if (typeof syncNavbarAuthUI === "function") {
+      syncNavbarAuthUI();
+    }
     if (typeof renderOpportunities === "function" && state.activeTab === "explore") {
       renderOpportunities();
     }
@@ -385,6 +425,8 @@ async function loadOpportunitiesFromApi() {
   } catch (_err) {
     if (!state.opportunitiesLoadedFromApi && !state.opportunities.length) {
       state.opportunities = [...FALLBACK_OPPORTUNITIES];
+      state.allOpportunities = [...FALLBACK_OPPORTUNITIES];
+      if (typeof syncNavbarAuthUI === "function") syncNavbarAuthUI();
       if (state.activeTab === "explore") renderOpportunities();
     }
   }
@@ -523,7 +565,10 @@ async function deleteOpportunity(opp) {
   state.opportunities = state.opportunities.filter(
     (o) => o.id !== opp.id && String(o.apiId ?? "") !== String(targetId)
   );
-  state.savedIds.delete(opp.id);
+  state.allOpportunities = state.allOpportunities.filter(
+    (o) => o.id !== opp.id && String(o.apiId ?? "") !== String(targetId)
+  );
+  state.savedIds.delete(String(opp.id));
   syncUserToServer();
   syncNavbarAuthUI();
 
@@ -689,9 +734,7 @@ async function hydrateSessionFromDjango() {
         return;
       }
       state.user = normalizeUserSession(data.user);
-      if (Array.isArray(data.savedIds)) {
-        state.savedIds = new Set(data.savedIds);
-      }
+      state.savedIds = new Set(Array.isArray(data.savedIds) ? data.savedIds.map(String) : []);
     try {
       localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
     } catch (_err) {}
@@ -746,9 +789,7 @@ async function handleGoogleCredentialResponse(response) {
     }
 
     state.user = normalizeUserSession(data.user);
-    if (Array.isArray(data.savedIds)) {
-      state.savedIds = new Set(data.savedIds);
-    }
+    state.savedIds = new Set(Array.isArray(data.savedIds) ? data.savedIds.map(String) : []);
     try {
       localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
     } catch (_err) {}
@@ -814,6 +855,7 @@ const state = {
   selectedCategory: "Semua",
   searchQuery: "",
   opportunities: [],
+  allOpportunities: [],
   opportunitiesLoadedFromApi: false,
   rooms: [],
   roomsLoadedFromApi: false,
@@ -826,7 +868,7 @@ const state = {
   unreadRooms: {},
   unreadDms: {},
   discoveredApiUsers: [],
-  savedIds: new Set(["opp-1"]),
+  savedIds: new Set(),
   joinedRoomIds: new Set(),
   pendingRoomIds: new Set(),
   requestedOpenerKeys: loadRequestedOpenerKeys(),
@@ -1144,10 +1186,11 @@ function syncNavbarAuthUI() {
     if (heroMobileAddAch) heroMobileAddAch.classList.add("hidden");
     if (dashMobileAuth) dashMobileAuth.classList.add("hidden");
   }
+  const savedCount = getSavedCount();
   const countPill = document.getElementById("saved-count-pill");
-  if (countPill) countPill.textContent = state.savedIds.size;
+  if (countPill) countPill.textContent = savedCount;
   const mobileCountPill = document.getElementById("mobile-saved-count-pill");
-  if (mobileCountPill) mobileCountPill.textContent = state.savedIds.size;
+  if (mobileCountPill) mobileCountPill.textContent = savedCount;
 
   const navFriendsPill = document.getElementById("nav-friends-count-pill");
   if (navFriendsPill) navFriendsPill.textContent = state.friends.length;
@@ -1298,7 +1341,7 @@ function getCategoryClass(category) {
 }
 
 function createOpportunityCardHTML(opp) {
-  const isSaved = state.savedIds.has(opp.id);
+  const isSaved = Boolean(state.user && state.savedIds.has(String(opp.id)));
   const regUrl = sanitizeExternalUrl(opp.registrationUrl);
   const openers = opp.roomOpeners || [];
   const visibleOpeners = openers.slice(0, 3);
@@ -1403,9 +1446,14 @@ function renderOpportunities() {
 
 function renderSaved() {
   const grid = document.getElementById("saved-grid");
-  const savedItems = state.opportunities.filter((o) => state.savedIds.has(o.id));
+  if (!grid) return;
+  if (!state.user) {
+    grid.innerHTML = `<div class="section-header-glass"><p class="empty-state-text">Masuk dengan akunmu terlebih dahulu untuk menyimpan dan melihat daftar informasi kegiatan yang tersimpan.</p></div>`;
+    return;
+  }
+  const savedItems = getSavedOpportunities();
   if (savedItems.length === 0) {
-    grid.innerHTML = `<div class="section-header-glass"><p class="empty-state-text">Belum ada informasi yang disimpan. Klik tombol <strong>Save</strong> pada kartu di menu Explore.</p></div>`;
+    grid.innerHTML = `<div class="section-header-glass"><p class="empty-state-text">Belum ada informasi yang disimpan pada akunmu. Klik tombol <strong>Save</strong> pada kartu di menu Explore.</p></div>`;
     return;
   }
   grid.innerHTML = savedItems.map(createOpportunityCardHTML).join("");
@@ -1431,7 +1479,7 @@ function bindCardEvents(container) {
   container.querySelectorAll("[data-toggle-save]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      const id = btn.dataset.toggleSave;
+      const id = String(btn.dataset.toggleSave || "");
       requireAuth("Masuk dengan Google untuk menyimpan informasi kegiatan ke daftar Save.", () => {
         if (state.savedIds.has(id)) {
           state.savedIds.delete(id);
@@ -2483,6 +2531,7 @@ async function kickRoomMember(roomId, memberEmail, onUpdated) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         leaderEmail: state.user.email,
+        email: memberEmail,
         memberEmail
       })
     });
@@ -2601,8 +2650,8 @@ function renderIncomingInvites() {
       (inv) => `
       <div class="invite-row" data-invite-id="${escapeHTML(inv.id)}">
         <div class="invite-row-info">
-          <p class="invite-row-title">${escapeHTML(inv.room_name || "Team Room")}</p>
-          <p class="invite-row-meta">Diundang oleh <strong>${escapeHTML(inv.invited_by_name || inv.invited_by || "Ketua Tim")}</strong> • ${escapeHTML(inv.opp_title || "Kompetisi")}</p>
+          <p class="invite-row-title">${escapeHTML(inv.room_title || inv.room_name || "Team Room")}</p>
+          <p class="invite-row-meta">Diundang oleh <strong>${escapeHTML(inv.leader_name || inv.invited_by_name || inv.invited_by_email || inv.invited_by || "Ketua Tim")}</strong> • ${escapeHTML(inv.room_opp_title || inv.opp_title || "Kompetisi")}</p>
         </div>
         <div class="invite-row-actions">
           <button type="button" class="btn-letter-accept ui-ico-row" data-respond-invite="accept" data-invite-id="${escapeHTML(inv.id)}">${svgIcon("check", 13)}<span>Terima</span></button>
@@ -2636,7 +2685,7 @@ async function respondToInvite(inviteId, action) {
       showToast(data.error || "Gagal memproses undangan room.");
       return;
     }
-    state.pendingInvites = state.pendingInvites.filter((i) => i.id !== inviteId);
+    state.pendingInvites = state.pendingInvites.filter((i) => String(i.id) !== String(inviteId));
     if (data.room) {
       const normalized = normalizeClientRoom(data.room);
       const idx = state.rooms.findIndex((r) => r.id === normalized.id);
@@ -3222,6 +3271,7 @@ function renderProfile() {
     sessionStorage.removeItem("sinfo_temp_provider");
     state.user = null;
     state.friends = [];
+    state.savedIds = new Set();
     state.notifications = [];
     state.unreadNotificationsCount = 0;
     state.pendingInvites = [];
@@ -3772,6 +3822,7 @@ async function submitPendingJoinWithLetter() {
         if (data.message && !state.dmMessages[threadKey].some((m) => m.id === data.message.id)) {
           state.dmMessages[threadKey].push(data.message);
         }
+        fetchNotifications();
       }
     } catch (_err) {}
 
@@ -4257,7 +4308,7 @@ function openOpportunityDetailPage(opp, opts = {}) {
       document.body.classList.add("dashboard-active");
     }
 
-    const isSaved = state.savedIds.has(opp.id);
+    const isSaved = Boolean(state.user && state.savedIds.has(String(opp.id)));
     const { extraOpeners, html: roomsHTML } = buildOppRoomsHTML(opp);
     const otherOpps = state.opportunities.filter((o) => o.id !== opp.id);
 
@@ -4413,14 +4464,15 @@ function openOpportunityDetailPage(opp, opts = {}) {
     // Bind Hero Actions
     document.getElementById("detail-btn-save")?.addEventListener("click", (e) => {
       const btn = e.currentTarget;
+      const oid = String(opp.id);
       requireAuth("Masuk dengan Google untuk menyimpan informasi kegiatan ke daftar Save.", () => {
-        if (state.savedIds.has(opp.id)) {
-          state.savedIds.delete(opp.id);
+        if (state.savedIds.has(oid)) {
+          state.savedIds.delete(oid);
           btn.classList.remove("saved");
           btn.innerHTML = `<span class="ui-ico-row">${svgIcon("star", 14)}<span>Save Info Ini</span></span>`;
           showToast("Dihapus dari daftar Save.");
         } else {
-          state.savedIds.add(opp.id);
+          state.savedIds.add(oid);
           btn.classList.add("saved");
           btn.innerHTML = `<span class="ui-ico-row">${svgIcon("starFilled", 14)}<span>Tersimpan</span></span>`;
           showToast("Berhasil disimpan ke daftar Save!");
@@ -4766,8 +4818,12 @@ async function bootstrapFromServer() {
     if (!res.ok) return;
     const data = await res.json();
 
-    if (!state.opportunitiesLoadedFromApi && Array.isArray(data.opportunities)) {
-      state.opportunities = data.opportunities.map((o) => fromApiOpportunity(o));
+    if (Array.isArray(data.opportunities)) {
+      const mappedAll = data.opportunities.map((o) => fromApiOpportunity(o));
+      state.allOpportunities = mappedAll.filter((o) => o.status !== "closed" && o.deadline > Date.now());
+      if (!state.opportunitiesLoadedFromApi) {
+        state.opportunities = [...state.allOpportunities];
+      }
     }
     if (Array.isArray(data.rooms)) {
       state.rooms = data.rooms.map(normalizeClientRoom).filter(Boolean);
@@ -4779,8 +4835,12 @@ async function bootstrapFromServer() {
     if (Array.isArray(data.friends)) {
       state.friends = data.friends;
     }
-    if (data.savedProfile && Array.isArray(data.savedProfile.savedIds)) {
+    if (!state.user) {
+      state.savedIds = new Set();
+    } else if (data.savedProfile && Array.isArray(data.savedProfile.savedIds)) {
       state.savedIds = new Set(data.savedProfile.savedIds.map(String));
+    } else if (data.savedProfile) {
+      state.savedIds = new Set();
     }
     if (Array.isArray(data.notifications)) {
       state.notifications = data.notifications;
@@ -4839,16 +4899,25 @@ function connectRealtimeSocket() {
 
         if (type === "opportunity:created" && payload) {
           const mappedOpp = fromApiOpportunity(payload);
+          if (!state.allOpportunities.some((o) => o.id === mappedOpp.id || (mappedOpp.apiId && o.apiId === mappedOpp.apiId))) {
+            state.allOpportunities.unshift(mappedOpp);
+          }
           if (!state.opportunities.some((o) => o.id === mappedOpp.id || (mappedOpp.apiId && o.apiId === mappedOpp.apiId))) {
             state.opportunities.unshift(mappedOpp);
             if (state.activeTab === "explore") renderOpportunities();
           }
+          syncNavbarAuthUI();
         } else if (type === "opportunity:updated" && payload) {
           const mappedOpp = fromApiOpportunity(payload);
+          const allIdx = state.allOpportunities.findIndex(
+            (o) => o.id === mappedOpp.id || (mappedOpp.apiId && String(o.apiId) === String(mappedOpp.apiId))
+          );
+          if (allIdx >= 0) state.allOpportunities[allIdx] = mappedOpp;
           const idx = state.opportunities.findIndex(
             (o) => o.id === mappedOpp.id || (mappedOpp.apiId && String(o.apiId) === String(mappedOpp.apiId))
           );
           if (idx >= 0) state.opportunities[idx] = mappedOpp;
+          syncNavbarAuthUI();
           if (state.activeTab === "explore") renderOpportunities();
           if (state.activeTab === "save") renderSaved();
           if (state.activeTab === "opp-detail" && state.selectedOppId === mappedOpp.id) {
@@ -4857,6 +4926,9 @@ function connectRealtimeSocket() {
         } else if (type === "opportunity:deleted" && payload?.id != null) {
           const delId = String(payload.id);
           state.opportunities = state.opportunities.filter(
+            (o) => o.id !== delId && String(o.apiId ?? "") !== delId
+          );
+          state.allOpportunities = state.allOpportunities.filter(
             (o) => o.id !== delId && String(o.apiId ?? "") !== delId
           );
           state.savedIds.delete(delId);
@@ -4911,9 +4983,11 @@ function connectRealtimeSocket() {
               renderInviteFriendsList();
             }
           }
-        } else if (type === "room:deleted" && payload?.id) {
-          const delRoomId = String(payload.id);
+        } else if (type === "room:deleted" && (payload?.roomId || payload?.id)) {
+          const delRoomId = String(payload.roomId || payload.id);
           state.rooms = state.rooms.filter((r) => r.id !== delRoomId);
+          state.joinedRoomIds.delete(delRoomId);
+          state.pendingRoomIds.delete(delRoomId);
           delete state.roomMessages[delRoomId];
           if (state.activeChat?.type === "room" && state.activeChat.targetId === delRoomId) {
             closeModal("modal-team-chat");
@@ -4934,7 +5008,9 @@ function connectRealtimeSocket() {
               state.activeChat?.type === "room" && state.activeChat.targetId === payload.roomId;
             const myEmail = state.user?.email?.toLowerCase().trim() || "";
             const isFromSelf = myEmail && String(payload.senderEmail || "").toLowerCase() === myEmail;
-            if (!isViewingThisRoom && !isFromSelf && !payload.isSystem) {
+            const targetRoom = state.rooms.find((r) => r.id === payload.roomId);
+            const isMember = Boolean(targetRoom && isRoomJoinedByUser(targetRoom));
+            if (!isViewingThisRoom && isMember && !isFromSelf && !payload.isSystem) {
               state.unreadRooms[payload.roomId] = getRoomUnreadCount(payload.roomId) + 1;
             }
             if (state.activeTab === "rooms") renderRooms();
@@ -4968,11 +5044,20 @@ function connectRealtimeSocket() {
             }
           }
         } else if (type === "notification:new" && payload) {
+          const notif =
+            payload.notification && typeof payload.notification === "object"
+              ? payload.notification
+              : payload;
+          const recipient = String(
+            payload.recipient_email || payload.recipientEmail || notif.recipient_email || ""
+          )
+            .toLowerCase()
+            .trim();
           const myEmail = state.user?.email?.toLowerCase().trim() || "";
-          if (myEmail && (!payload.recipientEmail || String(payload.recipientEmail).toLowerCase() === myEmail)) {
-            if (!state.notifications.some((n) => n.id === payload.id)) {
-              state.notifications.unshift(payload);
-              if (!payload.is_read) {
+          if (myEmail && (!recipient || recipient === myEmail) && notif && notif.id != null) {
+            if (!state.notifications.some((n) => String(n.id) === String(notif.id))) {
+              state.notifications.unshift(notif);
+              if (!notif.is_read) {
                 state.unreadNotificationsCount = Number(state.unreadNotificationsCount || 0) + 1;
               }
               renderNotificationsUI();
@@ -5022,12 +5107,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     syncFilterChips();
 
     if (targetTab === "opp-detail" && savedPage.selectedOppId) {
-      const targetOpp = state.opportunities.find((o) => String(o.id) === String(savedPage.selectedOppId));
+      const targetOpp =
+        state.opportunities.find((o) => String(o.id) === String(savedPage.selectedOppId)) ||
+        state.allOpportunities.find((o) => String(o.id) === String(savedPage.selectedOppId));
       if (targetOpp) {
         openOpportunityDetailPage(targetOpp, { withLoader: false });
       } else {
         switchTab("explore", false);
       }
+    } else if (targetTab === "save" && !state.user) {
+      switchTab("explore", false);
     } else {
       switchTab(targetTab, false);
     }
@@ -5624,8 +5713,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         const data = await res.json();
         if (data.savedProfile && data.savedProfile.name) {
           state.user = normalizeUserSession(data.savedProfile);
-          if (Array.isArray(data.friends)) state.friends = data.friends;
-          if (Array.isArray(data.savedProfile.savedIds)) state.savedIds = new Set(data.savedProfile.savedIds.map(String));
+          state.friends = Array.isArray(data.friends) ? data.friends : [];
+          state.savedIds = new Set(
+            Array.isArray(data.savedProfile.savedIds) ? data.savedProfile.savedIds.map(String) : []
+          );
           if (Array.isArray(data.rooms)) state.rooms = data.rooms.map(normalizeClientRoom).filter(Boolean);
           if (Array.isArray(data.notifications)) {
             state.notifications = data.notifications;
@@ -5698,6 +5789,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       }))
     };
 
+    state.savedIds = new Set();
+    state.friends = [];
     sessionStorage.removeItem("sinfo_temp_photo");
     sessionStorage.removeItem("sinfo_temp_provider");
     await saveUserSession();

@@ -641,7 +641,7 @@ app.get('/api/auth/me', (req, res) => {
     authenticated: true,
     user: profile,
     needsOnboarding,
-    savedIds: Array.isArray(profile.savedIds) ? profile.savedIds : ['opp-1']
+    savedIds: Array.isArray(profile.savedIds) ? profile.savedIds.map(String) : []
   });
 });
 
@@ -674,7 +674,7 @@ app.post('/api/auth/google', async (req, res) => {
       interests: Array.isArray(existing?.interests) ? existing.interests : ['Lomba & Kompetisi'],
       skills: Array.isArray(existing?.skills) ? existing.skills : ['Kolaborasi Tim'],
       achievements: Array.isArray(existing?.achievements) ? existing.achievements : [],
-      savedIds: Array.isArray(existing?.savedIds) ? existing.savedIds : ['opp-1'],
+      savedIds: Array.isArray(existing?.savedIds) ? existing.savedIds.map(String) : [],
       googleSub,
       authProvider: 'google',
       onboardingCompleted: Boolean(existing?.onboardingCompleted || (existing?.univ && existing?.major))
@@ -751,7 +751,11 @@ app.post('/api/user/sync', (req, res) => {
   }
   const email = String(user.email).toLowerCase().trim();
   const existing = store.usersByEmail[email] || {};
-  const savedIds = Array.isArray(req.body?.savedIds) ? req.body.savedIds : existing.savedIds || ['opp-1'];
+  const savedIds = Array.isArray(req.body?.savedIds)
+    ? req.body.savedIds.map(String)
+    : Array.isArray(existing.savedIds)
+      ? existing.savedIds.map(String)
+      : [];
   const safePhoto = sanitizePhotoUrl(user.photoUrl);
   const univ = String(user.univ || existing.univ || 'Universitas Indonesia').trim();
   const major = String(user.major || existing.major || 'Mahasiswa').trim();
@@ -1085,7 +1089,7 @@ app.delete('/api/rooms/:roomId', (req, res) => {
   }
 
   persistStore();
-  broadcast('room:deleted', { roomId, oppId: room.oppId });
+  broadcast('room:deleted', { id: roomId, roomId, oppId: room.oppId });
   res.json({ ok: true, message: `Room "${room.roomName}" berhasil dihapus.`, roomId });
 });
 
@@ -1161,7 +1165,7 @@ app.post('/api/rooms/:roomId/kick', (req, res) => {
     return res.status(403).json({ error: 'Hanya Ketua Room yang boleh mengeluarkan anggota.' });
   }
 
-  const targetEmail = String(req.body?.email || '').toLowerCase().trim();
+  const targetEmail = String(req.body?.email || req.body?.memberEmail || '').toLowerCase().trim();
   if (!targetEmail) return res.status(400).json({ error: 'Email anggota wajib diisi.' });
   if (targetEmail === cleanLeader) {
     return res.status(400).json({ error: 'Ketua tim tidak bisa dikeluarkan dari room.' });
