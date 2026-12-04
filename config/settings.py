@@ -1,6 +1,6 @@
 """
 Django settings for config project.
-Siap untuk development lokal (SQLite) maupun produksi/Vercel (PostgreSQL + WhiteNoise).
+Siap untuk development lokal (SQLite) maupun produksi di Render (Gunicorn + WhiteNoise + opsional PostgreSQL).
 """
 
 import importlib.util
@@ -24,9 +24,10 @@ except ImportError:
             _k, _v = _line.split("=", 1)
             os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
-IS_VERCEL = bool(os.environ.get("VERCEL"))
+IS_RENDER = bool(os.environ.get("RENDER"))
+RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
 
-# Keamanan dasar (override lewat .env / Environment Variables di Vercel)
+# Keamanan dasar (override lewat .env / Environment Variables di Render)
 SECRET_KEY = os.environ.get(
     "SECRET_KEY",
     "django-insecure-=g&9#fwrv-(gkd9%-btee@pib!%$n@dn9&5grbjza!tun(y0@c",
@@ -36,7 +37,7 @@ _debug_env = os.environ.get("DEBUG")
 if _debug_env is not None and _debug_env.strip() != "":
     DEBUG = _debug_env.strip().lower() in ("1", "true", "yes")
 else:
-    DEBUG = not IS_VERCEL
+    DEBUG = not IS_RENDER
 
 _hosts_env = os.environ.get("ALLOWED_HOSTS", "").strip()
 if _hosts_env:
@@ -44,15 +45,24 @@ if _hosts_env:
 elif DEBUG:
     ALLOWED_HOSTS = ["*"]
 else:
-    ALLOWED_HOSTS = [".vercel.app", "127.0.0.1", "localhost"]
+    ALLOWED_HOSTS = [".onrender.com", "127.0.0.1", "localhost"]
+
+if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
     if origin.strip()
 ]
-if IS_VERCEL and "https://*.vercel.app" not in CSRF_TRUSTED_ORIGINS:
-    CSRF_TRUSTED_ORIGINS.append("https://*.vercel.app")
+if IS_RENDER:
+    if "https://*.onrender.com" not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append("https://*.onrender.com")
+    if RENDER_EXTERNAL_HOSTNAME:
+        _render_origin = f"https://{RENDER_EXTERNAL_HOSTNAME}"
+        if _render_origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_render_origin)
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Application definition
 INSTALLED_APPS = [
