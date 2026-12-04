@@ -12,7 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from .google_auth import HAS_GOOGLE_AUTH_SDK, verify_google_id_token
-from .models import Friendship, Opportunity, StudentProfile
+from .models import Friendship, Notification, Opportunity, StudentProfile
 
 User = get_user_model()
 VALID_STATUSES = {value for value, _ in Opportunity.STATUS_CHOICES}
@@ -32,6 +32,7 @@ def _safe_photo_url(raw):
         val.startswith("data:image/")
         or val.startswith("https://")
         or val.startswith("http://")
+        or val.startswith("/media/")
     ):
         return val
     return ""
@@ -195,6 +196,106 @@ def auth_google(request):
 
 @csrf_exempt
 @require_http_methods(["POST"])
+def auth_register(request):
+    """
+    POST /api/auth/register
+    Registrasi akun baru dengan email & password ter-hash (Django Auth + Session).
+    """
+    data, err = _parse_json_body(request)
+    if err:
+        return JsonResponse({"ok": False, "error": err}, status=400)
+
+    email = _s(data.get("email")).lower()
+    password = data.get("password") if isinstance(data.get("password"), str) else ""
+    name = _s(data.get("name"))[:150]
+    univ = _s(data.get("univ"))[:150]
+    major = _s(data.get("major"))[:150]
+    batch = _s(data.get("batch"))[:20] or "2024"
+
+    if not email or "@" not in email or "." not in email.split("@")[-1]:
+        return JsonResponse({"ok": False, "error": "Format email tidak valid."}, status=400)
+    if len(password) < 6:
+        return JsonResponse({"ok": False, "error": "Kata sandi minimal 6 karakter."}, status=400)
+    if User.objects.filter(email__iexact=email).exists():
+        return JsonResponse({"ok": False, "error": "Email sudah terdaftar. Silakan login."}, status=409)
+
+    display_name = name or email.split("@")[0].replace(".", " ").title()
+    username = email[:150]
+    if User.objects.filter(username=username).exists():
+        username = f"u_{abs(hash(email))}"
+
+    user = User.objects.create_user(
+        username=username,
+        email=email,
+        password=password,
+    )
+    user.first_name = display_name[:150]
+    user.save(update_fields=["first_name"])
+
+    interests = data.get("interests")
+    skills = data.get("skills")
+    profile = _get_or_create_profile_for_user(
+        user,
+        defaults={
+            "name": display_name,
+            "univ": univ,
+            "major": major,
+            "batch": batch,
+            "interests": [str(x).strip() for x in interests if str(x).strip()] if isinstance(interests, list) and interests else ["Lomba & Kompetisi"],
+            "skills": [str(x).strip() for x in skills if str(x).strip()] if isinstance(skills, list) and skills else ["Kolaborasi Tim"],
+            "onboarding_completed": bool(univ and major),
+            "auth_provider": "email",
+        },
+    )
+
+    django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return JsonResponse(
+        {
+            "ok": True,
+            "user": _serialize_student_profile(profile),
+            "needsOnboarding": not profile.onboarding_completed,
+            "savedIds": profile.saved_ids if isinstance(profile.saved_ids, list) else ["opp-1"],
+        },
+        status=201,
+    )
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def auth_login(request):
+    """
+    POST /api/auth/login
+    Login akun menggunakan email & password (verifikasi hash Django + Session cookie).
+    """
+    data, err = _parse_json_body(request)
+    if err:
+        return JsonResponse({"ok": False, "error": err}, status=400)
+
+    email = _s(data.get("email")).lower()
+    password = data.get("password") if isinstance(data.get("password"), str) else ""
+    if not email or not password:
+        return JsonResponse({"ok": False, "error": "Email dan kata sandi wajib diisi."}, status=400)
+
+    user = User.objects.filter(email__iexact=email).first()
+    if not user or not user.is_active or not user.check_password(password):
+        return JsonResponse({"ok": False, "error": "Email atau kata sandi salah."}, status=401)
+
+    profile = _get_or_create_profile_for_user(user, defaults={"auth_provider": "email"})
+    django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "user": _serialize_student_profile(profile),
+            "needsOnboarding": not profile.onboarding_completed,
+            "savedIds": profile.saved_ids if isinstance(profile.saved_ids, list) else ["opp-1"],
+        },
+        status=200,
+    )
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
 def auth_logout(request):
     django_logout(request)
     return JsonResponse({"ok": True}, status=200)
@@ -203,30 +304,23 @@ def auth_logout(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def user_sync(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"ok": False, "error": "Harus login terlebih dahulu untuk menyinkronkan profil."}, status=401)
+
     data, err = _parse_json_body(request)
     if err:
         return JsonResponse({"ok": False, "error": err}, status=400)
 
     user_payload = data.get("user")
-    if not isinstance(user_payload, dict) or not _s(user_payload.get("email")) or not _s(user_payload.get("name")):
+    if not isinstance(user_payload, dict) or not _s(user_payload.get("name")):
         return JsonResponse({"ok": False, "error": "Data profil user tidak valid."}, status=400)
 
-    email = _s(user_payload.get("email")).lower()
-    if request.user.is_authenticated:
-        user = request.user
-    else:
-        user = User.objects.filter(email__iexact=email).first()
-        if not user:
-            username = email[:150]
-            if User.objects.filter(username=username).exists():
-                username = f"u_{abs(hash(email))}"
-            user = User.objects.create_user(username=username, email=email, password=None)
-
+    user = request.user
     profile = _get_or_create_profile_for_user(
         user,
         defaults={
             "name": _s(user_payload.get("name"))[:150],
-            "auth_provider": _s(user_payload.get("authProvider")) or "demo",
+            "auth_provider": _s(user_payload.get("authProvider")) or "email",
         },
     )
 
@@ -261,9 +355,10 @@ def _s(value):
 
 
 def _get_actor_email(request):
+    """Hanya ambil identitas dari Django session user yang benar-benar terautentikasi."""
     if getattr(request, "user", None) and request.user.is_authenticated and request.user.email:
         return request.user.email.strip().lower()
-    return request.headers.get("X-User-Email", "").strip().lower()
+    return ""
 
 
 def _is_admin_actor(request):
@@ -370,6 +465,9 @@ def opportunities_collection(request):
         return JsonResponse({"count": len(items), "results": items}, status=200)
 
     # POST /api/opportunities
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Kamu harus login untuk mempublikasikan peluang baru."}, status=401)
+
     data, err = _parse_json_body(request)
     if err:
         return JsonResponse({"error": err}, status=400)
@@ -389,13 +487,13 @@ def opportunities_collection(request):
         deadline_val, err = _parse_deadline(data["deadline"])
         if err:
             return JsonResponse({"error": err}, status=400)
-        
+
     benefits = data.get("benefits", [])
     if not isinstance(benefits, list) or not all(isinstance(b, str) for b in benefits):
         return JsonResponse({"error": "Field 'benefits' harus berupa daftar teks."}, status=400)
     benefits = [b.strip() for b in benefits if b.strip()]
-    actor_email = _get_actor_email(request) or _s(data.get("created_by_email")).lower()
-    user = request.user if (getattr(request, "user", None) and request.user.is_authenticated) else None
+    actor_email = _get_actor_email(request)
+    user = request.user
 
     opp = Opportunity.objects.create(
         title=title,
@@ -515,13 +613,29 @@ def api_friends(request):
         {
             "request_id": req.id,
             "from_user": _serialize_user_mini(req.from_user),
+            "created_at": req.created_at.isoformat() if req.created_at else None,
         }
         for req in incoming
+    ]
+
+    outgoing = Friendship.objects.filter(
+        from_user=request.user,
+        status=Friendship.Status.PENDING,
+    ).select_related("to_user")
+
+    sent_requests = [
+        {
+            "request_id": req.id,
+            "to_user": _serialize_user_mini(req.to_user),
+            "created_at": req.created_at.isoformat() if req.created_at else None,
+        }
+        for req in outgoing
     ]
 
     return JsonResponse({
         "friends": friends,
         "pending_requests": pending_requests,
+        "sent_requests": sent_requests,
     }, status=200)
 
 
@@ -555,6 +669,22 @@ def api_friend_request(request):
     if target_user.id == request.user.id:
         return JsonResponse({"error": "Tidak bisa add diri sendiri."}, status=400)
 
+    already_accepted = Friendship.objects.filter(
+        status=Friendship.Status.ACCEPTED
+    ).filter(
+        Q(from_user=request.user, to_user=target_user)
+        | Q(from_user=target_user, to_user=request.user)
+    ).first()
+    if already_accepted:
+        return JsonResponse({
+            "request_id": already_accepted.id,
+            "status": "accepted",
+            "created": False,
+            "friend": _serialize_user_mini(target_user),
+        }, status=200)
+
+    sender_info = _serialize_user_mini(request.user)
+
     reverse_pending = Friendship.objects.filter(
         from_user=target_user,
         to_user=request.user,
@@ -563,7 +693,15 @@ def api_friend_request(request):
     if reverse_pending:
         reverse_pending.status = Friendship.Status.ACCEPTED
         reverse_pending.save(update_fields=["status", "updated_at"])
+        if target_user.email:
+            Notification.objects.create(
+                recipient_email=target_user.email.strip().lower(),
+                notif_type="request_accepted",
+                title="Permintaan Pertemanan Diterima",
+                body=f"{sender_info['name']} menerima permintaan pertemananmu.",
+            )
         return JsonResponse({
+            "request_id": reverse_pending.id,
             "status": "accepted",
             "friend": _serialize_user_mini(target_user),
         }, status=200)
@@ -574,12 +712,26 @@ def api_friend_request(request):
         defaults={"status": Friendship.Status.PENDING},
     )
 
+    resent = False
+    if not created and friendship.status == Friendship.Status.REJECTED:
+        friendship.status = Friendship.Status.PENDING
+        friendship.save(update_fields=["status", "updated_at"])
+        resent = True
+
+    if (created or resent) and target_user.email:
+        Notification.objects.create(
+            recipient_email=target_user.email.strip().lower(),
+            notif_type="friend_request",
+            title="Permintaan Pertemanan Baru",
+            body=f"{sender_info['name']} mengirimkan permintaan pertemanan.",
+        )
+
     return JsonResponse({
         "request_id": friendship.id,
         "status": friendship.status,
-        "created": created,
+        "created": created or resent,
         "target": _serialize_user_mini(target_user),
-    }, status=201 if created else 200)
+    }, status=201 if (created or resent) else 200)
 
 
 @csrf_exempt
@@ -589,10 +741,75 @@ def api_friend_accept(request, request_id: int):
         return JsonResponse({"error": "Harus login dulu."}, status=401)
 
     friendship = get_object_or_404(Friendship, id=request_id, to_user=request.user)
+    if friendship.status != Friendship.Status.PENDING:
+        return JsonResponse(
+            {"error": f"Permintaan pertemanan sudah berstatus '{friendship.status}'."},
+            status=409,
+        )
+
     friendship.status = Friendship.Status.ACCEPTED
     friendship.save(update_fields=["status", "updated_at"])
 
+    accepter_info = _serialize_user_mini(request.user)
+    if friendship.from_user.email:
+        Notification.objects.create(
+            recipient_email=friendship.from_user.email.strip().lower(),
+            notif_type="request_accepted",
+            title="Permintaan Pertemanan Diterima",
+            body=f"{accepter_info['name']} menerima permintaan pertemananmu.",
+        )
+
     return JsonResponse({
+        "request_id": friendship.id,
         "status": "accepted",
         "friend": _serialize_user_mini(friendship.from_user),
     }, status=200)
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def api_friend_reject(request, request_id: int):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Harus login dulu."}, status=401)
+
+    friendship = get_object_or_404(Friendship, id=request_id, to_user=request.user)
+    if friendship.status != Friendship.Status.PENDING:
+        return JsonResponse(
+            {"error": f"Permintaan pertemanan sudah berstatus '{friendship.status}'."},
+            status=409,
+        )
+
+    friendship.status = Friendship.Status.REJECTED
+    friendship.save(update_fields=["status", "updated_at"])
+
+    rejecter_info = _serialize_user_mini(request.user)
+    if friendship.from_user.email:
+        Notification.objects.create(
+            recipient_email=friendship.from_user.email.strip().lower(),
+            notif_type="request_rejected",
+            title="Permintaan Pertemanan Ditolak",
+            body=f"{rejecter_info['name']} menolak permintaan pertemananmu.",
+        )
+
+    return JsonResponse({
+        "request_id": friendship.id,
+        "status": "rejected",
+        "from_user": _serialize_user_mini(friendship.from_user),
+    }, status=200)
+
+
+@csrf_exempt
+@require_http_methods(["POST", "DELETE"])
+def api_friend_remove(request, user_id: int):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Harus login dulu."}, status=401)
+
+    deleted_count, _ = Friendship.objects.filter(
+        Q(from_user=request.user, to_user_id=user_id)
+        | Q(from_user_id=user_id, to_user=request.user)
+    ).delete()
+
+    if deleted_count == 0:
+        return JsonResponse({"error": "Relasi pertemanan tidak ditemukan."}, status=404)
+
+    return JsonResponse({"ok": True, "removed_user_id": user_id}, status=200)

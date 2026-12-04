@@ -40,6 +40,8 @@ def _serialize_room(room):
         "slots_total": room.slots_total,
         "slots_filled": room.slots_filled,
         "status": room.status,
+        "chat_open": room.chat_open,
+        "chatOpen": room.chat_open,
         "leader_email": room.leader_email,
         "member_emails": room.member_emails,
         "created_at": room.created_at.isoformat() if room.created_at else None,
@@ -326,3 +328,42 @@ def respond_invite(request, invite_id: int):
         invite.responded_at = timezone.now()
         invite.save()
         return JsonResponse(_serialize_invite(invite), status=200)
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def room_chat_toggle(request, room_id: int):
+    """
+    POST /api/rooms/<room_id>/chat-toggle
+    Ketua room (atau admin) membuka / mengunci fitur Group Room Chat.
+    """
+    if not _get_actor_email(request):
+        return _err("Kamu harus login.", 401)
+
+    data, err = _parse_json_body(request)
+    if err:
+        return _err(err, 400)
+
+    with transaction.atomic():
+        room = Room.objects.select_for_update().filter(pk=room_id).first()
+        if not room:
+            return _err("Room tidak ditemukan.", 404)
+        if not _is_leader(request, room):
+            return _err("Hanya ketua room atau admin yang boleh mengatur kunci chat.", 403)
+
+        desired = data.get("chat_open") if "chat_open" in data else data.get("chatOpen")
+        if isinstance(desired, bool):
+            room.chat_open = desired
+        else:
+            room.chat_open = not room.chat_open
+        room.save(update_fields=["chat_open", "updated_at"])
+
+        return JsonResponse(
+            {
+                "ok": True,
+                "chat_open": room.chat_open,
+                "chatOpen": room.chat_open,
+                "room": _serialize_room(room),
+            },
+            status=200,
+        )

@@ -103,6 +103,7 @@ class Room(models.Model):
     slots_total = models.PositiveIntegerField(default=4)
     slots_filled = models.PositiveIntegerField(default=1)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="open")
+    chat_open = models.BooleanField(default=True)
 
     leader = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -198,6 +199,8 @@ class Notification(models.Model):
         ("request_accepted", "Request Accepted"),
         ("request_rejected", "Request Rejected"),
         ("room_invite", "Room Invite"),
+        ("friend_request", "Friend Request"),
+        ("match_invite", "Match Invite"),
         ("direct_message", "Direct Message"),
         ("general", "General"),
     ]
@@ -239,3 +242,55 @@ class StudentProfile(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.user.email})"
+
+
+class MatchInvite(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+
+    from_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sent_match_invites",
+    )
+    to_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="received_match_invites",
+    )
+    category = models.CharField(max_length=100, blank=True, default="")
+    message = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"MatchInvite {self.from_user} -> {self.to_user} ({self.status})"
+
+
+class Feedback(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="feedbacks",
+    )
+    name = models.CharField(max_length=120, default="Mahasiswa")
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Feedback by {self.name}: {self.message[:40]}"

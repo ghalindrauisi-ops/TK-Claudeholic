@@ -5,7 +5,7 @@ from django.views.decorators.http import require_http_methods
 
 from .models import DirectMessage, Room, RoomMessage
 from .notification_views import _int_param, notify
-from .room_views import _email, _err, _members
+from .room_views import _email, _err, _is_leader, _members
 from .views import _get_actor_email, _parse_json_body, _s
 
 MAX_MESSAGE_LEN = 10000
@@ -144,6 +144,9 @@ def room_messages(request, room_id: int):
         )
 
     # POST /api/rooms/<room_id>/messages
+    if not room.chat_open and not _is_leader(request, room):
+        return _err("Fitur chat tim sedang dikunci oleh Ketua Tim.", 403)
+
     data, err = _parse_json_body(request)
     if err:
         return _err(err, 400)

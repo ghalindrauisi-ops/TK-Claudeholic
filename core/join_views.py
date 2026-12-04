@@ -105,7 +105,14 @@ def join_request_respond(request, req_id: int):
     data, err = _parse_json_body(request)
     if err:
         return _err(err, 400)
-    action = _s(data.get("action")).lower()
+    raw_action = _s(data.get("action") or data.get("decision")).lower()
+    action_map = {
+        "accept": "accept",
+        "accepted": "accept",
+        "reject": "reject",
+        "rejected": "reject",
+    }
+    action = action_map.get(raw_action, "")
     if action not in ("accept", "reject"):
         return _err("Field 'action' harus 'accept' atau 'reject'.", 400)
 
@@ -150,3 +157,12 @@ def join_request_respond(request, req_id: int):
             f"Selamat! Kamu sekarang menjadi anggota \"{room.title}\".",
         )
         return JsonResponse(_serialize_join_request(jr), status=200)
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def join_request_decide(request, room_id: int, req_id: int):
+    """Alias kompatibilitas untuk POST /api/rooms/<room_id>/requests/<req_id>/decide."""
+    if not RoomJoinRequest.objects.filter(pk=req_id, room_id=room_id).exists():
+        return _err("Permintaan tidak ditemukan pada room ini.", 404)
+    return join_request_respond(request, req_id)
