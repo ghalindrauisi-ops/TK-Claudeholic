@@ -6490,7 +6490,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       await saveUserSession();
       syncNavbarAuthUI();
       if (state.activeTab === "profile") renderProfile();
-      showToast("Foto profil berhasil diperbarui & tersimpan permanen!");
+      showToast("Foto profil berhasil diperbarui!");
     } catch (err) {
       showToast(err.message || "Gagal mengunggah foto profil.");
     } finally {
