@@ -23,7 +23,7 @@
 
 html, body {
   min-height: 100vh;
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Mona Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--text-primary);
   background: linear-gradient(155deg, var(--sky-top) 0%, var(--sky-indigo) 38%, var(--sky-violet) 72%, var(--sky-pink) 100%);
   background-attachment: fixed;
