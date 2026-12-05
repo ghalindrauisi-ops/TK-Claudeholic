@@ -1409,7 +1409,7 @@ function syncNavbarAuthUI() {
     const photoUrl = state.user.photoUrl || "";
     if (loginBtn) loginBtn.classList.add("hidden");
     if (heroLoginBtn) heroLoginBtn.classList.add("hidden");
-    if (heroExploreLabel) heroExploreLabel.textContent = "Masuk ke Beranda";
+    if (heroExploreLabel) heroExploreLabel.textContent = "Explore";
     if (profileBtn) profileBtn.classList.remove("hidden");
     if (guestBanner) guestBanner.classList.add("hidden");
     renderAvatarButtonContent(profileBtn, initialsSpan, photoUrl, initials, state.user.name);
