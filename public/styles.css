@@ -3355,8 +3355,10 @@ html.light .footer-link:hover {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  max-height: 310px;
+  max-height: 360px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 0.25rem;
 }
 
 .friend-row-card {
