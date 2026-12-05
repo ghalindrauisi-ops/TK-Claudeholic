@@ -285,6 +285,7 @@ function fromApiOpportunity(api) {
     title: api.title,
     category: api.category,
     organizer: api.organizer || "-",
+    description: api.description || api.summary || "",
     format: api.format || "-",
     deadline: Number.isNaN(deadlineMs) ? NOW + 365 * DAY_MS : deadlineMs,
     benefits: Array.isArray(api.benefits) ? api.benefits : [],
@@ -304,6 +305,11 @@ function normalizeChatMessage(m) {
   const createdAt = m.createdAt || m.created_at || new Date().toISOString();
   const isSystem = Boolean(m.isSystem || senderEmail === "system");
   const rawRoomId = m.roomId ?? m.room_id;
+  const cachedSender = findCachedProfileByEmail(senderEmail);
+  const senderPhotoUrl =
+    (typeof m.senderPhotoUrl === "string" && m.senderPhotoUrl) ||
+    (typeof m.sender_photo === "string" && m.sender_photo) ||
+    (cachedSender && typeof cachedSender.photoUrl === "string" ? cachedSender.photoUrl : "");
   return {
     ...m,
     id: m.id != null ? String(m.id) : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -311,6 +317,7 @@ function normalizeChatMessage(m) {
     senderEmail,
     senderName,
     senderInitials: m.senderInitials || getInitials(senderName),
+    senderPhotoUrl,
     text: String(text),
     createdAt,
     isSystem
@@ -423,8 +430,19 @@ function normalizeClientRoom(r) {
     joinedEmails,
     member_emails: joinedEmails,
     joinRequests: Array.isArray(r.joinRequests) ? r.joinRequests : existing?.joinRequests || [],
-    invitedKeys: Array.isArray(r.invitedKeys) ? r.invitedKeys : existing?.invitedKeys || [],
-    invitedList: Array.isArray(r.invitedList) ? r.invitedList : existing?.invitedList || []
+    invitedKeys: Array.isArray(r.invitedKeys)
+      ? r.invitedKeys.map((e) => String(e).toLowerCase().trim()).filter(Boolean)
+      : Array.isArray(r.invited_emails)
+      ? r.invited_emails.map((e) => String(e).toLowerCase().trim()).filter(Boolean)
+      : existing?.invitedKeys || [],
+    invitedList: Array.isArray(r.invitedList)
+      ? r.invitedList
+      : Array.isArray(r.invited_emails)
+      ? r.invited_emails
+      : existing?.invitedList || [],
+    pendingRequesterEmails: Array.isArray(r.pending_requester_emails)
+      ? r.pending_requester_emails.map((e) => String(e).toLowerCase().trim()).filter(Boolean)
+      : existing?.pendingRequesterEmails || []
   };
 }
 
@@ -532,6 +550,8 @@ function openEditOpportunityModal(opp) {
   document.getElementById("post-organizer").value = opp.organizer;
   document.getElementById("post-days").value = Math.min(120, Math.max(1, Math.ceil((opp.deadline - Date.now()) / DAY_MS)));
   document.getElementById("post-format").value = opp.format;
+  const descInput = document.getElementById("post-description");
+  if (descInput) descInput.value = opp.description || "";
   document.getElementById("post-benefits").value = (opp.benefits || []).join(", ");
   const regUrlInput = document.getElementById("post-registration-url");
   if (regUrlInput) regUrlInput.value = opp.registrationUrl || "";
@@ -988,6 +1008,190 @@ function renderLeaderAvatarHTML(name, photoUrl, bgColor = "#4f46e5") {
   return `<span class="room-leader-avatar" style="background:${escapeHTML(bgColor)}">${escapeHTML(getInitials(name))}</span>`;
 }
 
+function renderSmallAvatarHTML(name, photoUrl, { bgColor = "#4f46e5", className = "opener-avatar", email = "", style = "" } = {}) {
+  const safePhoto = photoUrl && isSafeAvatarSrc(photoUrl) ? photoUrl : "";
+  const profileAttr = email ? ` data-view-user-profile="${escapeHTML(email)}" title="Lihat profil ${escapeHTML(name)}"` : ` title="${escapeHTML(name)}"`;
+  const clickClass = email ? " is-profile-clickable" : "";
+  const extraStyle = style ? ` ${style}` : "";
+  if (safePhoto) {
+    return `<span class="${className}${clickClass}" style="background:${escapeHTML(bgColor)};${extraStyle}"${profileAttr}><img src="${escapeHTML(safePhoto)}" alt="${escapeHTML(name)}" /></span>`;
+  }
+  return `<span class="${className}${clickClass}" style="background:${escapeHTML(bgColor)};${extraStyle}"${profileAttr}>${escapeHTML(getInitials(name || "MH"))}</span>`;
+}
+
+function renderProfileModalContent(u, { loading = false } = {}) {
+  const body = document.getElementById("view-profile-body");
+  const badge = document.getElementById("view-profile-badge");
+  if (!body || !u) return;
+
+  const email = String(u.email || u.friendKey || "").toLowerCase().trim();
+  const name = u.name || (email ? email.split("@")[0] : "Mahasiswa");
+  const univ = u.univ || "Universitas Indonesia";
+  const major = u.major || "Mahasiswa";
+  const batch = u.batch || "";
+  const photoUrl = typeof u.photoUrl === "string" ? u.photoUrl : "";
+  const hasPhoto = isSafeAvatarSrc(photoUrl);
+  const interests = Array.isArray(u.interests) ? u.interests : [];
+  const skills = Array.isArray(u.skills) ? u.skills : [];
+  const achievements = Array.isArray(u.achievements) ? u.achievements : [];
+  const isSelf = Boolean(state.user?.email && email && state.user.email.toLowerCase().trim() === email);
+
+  if (badge) {
+    badge.textContent = u.verified ? "Terverifikasi SSO UI" : "Identitas Akademik";
+  }
+
+  let actionBarHTML = "";
+  if (!isSelf && email) {
+    const personObj = { email, friendKey: email, name, univ, major, photoUrl, skills, interests };
+    const btnState = getFriendActionHtmlAndClass(personObj, { friendLabel: "Chat Langsung", showUnread: false });
+    actionBarHTML = `
+      <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.85rem;">
+        <button type="button" class="btn-friend-mini ${btnState.extraClass}" id="view-profile-friend-action" ${btnState.disabledAttr}>
+          ${btnState.html}
+        </button>
+      </div>
+    `;
+  }
+
+  body.innerHTML = `
+    <div class="profile-avatar-header" style="margin-top:0.45rem;margin-bottom:1rem;">
+      <div class="profile-avatar-frame">
+        <div class="profile-avatar-btn profile-avatar-circle" style="cursor:default;">
+          ${
+            hasPhoto
+              ? `<img src="${escapeHTML(photoUrl)}" alt="Foto ${escapeHTML(name)}" class="profile-avatar-img" />`
+              : `<span>${escapeHTML(getInitials(name))}</span>`
+          }
+        </div>
+      </div>
+      <div style="min-width:0;flex:1;">
+        <h3 id="view-profile-title" class="modal-title" style="margin-bottom:0.15rem;">${escapeHTML(name)}</h3>
+        <p class="section-desc" style="margin-bottom:0.15rem;">${escapeHTML(email || "-")}</p>
+        ${actionBarHTML}
+      </div>
+    </div>
+
+    <div class="benefits-section">
+      <p class="benefits-label">Identitas Akademik</p>
+      <p class="profile-detail-line"><strong>Universitas:</strong> ${escapeHTML(univ)}</p>
+      <p class="profile-detail-line"><strong>Jurusan${batch ? " &amp; Angkatan" : ""}:</strong> ${escapeHTML(major)}${batch ? ` • Angkatan ${escapeHTML(batch)}` : ""}</p>
+    </div>
+
+    ${
+      skills.length
+        ? `<div class="benefits-section">
+            <p class="benefits-label">Keahlian / Role Tim (${skills.length})</p>
+            <div class="skills-wrap">
+              ${skills.map((s) => `<span class="skill-tag">${escapeHTML(s)}</span>`).join("")}
+            </div>
+          </div>`
+        : ""
+    }
+
+    ${
+      interests.length
+        ? `<div class="benefits-section">
+            <p class="benefits-label">Minat &amp; Ketertarikan (${interests.length})</p>
+            <div class="skills-wrap">
+              ${interests.map((it) => `<span class="skill-tag">${escapeHTML(it)}</span>`).join("")}
+            </div>
+          </div>`
+        : ""
+    }
+
+    <div class="benefits-section">
+      <p class="benefits-label">Pencapaian &amp; Achievement (${achievements.length})</p>
+      ${
+        achievements.length
+          ? `<div class="ach-list" style="max-height:220px;">
+              ${achievements
+                .map((ach) => {
+                  const title = typeof ach === "string" ? ach : ach?.title || "Pencapaian";
+                  const meta = typeof ach === "object" && ach?.meta ? ach.meta : "";
+                  const certSrc = typeof ach === "object" ? ach?.certData || ach?.certUrl || "" : "";
+                  const hasCert = isSafeCertSrc(certSrc);
+                  return `
+                    <div class="ach-item">
+                      <div class="ach-item-main">
+                        <p class="ach-title">${escapeHTML(title)}</p>
+                        ${meta ? `<p class="ach-meta">${escapeHTML(meta)}</p>` : ""}
+                      </div>
+                      ${
+                        hasCert
+                          ? `<button type="button" class="btn-inline-add" data-view-profile-cert="${escapeHTML(certSrc)}" data-cert-title="${escapeHTML(title)}" data-cert-meta="${escapeHTML(meta)}">Lihat Sertifikat</button>`
+                          : ""
+                      }
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>`
+          : `<p class="empty-state-text" style="padding:0.25rem 0;">${loading ? "Memuat profil lengkap..." : "Belum ada pencapaian yang ditambahkan."}</p>`
+      }
+    </div>
+  `;
+
+  body.querySelector("#view-profile-friend-action")?.addEventListener("click", async () => {
+    const personObj = { email, friendKey: email, name, univ, major, photoUrl, skills, interests };
+    const rel = getFriendRelationship(personObj);
+    if (rel.status === "accepted") {
+      closeModal("modal-view-profile");
+      openFriendChatModal(rel.friend || personObj);
+      return;
+    }
+    await handleFriendActionClick(personObj);
+    renderProfileModalContent(u, { loading: false });
+  });
+
+  body.querySelectorAll("[data-view-profile-cert]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openCertificatePreviewModal({
+        title: btn.dataset.certTitle || "Sertifikat Achievement",
+        meta: btn.dataset.certMeta || "",
+        certData: btn.dataset.viewProfileCert
+      });
+    });
+  });
+}
+
+async function openUserProfileModal(email, fallbackData = null) {
+  const targetEmail = String(email || "").toLowerCase().trim();
+  if (!targetEmail) return;
+  const cached = findCachedProfileByEmail(targetEmail);
+  const initialUser = {
+    email: targetEmail,
+    name: fallbackData?.name || cached?.name || targetEmail.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+    univ: fallbackData?.univ || cached?.univ || "Universitas Indonesia",
+    major: fallbackData?.major || cached?.major || "Mahasiswa",
+    batch: fallbackData?.batch || cached?.batch || "",
+    photoUrl: fallbackData?.photoUrl || cached?.photoUrl || "",
+    skills: fallbackData?.skills || cached?.skills || [],
+    interests: fallbackData?.interests || cached?.interests || [],
+    achievements: fallbackData?.achievements || cached?.achievements || [],
+    verified: Boolean(fallbackData?.verified ?? cached?.verified)
+  };
+  renderProfileModalContent(initialUser, { loading: true });
+  openModal("modal-view-profile");
+
+  try {
+    const res = await fetch(`/api/users/profile?email=${encodeURIComponent(targetEmail)}`, {
+      credentials: "same-origin"
+    });
+    if (!res.ok) {
+      renderProfileModalContent(initialUser, { loading: false });
+      return;
+    }
+    const data = await res.json();
+    if (data && data.ok && data.user) {
+      renderProfileModalContent(data.user, { loading: false });
+    } else {
+      renderProfileModalContent(initialUser, { loading: false });
+    }
+  } catch (_err) {
+    renderProfileModalContent(initialUser, { loading: false });
+  }
+}
+
 // =====================================================================
 // 1. GENERATE PIXEL STARS
 // =====================================================================
@@ -1194,6 +1398,8 @@ function syncNavbarAuthUI() {
   const heroAddAchBtn = document.getElementById("hero-btn-add-ach");
   const heroProfileBtn = document.getElementById("hero-profile-btn");
   const heroInitialsSpan = document.getElementById("hero-avatar-initials");
+  const heroLoginBtn = document.getElementById("hero-google-btn");
+  const heroExploreLabel = document.querySelector("#hero-explore-btn span");
 
   const heroMobileAddAch = document.getElementById("hero-mobile-add-ach");
   const dashMobileAuth = document.getElementById("dash-mobile-auth-actions");
@@ -1202,6 +1408,8 @@ function syncNavbarAuthUI() {
     const initials = getInitials(state.user.name);
     const photoUrl = state.user.photoUrl || "";
     if (loginBtn) loginBtn.classList.add("hidden");
+    if (heroLoginBtn) heroLoginBtn.classList.add("hidden");
+    if (heroExploreLabel) heroExploreLabel.textContent = "Masuk ke Beranda";
     if (profileBtn) profileBtn.classList.remove("hidden");
     if (guestBanner) guestBanner.classList.add("hidden");
     renderAvatarButtonContent(profileBtn, initialsSpan, photoUrl, initials, state.user.name);
@@ -1214,6 +1422,8 @@ function syncNavbarAuthUI() {
     if (dashMobileAuth) dashMobileAuth.classList.remove("hidden");
   } else {
     if (loginBtn) loginBtn.classList.remove("hidden");
+    if (heroLoginBtn) heroLoginBtn.classList.remove("hidden");
+    if (heroExploreLabel) heroExploreLabel.textContent = "Explore";
     if (profileBtn) profileBtn.classList.add("hidden");
     if (guestBanner) guestBanner.classList.remove("hidden");
     if (dashAddAchBtn) dashAddAchBtn.classList.add("hidden");
@@ -1385,7 +1595,19 @@ function getCategoryClass(category) {
 function createOpportunityCardHTML(opp) {
   const isSaved = Boolean(state.user && state.savedIds.has(String(opp.id)));
   const regUrl = sanitizeExternalUrl(opp.registrationUrl);
-  const openers = opp.roomOpeners || [];
+  const { activeRooms, extraOpeners } = getRoomEntriesForOpp(opp);
+  const palette = ["#4f46e5", "#7c3aed", "#0ea5e9", "#10b981", "#f59e0b"];
+  const openers = [
+    ...activeRooms.map((r, idx) => ({
+      name: r.leaderName || "Ketua Tim",
+      email: r.leaderEmail || "",
+      univ: r.leaderUniv || "Universitas Indonesia",
+      initials: getInitials(r.leaderName || "KT"),
+      photoUrl: r.leaderPhotoUrl || getEffectiveLeaderPhoto(r),
+      color: palette[idx % palette.length]
+    })),
+    ...extraOpeners
+  ];
   const visibleOpeners = openers.slice(0, 3);
   const extraCount = Math.max(0, openers.length - 3);
   const openerLabel =
@@ -1406,6 +1628,7 @@ function createOpportunityCardHTML(opp) {
 
         <h3 class="opp-title">${escapeHTML(opp.title)}</h3>
         <p class="opp-organizer">Penyelenggara: ${escapeHTML(opp.organizer)}</p>
+        ${opp.description ? `<p class="opp-card-desc">${escapeHTML(opp.description)}</p>` : ""}
 
         <!-- APA YANG DIDAPAT -->
         <div class="benefits-section">
@@ -1421,10 +1644,13 @@ function createOpportunityCardHTML(opp) {
           <div class="avatar-stack-wrap" data-view-openers="${escapeHTML(opp.id)}" title="Lihat daftar pembuka room">
             <div class="avatar-stack">
               ${visibleOpeners
-                .map(
-                  (op) =>
-                    `<span class="opener-avatar" style="background:${escapeHTML(op.color)}" title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})">${escapeHTML(op.initials)}</span>`
-                )
+                .map((op) => {
+                  const safePhoto = op.photoUrl && isSafeAvatarSrc(op.photoUrl) ? op.photoUrl : "";
+                  if (safePhoto) {
+                    return `<span class="opener-avatar" style="background:${escapeHTML(op.color || "#4f46e5")}" title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})"><img src="${escapeHTML(safePhoto)}" alt="${escapeHTML(op.name)}" /></span>`;
+                  }
+                  return `<span class="opener-avatar" style="background:${escapeHTML(op.color || "#4f46e5")}" title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})">${escapeHTML(op.initials || getInitials(op.name))}</span>`;
+                })
                 .join("")}
             </div>
             <span class="opener-text">${escapeHTML(openerLabel)}</span>
@@ -2154,6 +2380,13 @@ async function addFriendPerson(person) {
 async function removeFriendByKey(friendKey) {
   if (!state.user) return;
   const target = state.friends.find((f) => f.friendKey === friendKey);
+  const friendName = target?.name || friendKey;
+  const confirmed = await showDeleteConfirmModal(
+    friendName,
+    "HAPUS TEMAN",
+    `Yakin ingin menghapus ${friendName} dari daftar temanmu?`
+  );
+  if (!confirmed) return;
   const targetUserId = target?.userId ?? target?.id;
   try {
     let res;
@@ -2268,12 +2501,23 @@ function renderActiveChatMessages(opts = {}) {
         return `<div class="chat-msg-row system"><span class="chat-msg-system-pill">${escapeHTML(m.text)}</span></div>`;
       }
       const isOwn = myEmail && String(m.senderEmail || "").toLowerCase().trim() === myEmail;
+      const senderEmail = String(m.senderEmail || "").toLowerCase().trim();
+      const cachedProfile = findCachedProfileByEmail(senderEmail);
+      const avatarPhoto =
+        m.senderPhotoUrl ||
+        m.sender_photo ||
+        (isOwn ? state.user?.photoUrl || "" : cachedProfile?.photoUrl || "");
+      const avatarHTML = renderSmallAvatarHTML(m.senderName || "Mahasiswa", avatarPhoto, {
+        bgColor: isOwn ? "#4f46e5" : "#7c3aed",
+        className: "chat-msg-avatar",
+        email: senderEmail
+      });
       return `
         <div class="chat-msg-row ${isOwn ? "own" : ""}">
-          <span class="chat-msg-avatar">${escapeHTML(m.senderInitials || getInitials(m.senderName || "MH"))}</span>
+          ${avatarHTML}
           <div class="chat-msg-bubble">
             <div class="chat-msg-meta">
-              <span class="chat-msg-sender">${escapeHTML(m.senderName || "Mahasiswa")}</span>
+              <span class="chat-msg-sender ${senderEmail ? "is-profile-clickable" : ""}" ${senderEmail ? `data-view-user-profile="${escapeHTML(senderEmail)}" title="Lihat profil ${escapeHTML(m.senderName || "Mahasiswa")}"` : ""}>${escapeHTML(m.senderName || "Mahasiswa")}</span>
               <span class="chat-msg-time">${escapeHTML(formatChatTime(m.createdAt))}</span>
             </div>
             <p class="chat-msg-text">${escapeHTML(m.text)}</p>
@@ -2490,10 +2734,30 @@ async function openRoomChatModal(roomId) {
     const badge = document.getElementById("chat-modal-badge");
     const titleEl = document.getElementById("chat-modal-title");
     const subEl = document.getElementById("chat-modal-subtitle");
+    const avatarWrap = document.getElementById("chat-modal-avatar-wrap");
+    const viewProfileBtn = document.getElementById("btn-chat-view-profile");
 
     if (badge) badge.textContent = "Group Room Chat";
     if (titleEl) titleEl.textContent = room.roomName;
     if (subEl) subEl.textContent = `${room.oppTitle} • Ketua: ${formatShortLeaderName(room.leaderName)}`;
+    if (avatarWrap) {
+      avatarWrap.innerHTML = renderSmallAvatarHTML(room.leaderName || room.roomName, room.leaderPhotoUrl || getEffectiveLeaderPhoto(room), {
+        bgColor: "#4f46e5",
+        className: "opener-avatar",
+        email: room.leaderEmail || "",
+        style: "width:40px;height:40px;margin-left:0;font-size:0.84rem;"
+      });
+      avatarWrap.classList.remove("hidden");
+    }
+    if (viewProfileBtn) {
+      if (room.leaderEmail) {
+        viewProfileBtn.classList.remove("hidden");
+        viewProfileBtn.textContent = "Profil Ketua";
+        viewProfileBtn.onclick = () => openUserProfileModal(room.leaderEmail, { name: room.leaderName, univ: room.leaderUniv, photoUrl: room.leaderPhotoUrl });
+      } else {
+        viewProfileBtn.classList.add("hidden");
+      }
+    }
 
     syncRoomChatLockUI(room);
     openModal("modal-team-chat");
@@ -2544,11 +2808,34 @@ async function openFriendChatModal(friend) {
     const titleEl = document.getElementById("chat-modal-title");
     const subEl = document.getElementById("chat-modal-subtitle");
     const inputEl = document.getElementById("chat-message-input");
+    const avatarWrap = document.getElementById("chat-modal-avatar-wrap");
+    const viewProfileBtn = document.getElementById("btn-chat-view-profile");
+    const partnerEmail = String(friend.email || friendKey || "").toLowerCase().trim();
+    const cachedPartner = findCachedProfileByEmail(partnerEmail);
+    const partnerPhoto = friend.photoUrl || cachedPartner?.photoUrl || "";
 
     if (badge) badge.textContent = "Direct Chat Teman";
     if (subbadge) subbadge.textContent = "Tersimpan & Live";
     if (titleEl) titleEl.textContent = friend.name;
     if (subEl) subEl.textContent = `${friend.univ || "Universitas Indonesia"} • ${friend.major || "Mahasiswa"}`;
+    if (avatarWrap) {
+      avatarWrap.innerHTML = renderSmallAvatarHTML(friend.name, partnerPhoto, {
+        bgColor: "#4f46e5",
+        className: "opener-avatar",
+        email: partnerEmail,
+        style: "width:40px;height:40px;margin-left:0;font-size:0.84rem;"
+      });
+      avatarWrap.classList.remove("hidden");
+    }
+    if (viewProfileBtn) {
+      if (partnerEmail) {
+        viewProfileBtn.classList.remove("hidden");
+        viewProfileBtn.textContent = "Lihat Profil";
+        viewProfileBtn.onclick = () => openUserProfileModal(partnerEmail, friend);
+      } else {
+        viewProfileBtn.classList.add("hidden");
+      }
+    }
     syncRoomChatLockUI(null);
     if (inputEl) inputEl.placeholder = `Kirim pesan ke ${friend.name}...`;
 
@@ -2680,7 +2967,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
   return `
     <article class="room-elongated-card motion-card" data-room-card="${escapeHTML(room.id)}">
       <div class="room-elongated-main">
-        <div class="room-elongated-avatar-col" title="${escapeHTML(room.leaderName)} (${escapeHTML(room.leaderUniv)})">
+        <div class="room-elongated-avatar-col ${room.leaderEmail ? "is-profile-clickable" : ""}" ${room.leaderEmail ? `data-view-user-profile="${escapeHTML(room.leaderEmail)}"` : ""} title="Lihat profil ${escapeHTML(room.leaderName)} (${escapeHTML(room.leaderUniv)})">
           ${renderLeaderAvatarHTML(room.leaderName, leaderPhoto, "#4f46e5")}
         </div>
 
@@ -2688,7 +2975,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
           <div class="room-elongated-top">
             <div class="room-elongated-title-wrap">
               <h3 class="room-elongated-name">${escapeHTML(room.roomName)}</h3>
-              <span class="room-elongated-leader-inline" title="${escapeHTML(room.leaderName)} • ${escapeHTML(room.leaderUniv)}">
+              <span class="room-elongated-leader-inline ${room.leaderEmail ? "is-profile-clickable" : ""}" ${room.leaderEmail ? `data-view-user-profile="${escapeHTML(room.leaderEmail)}"` : ""} title="Lihat profil ${escapeHTML(room.leaderName)}">
                 Ketua: <strong>${escapeHTML(shortLeader)}</strong> · ${escapeHTML(shortUniv)}
               </span>
             </div>
@@ -2737,7 +3024,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
                       .map(
                         (mEmail) => `
                         <span class="room-member-chip">
-                          <span>${escapeHTML(memberDisplayName(mEmail))}</span>
+                          <span class="is-profile-clickable" data-view-user-profile="${escapeHTML(mEmail)}" title="Lihat profil ${escapeHTML(memberDisplayName(mEmail))}">${escapeHTML(memberDisplayName(mEmail))}</span>
                           <button type="button" class="btn-kick-member" data-room-kick-member="${escapeHTML(room.id)}" data-member-email="${escapeHTML(mEmail)}" title="Keluarkan ${escapeHTML(memberDisplayName(mEmail))}">Keluarkan</button>
                         </span>
                       `
@@ -2767,8 +3054,23 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
                               return `
                             <div class="room-letter-item">
                               <div class="room-letter-head">
-                                <strong>${escapeHTML(req.name)}</strong>
-                                <span>${escapeHTML(formatShortUniv(req.univ))} • ${escapeHTML(req.role || "Anggota")}</span>
+                                <div class="friend-row-info ${req.email ? "is-profile-clickable" : ""}" ${req.email ? `data-view-user-profile="${escapeHTML(req.email)}"` : ""}>
+                                  ${renderSmallAvatarHTML(req.name, req.photoUrl || findCachedProfileByEmail(req.email)?.photoUrl || "", {
+                                    bgColor: "#7c3aed",
+                                    className: "opener-avatar",
+                                    email: req.email,
+                                    style: "margin-left:0;"
+                                  })}
+                                  <div>
+                                    <strong>${escapeHTML(req.name)}</strong>
+                                    <span style="display:block;">${escapeHTML(formatShortUniv(req.univ))} • ${escapeHTML(req.role || "Anggota")}</span>
+                                  </div>
+                                </div>
+                                ${
+                                  req.email
+                                    ? `<button type="button" class="btn-inline-add" data-view-user-profile="${escapeHTML(req.email)}">Lihat Profil</button>`
+                                    : ""
+                                }
                               </div>
                               <p class="room-letter-body">"${escapeHTML(req.letter)}"</p>
                               <div class="room-letter-actions">
@@ -2821,7 +3123,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
               ${
                 joined
                   ? `<button type="button" class="btn-room-role-action is-danger ui-ico-row" data-room-leave-btn="${escapeHTML(room.id)}">${svgIcon("leave", 13)}<span>Keluar Room</span></button>`
-                  : `<button type="button" class="btn-request-join ${pending ? "requested" : ""}" data-room-join-btn="${escapeHTML(room.id)}">
+                  : `<button type="button" class="btn-request-join ${pending ? "requested" : ""}" data-room-join-btn="${escapeHTML(room.id)}" ${pending ? "disabled" : ""}>
                       ${pending ? `<span class="ui-ico-row">${svgIcon("clock", 13)}<span>Menunggu Persetujuan</span></span>` : "Request to Join"}
                     </button>`
               }
@@ -3022,9 +3324,14 @@ async function loadLeaderRoomRequestsFromApi() {
           const reqs = Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : [];
           room.joinRequests = reqs.map((rq) => ({
             id: rq.id != null ? String(rq.id) : "",
-            email: String(rq.applicant_email || rq.email || "").toLowerCase().trim(),
-            name: rq.applicant_name || rq.name || String(rq.applicant_email || "Mahasiswa").split("@")[0],
-            univ: rq.applicant_univ || rq.univ || "Kampus",
+            email: String(rq.applicant_email || rq.requester_email || rq.email || "").toLowerCase().trim(),
+            name:
+              rq.applicant_name ||
+              rq.requester_name ||
+              rq.name ||
+              String(rq.applicant_email || rq.requester_email || "Mahasiswa").split("@")[0],
+            univ: rq.applicant_univ || rq.univ || "Universitas Indonesia",
+            photoUrl: rq.applicant_photo_url || "",
             role: rq.desired_role || rq.role || "Anggota",
             letter: rq.cover_letter || rq.letter || "",
             status: rq.status || "pending"
@@ -3147,7 +3454,13 @@ async function respondToInvite(inviteId, action) {
       const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
       if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
     }
-    showToast(normalizedAction === "accept" ? "Undangan diterima! Kamu telah bergabung ke Team Room." : "Undangan ditolak.");
+    showToast(
+      normalizedAction === "accept"
+        ? data.already_member
+          ? "Kamu sudah tergabung di Team Room ini!"
+          : "Undangan diterima! Kamu telah bergabung ke Team Room."
+        : "Undangan ditolak."
+    );
   } catch (_err) {
     showToast("Gagal terhubung ke server.");
   }
@@ -3329,14 +3642,20 @@ function renderFriendsPage() {
               const unreadDm = getDmUnreadCount(f.friendKey);
               return `
               <div class="friend-row-card">
-                <div class="friend-row-info">
-                  <span class="opener-avatar" style="margin-left:0;background:#4f46e5;">${escapeHTML(f.initials || getInitials(f.name))}</span>
+                <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(f.email || f.friendKey)}" title="Lihat profil ${escapeHTML(f.name)}">
+                  ${renderSmallAvatarHTML(f.name, f.photoUrl, {
+                    bgColor: "#4f46e5",
+                    className: "opener-avatar",
+                    email: f.email || f.friendKey,
+                    style: "margin-left:0;width:36px;height:36px;font-size:0.78rem;"
+                  })}
                   <div>
                     <p class="friend-row-name">${escapeHTML(f.name)}</p>
-                    <p class="friend-row-sub">${escapeHTML(f.univ)} • ${escapeHTML(f.major)}</p>
+                    <p class="friend-row-sub">${escapeHTML(f.univ)} • ${escapeHTML(f.major)}${f.batch ? ` • ${escapeHTML(f.batch)}` : ""}</p>
                   </div>
                 </div>
                 <div class="friend-row-actions">
+                  <button type="button" class="btn-friend-mini" data-view-user-profile="${escapeHTML(f.email || f.friendKey)}">Profil</button>
                   <button type="button" class="btn-friend-mini ui-ico-row" data-page-chat-friend="${escapeHTML(f.friendKey)}">
                     ${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}
                   </button>
@@ -3385,16 +3704,24 @@ function renderFriendsPage() {
             const btnState = getFriendActionHtmlAndClass(p, { friendLabel: "Chat", showUnread: true });
             return `
               <div class="friend-row-card">
-                <div class="friend-row-info">
-                  <span class="opener-avatar" style="margin-left:0;background:#7c3aed;">${escapeHTML(p.initials)}</span>
+                <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(p.email || p.friendKey)}" title="Lihat profil ${escapeHTML(p.name)}">
+                  ${renderSmallAvatarHTML(p.name, p.photoUrl, {
+                    bgColor: "#7c3aed",
+                    className: "opener-avatar",
+                    email: p.email || p.friendKey,
+                    style: "margin-left:0;width:36px;height:36px;font-size:0.78rem;"
+                  })}
                   <div>
                     <p class="friend-row-name">${escapeHTML(p.name)}</p>
                     <p class="friend-row-sub">${escapeHTML(p.univ)} • ${escapeHTML(p.major)}</p>
                   </div>
                 </div>
-                <button type="button" class="btn-friend-mini ${btnState.extraClass}" data-page-add-peer="${escapeHTML(p.friendKey)}" ${btnState.disabledAttr}>
-                  ${btnState.html}
-                </button>
+                <div class="friend-row-actions">
+                  <button type="button" class="btn-friend-mini" data-view-user-profile="${escapeHTML(p.email || p.friendKey)}">Profil</button>
+                  <button type="button" class="btn-friend-mini ${btnState.extraClass}" data-page-add-peer="${escapeHTML(p.friendKey)}" ${btnState.disabledAttr}>
+                    ${btnState.html}
+                  </button>
+                </div>
               </div>
             `;
           })
@@ -3625,7 +3952,7 @@ function renderSmartMatch() {
             <span class="cat-kicker ${getCategoryClass(cand.category)}">${escapeHTML(cand.category)}</span>
             <span class="match-score-text">${escapeHTML(cand.matchScore)}</span>
           </div>
-          <h3 class="opp-title">${escapeHTML(cand.name)}</h3>
+          <h3 class="opp-title ${cand.email ? "is-profile-clickable" : ""}" ${cand.email ? `data-view-user-profile="${escapeHTML(cand.email)}" title="Lihat profil ${escapeHTML(cand.name)}"` : ""}>${escapeHTML(cand.name)}</h3>
           <p class="opp-organizer">${escapeHTML(cand.univ)} • ${escapeHTML(cand.major)}</p>
           <p class="card-note-text">${escapeHTML(cand.goal)}</p>
           <div class="skills-wrap">
@@ -4307,9 +4634,15 @@ function isRoomJoinedByUser(room) {
 
 function isRoomPendingByUser(room) {
   if (!room || isRoomJoinedByUser(room)) return false;
-  if (state.pendingRoomIds.has(room.id)) return true;
+  if (state.pendingRoomIds.has(String(room.id))) return true;
   if (!state.user) return false;
   const email = state.user.email.toLowerCase().trim();
+  if (
+    Array.isArray(room.pendingRequesterEmails) &&
+    room.pendingRequesterEmails.some((e) => String(e).toLowerCase().trim() === email)
+  ) {
+    return true;
+  }
   return (
     Array.isArray(room.joinRequests) &&
     room.joinRequests.some(
@@ -4627,8 +4960,12 @@ function renderInviteFriendsList() {
   if (!room) return;
 
   const query = (document.getElementById("invite-friends-search")?.value || "").toLowerCase().trim();
-  const invitedSet = new Set(Array.isArray(room.invitedKeys) ? room.invitedKeys : []);
-  const joinedSet = new Set(Array.isArray(room.joinedEmails) ? room.joinedEmails : []);
+  const invitedSet = new Set(
+    (Array.isArray(room.invitedKeys) ? room.invitedKeys : []).map((e) => String(e).toLowerCase().trim())
+  );
+  const joinedSet = new Set(
+    (Array.isArray(room.joinedEmails) ? room.joinedEmails : []).map((e) => String(e).toLowerCase().trim())
+  );
 
   const matchedFriends = state.friends.filter(
     (f) =>
@@ -4657,18 +4994,26 @@ function renderInviteFriendsList() {
           ? matchedFriends
               .map((f) => {
                 const key = getFriendKey(f);
-                const isInvited = invitedSet.has(key) || joinedSet.has(key);
+                const emailLower = String(f.email || key).toLowerCase().trim();
+                const isJoined = joinedSet.has(key) || joinedSet.has(emailLower);
+                const isInvited = isJoined || invitedSet.has(key) || invitedSet.has(emailLower);
+                const label = isJoined ? "Sudah Bergabung" : "Sudah Diundang";
                 return `
                   <div class="friend-row-card">
-                    <div class="friend-row-info">
-                      <span class="opener-avatar" style="margin-left:0;background:#4f46e5;">${escapeHTML(f.initials || getInitials(f.name))}</span>
+                    <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(emailLower)}">
+                      ${renderSmallAvatarHTML(f.name, f.photoUrl, {
+                        bgColor: "#4f46e5",
+                        className: "opener-avatar",
+                        email: emailLower,
+                        style: "margin-left:0;"
+                      })}
                       <div>
                         <p class="friend-row-name">${escapeHTML(f.name)}</p>
                         <p class="friend-row-sub">${escapeHTML(f.univ)} • ${escapeHTML(f.major)}</p>
                       </div>
                     </div>
                     <button type="button" class="btn-request-join ${isInvited ? "requested" : ""}" data-invite-friend-key="${escapeHTML(key)}" ${isInvited ? "disabled" : ""}>
-                      ${isInvited ? `<span class="ui-ico-row">${svgIcon("check", 13)}<span>Diundang</span></span>` : "Invite ke Tim"}
+                      ${isInvited ? `<span class="ui-ico-row">${svgIcon("check", 13)}<span>${label}</span></span>` : "Invite ke Tim"}
                     </button>
                   </div>
                 `;
@@ -5073,6 +5418,7 @@ function openOpportunityDetailPage(opp, opts = {}) {
 
         <h1 class="opp-detail-page-title" data-tab-heading>${escapeHTML(opp.title)}</h1>
         <p class="opp-detail-organizer">Penyelenggara: <strong>${escapeHTML(opp.organizer)}</strong></p>
+        ${opp.description ? `<p class="opp-detail-desc">${escapeHTML(opp.description)}</p>` : ""}
 
         <div class="benefits-section">
           <p class="benefits-label">Apa yang didapat</p>
@@ -5444,14 +5790,20 @@ function renderFriendsModalContent() {
             const unreadDm = getDmUnreadCount(f.friendKey);
             return `
           <div class="friend-row-card">
-            <div class="friend-row-info">
-              <span class="opener-avatar" style="margin-left:0;background:#4f46e5;">${escapeHTML(f.initials || getInitials(f.name))}</span>
+            <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(f.email || f.friendKey)}">
+              ${renderSmallAvatarHTML(f.name, f.photoUrl, {
+                bgColor: "#4f46e5",
+                className: "opener-avatar",
+                email: f.email || f.friendKey,
+                style: "margin-left:0;"
+              })}
               <div>
                 <p class="friend-row-name">${escapeHTML(f.name)}</p>
                 <p class="friend-row-sub">${escapeHTML(f.univ)} • ${escapeHTML(f.major)}</p>
               </div>
             </div>
             <div class="friend-row-actions">
+              <button type="button" class="btn-friend-mini" data-view-user-profile="${escapeHTML(f.email || f.friendKey)}">Profil</button>
               <button type="button" class="btn-friend-mini ui-ico-row" data-modal-chat-friend="${escapeHTML(f.friendKey)}">
                 ${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}
               </button>
@@ -5596,6 +5948,12 @@ async function bootstrapFromServer() {
     }
     if (Array.isArray(data.pendingInvites)) {
       state.pendingInvites = data.pendingInvites;
+    }
+    if (Array.isArray(data.pendingRoomIds)) {
+      state.pendingRoomIds = new Set(data.pendingRoomIds.map(String));
+    }
+    if (Array.isArray(data.joinedRoomIds)) {
+      state.joinedRoomIds = new Set(data.joinedRoomIds.map(String));
     }
 
     if (state.user?.email) {
@@ -6607,6 +6965,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const organizer = document.getElementById("post-organizer").value.trim();
     const days = Number(document.getElementById("post-days").value) || 7;
     const format = document.getElementById("post-format").value.trim();
+    const description = (document.getElementById("post-description")?.value || "").trim();
     const benefits = document
       .getElementById("post-benefits")
       .value.split(",")
@@ -6636,6 +6995,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             title,
             category,
             organizer,
+            description,
             format,
             benefits,
             registrationUrl,
@@ -6682,6 +7042,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           title,
           category,
           organizer,
+          description,
           format,
           benefits,
           registrationUrl,
@@ -6708,6 +7069,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     closeModal("modal-post-info");
     showToast("Informasi kegiatan berhasil dipublikasikan & tersimpan permanen!");
     switchTab("explore", true);
+  });
+
+  // Delegated global handler: klik avatar/nama/tombol [data-view-user-profile] untuk lihat profil mahasiswa
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-view-user-profile]");
+    if (!trigger) return;
+    const email = (trigger.dataset.viewUserProfile || "").trim();
+    if (!email) return;
+    e.stopPropagation();
+    openUserProfileModal(email);
   });
 
   // Close Modals (button & backdrop click)

@@ -570,3 +570,140 @@ class SsoUiAuthTests(TestCase):
         self.assertIn("sso_error=", bad_res["Location"])
         self.assertFalse(self.client.get("/api/auth/me").json()["authenticated"])
 
+
+class BugFixRegressionTests(TestCase):
+    def setUp(self):
+        self.sindi, self.sindi_prof = _create_student(
+            "sindi@ui.ac.id", "Sindi Ketua", skills=["Product", "UI/UX"], achievements=[{"title": "Juara 1 Compfest"}]
+        )
+        self.sindi_prof.photo_url = "/media/avatars/sindi.png"
+        self.sindi_prof.save(update_fields=["photo_url"])
+
+        self.member, self.member_prof = _create_student(
+            "ghali@ui.ac.id", "Ghali Member", skills=["Backend", "Django"]
+        )
+        self.member_prof.photo_url = "/media/avatars/ghali.png"
+        self.member_prof.save(update_fields=["photo_url"])
+
+    def test_opportunity_registration_url_description_and_room_openers(self):
+        self.client.force_login(self.sindi)
+        opp_res = self.client.post(
+            "/api/opportunities",
+            data=json.dumps(
+                {
+                    "title": "COMPFEST 18",
+                    "category": "Lomba & Kompetisi",
+                    "organizer": "Fasilkom UI",
+                    "description": "Kompetisi IT tahunan terbesar di Indonesia.",
+                    "format": "Hybrid",
+                    "benefits": ["Sertifikat", "Hadiah"],
+                    "registration_url": "https://compfest.id/register",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(opp_res.status_code, 201)
+        opp_data = opp_res.json()
+        self.assertEqual(opp_data["registration_url"], "https://compfest.id/register")
+        self.assertEqual(opp_data["registrationUrl"], "https://compfest.id/register")
+        self.assertEqual(opp_data["description"], "Kompetisi IT tahunan terbesar di Indonesia.")
+        self.assertEqual(opp_data["roomOpeners"], [])
+
+        # Buka room pada opportunity tersebut -> roomOpeners otomatis muncul di card depan
+        room_res = self.client.post(
+            "/api/rooms",
+            data=json.dumps({"title": "Tim Compfest", "opportunity_id": opp_data["id"], "slots_total": 2}),
+            content_type="application/json",
+        )
+        self.assertEqual(room_res.status_code, 201)
+
+        list_res = self.client.get("/api/opportunities")
+        found = [o for o in list_res.json()["results"] if o["id"] == opp_data["id"]][0]
+        self.assertEqual(len(found["roomOpeners"]), 1)
+        self.assertEqual(found["roomOpeners"][0]["email"], "sindi@ui.ac.id")
+        self.assertEqual(found["roomOpeners"][0]["photoUrl"], "/media/avatars/sindi.png")
+
+    def test_invite_and_join_request_overlap_auto_resolves_and_persists_pending_state(self):
+        # Sindi buat room berkapasitas 2 (slot 1/2)
+        self.client.force_login(self.sindi)
+        room = self.client.post(
+            "/api/rooms",
+            data=json.dumps({"title": "Tim UI", "slots_total": 2}),
+            content_type="application/json",
+        ).json()
+        room_id = room["id"]
+
+        # Sindi invite Ghali -> room.invitedKeys persisten setelah reload
+        inv_res = self.client.post(
+            f"/api/rooms/{room_id}/invite",
+            data=json.dumps({"email": "ghali@ui.ac.id"}),
+            content_type="application/json",
+        )
+        self.assertEqual(inv_res.status_code, 201)
+        self.assertIn("ghali@ui.ac.id", inv_res.json()["room"]["invitedKeys"])
+
+        # Ghali kirim Request to Join -> bootstrap mengembalikan pendingRoomIds
+        self.client.force_login(self.member)
+        jr_res = self.client.post(
+            f"/api/rooms/{room_id}/join",
+            data=json.dumps({"desiredRole": "Backend", "letter": "Halo Sindi saya ingin bergabung sebagai backend!"}),
+            content_type="application/json",
+        )
+        self.assertEqual(jr_res.status_code, 201)
+        req_id = jr_res.json()["id"]
+
+        boot = self.client.get("/api/bootstrap").json()
+        self.assertIn(str(room_id), boot["pendingRoomIds"])
+
+        # Sindi setujui Request to Join Ghali -> slot jadi 2/2 (penuh), undangan pending otomatis beres
+        self.client.force_login(self.sindi)
+        acc = self.client.post(
+            f"/api/rooms/{room_id}/requests/{req_id}/decide",
+            data=json.dumps({"decision": "accepted"}),
+            content_type="application/json",
+        )
+        self.assertEqual(acc.status_code, 200)
+
+        # Cek di akun Ghali: undangan pending sudah hilang!
+        self.client.force_login(self.member)
+        pending_invs = self.client.get("/api/invites?status=pending").json()["results"]
+        self.assertEqual(pending_invs, [])
+
+        # Simulasi data lama di DB (stale pending invite padahal Ghali sudah anggota & room penuh)
+        from .models import RoomInvite
+        stale = RoomInvite.objects.get(room_id=room_id, invited_email="ghali@ui.ac.id")
+        stale.status = "pending"
+        stale.save()
+
+        # Jika Ghali klik Terima pada stale invite, TIDAK boleh error 'Kuota room sudah penuh' -> 200 already_member
+        resp_stale = self.client.post(
+            f"/api/invites/{stale.id}/respond",
+            data=json.dumps({"action": "accept"}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_stale.status_code, 200)
+        self.assertTrue(resp_stale.json()["already_member"])
+
+    def test_user_profile_endpoint_and_chat_sender_photo(self):
+        self.client.force_login(self.member)
+        # Lihat profil Sindi via /api/users/profile
+        prof_res = self.client.get("/api/users/profile?email=sindi@ui.ac.id")
+        self.assertEqual(prof_res.status_code, 200)
+        p = prof_res.json()["user"]
+        self.assertEqual(p["name"], "Sindi Ketua")
+        self.assertEqual(p["photoUrl"], "/media/avatars/sindi.png")
+        self.assertEqual(p["achievements"][0]["title"], "Juara 1 Compfest")
+
+        # Kirim DM -> pesan mengembalikan senderPhotoUrl
+        dm_res = self.client.post(
+            "/api/friends/dm",
+            data=json.dumps({"friendKey": "sindi@ui.ac.id", "text": "Halo Sindi!"}),
+            content_type="application/json",
+        )
+        self.assertEqual(dm_res.status_code, 201)
+        self.assertEqual(dm_res.json()["message"]["senderPhotoUrl"], "/media/avatars/ghali.png")
+
+        hist = self.client.get("/api/friends/dm?friendKey=sindi@ui.ac.id").json()
+        self.assertEqual(hist["messages"][0]["senderPhotoUrl"], "/media/avatars/ghali.png")
+
+

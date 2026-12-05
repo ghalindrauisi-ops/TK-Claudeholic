@@ -3,12 +3,23 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from .models import DirectMessage, Room, RoomMessage
+from .models import DirectMessage, Room, RoomMessage, StudentProfile
 from .notification_views import _int_param, notify
 from .room_views import _email, _err, _is_leader, _members
 from .views import _get_actor_email, _parse_json_body, _s
 
 MAX_MESSAGE_LEN = 10000
+
+
+def _profile_photo_map(emails) -> dict:
+    clean = {str(e).strip().lower() for e in emails if e and str(e).strip()}
+    if not clean:
+        return {}
+    result = {}
+    for prof in StudentProfile.objects.select_related("user").filter(user__email__in=clean):
+        if prof.photo_url:
+            result[prof.user.email.strip().lower()] = prof.photo_url
+    return result
 
 
 def _validate_message_content(data):
@@ -22,11 +33,19 @@ def _validate_message_content(data):
     return text, None
 
 
-def _serialize_dm(msg: DirectMessage) -> dict:
+def _serialize_dm(msg: DirectMessage, photo_map: dict | None = None) -> dict:
+    email = (msg.sender_email or "").strip().lower()
+    if photo_map is not None:
+        photo_url = photo_map.get(email, "")
+    else:
+        prof = StudentProfile.objects.filter(user__email__iexact=email).first() if email else None
+        photo_url = prof.photo_url if prof and prof.photo_url else ""
     return {
         "id": msg.id,
         "sender_email": msg.sender_email,
         "sender_name": msg.sender_name,
+        "sender_photo": photo_url,
+        "senderPhotoUrl": photo_url,
         "recipient_email": msg.recipient_email,
         "content": msg.content,
         "is_read": msg.is_read,
@@ -34,12 +53,20 @@ def _serialize_dm(msg: DirectMessage) -> dict:
     }
 
 
-def _serialize_room_message(msg: RoomMessage) -> dict:
+def _serialize_room_message(msg: RoomMessage, photo_map: dict | None = None) -> dict:
+    email = (msg.sender_email or "").strip().lower()
+    if photo_map is not None:
+        photo_url = photo_map.get(email, "")
+    else:
+        prof = StudentProfile.objects.filter(user__email__iexact=email).first() if email else None
+        photo_url = prof.photo_url if prof and prof.photo_url else ""
     return {
         "id": msg.id,
         "room_id": msg.room_id,
         "sender_email": msg.sender_email,
         "sender_name": msg.sender_name,
+        "sender_photo": photo_url,
+        "senderPhotoUrl": photo_url,
         "content": msg.content,
         "created_at": msg.created_at.isoformat() if msg.created_at else None,
     }
@@ -69,7 +96,9 @@ def direct_messages(request, partner_email: str):
         limit = _int_param(request, "limit", 30, 1, 100)
         offset = _int_param(request, "offset", 0, 0, 10**9)
         total = qs.count()
-        items = [_serialize_dm(m) for m in qs.order_by("-created_at", "-id")[offset : offset + limit]]
+        rows = list(qs.order_by("-created_at", "-id")[offset : offset + limit])
+        pmap = _profile_photo_map(m.sender_email for m in rows)
+        items = [_serialize_dm(m, photo_map=pmap) for m in rows]
         return JsonResponse(
             {
                 "partner_email": partner,
@@ -128,10 +157,9 @@ def room_messages(request, room_id: int):
         limit = _int_param(request, "limit", 30, 1, 100)
         offset = _int_param(request, "offset", 0, 0, 10**9)
         total = qs.count()
-        items = [
-            _serialize_room_message(m)
-            for m in qs.order_by("-created_at", "-id")[offset : offset + limit]
-        ]
+        rows = list(qs.order_by("-created_at", "-id")[offset : offset + limit])
+        pmap = _profile_photo_map(m.sender_email for m in rows)
+        items = [_serialize_room_message(m, photo_map=pmap) for m in rows]
         return JsonResponse(
             {
                 "room_id": room.id,

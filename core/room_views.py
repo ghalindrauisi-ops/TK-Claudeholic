@@ -4,7 +4,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from .models import Opportunity, Room, RoomInvite
+from .models import Opportunity, Room, RoomInvite, RoomJoinRequest, StudentProfile
 from .notification_views import notify
 from .views import _get_actor_email, _is_admin_actor, _parse_json_body, _s
 
@@ -31,6 +31,29 @@ def _is_leader(request, room):
 
 
 def _serialize_room(room):
+    leader_email = (room.leader_email or "").strip().lower()
+    leader_profile = (
+        StudentProfile.objects.select_related("user").filter(user__email__iexact=leader_email).first()
+        if leader_email
+        else None
+    )
+    leader_name = (
+        leader_profile.name
+        if leader_profile and leader_profile.name
+        else (leader_email.split("@")[0].replace(".", " ").title() if leader_email else "Ketua Tim")
+    )
+    leader_univ = leader_profile.univ if leader_profile and leader_profile.univ else "Universitas Indonesia"
+    leader_photo = leader_profile.photo_url if leader_profile and leader_profile.photo_url else ""
+
+    pending_invites = list(
+        RoomInvite.objects.filter(room=room, status="pending").values_list("invited_email", flat=True)
+    )
+    invited_emails = [e.strip().lower() for e in pending_invites if e and e.strip()]
+    pending_requesters = list(
+        RoomJoinRequest.objects.filter(room=room, status="pending").values_list("requester_email", flat=True)
+    )
+    pending_requester_emails = [e.strip().lower() for e in pending_requesters if e and e.strip()]
+
     return {
         "id": room.id,
         "opportunity_id": room.opportunity_id,
@@ -43,19 +66,41 @@ def _serialize_room(room):
         "chat_open": room.chat_open,
         "chatOpen": room.chat_open,
         "leader_email": room.leader_email,
+        "leaderName": leader_name,
+        "leaderUniv": leader_univ,
+        "leaderPhotoUrl": leader_photo,
         "member_emails": room.member_emails,
+        "invitedKeys": invited_emails,
+        "invited_emails": invited_emails,
+        "invitedList": invited_emails,
+        "pending_requester_emails": pending_requester_emails,
         "created_at": room.created_at.isoformat() if room.created_at else None,
         "updated_at": room.updated_at.isoformat() if room.updated_at else None,
     }
 
 
 def _serialize_invite(invite):
+    inviter_email = (invite.invited_by_email or invite.room.leader_email or "").strip().lower()
+    inviter_profile = (
+        StudentProfile.objects.select_related("user").filter(user__email__iexact=inviter_email).first()
+        if inviter_email
+        else None
+    )
+    inviter_name = (
+        inviter_profile.name
+        if inviter_profile and inviter_profile.name
+        else (inviter_email.split("@")[0].replace(".", " ").title() if inviter_email else "Ketua Tim")
+    )
+    opp_title = invite.room.opportunity.title if invite.room.opportunity_id and invite.room.opportunity else "Kolaborasi Tim"
     return {
         "id": invite.id,
         "room_id": invite.room_id,
         "room_title": invite.room.title,
+        "room_opp_title": opp_title,
         "invited_email": invite.invited_email,
         "invited_by_email": invite.invited_by_email,
+        "leader_name": inviter_name,
+        "invited_by_name": inviter_name,
         "status": invite.status,
         "created_at": invite.created_at.isoformat() if invite.created_at else None,
         "responded_at": invite.responded_at.isoformat() if invite.responded_at else None,
@@ -259,7 +304,10 @@ def room_invite(request, room_id: int):
         )
         if not created:
             if invite.status == "pending":
-                return JsonResponse(_serialize_invite(invite), status=200)
+                payload = _serialize_invite(invite)
+                payload["alreadyInvited"] = True
+                payload["room"] = _serialize_room(room)
+                return JsonResponse(payload, status=200)
             # sebelumnya sudah diterima/ditolak (lalu keluar/di-kick): buka lagi sebagai undangan baru
             invite.status = "pending"
             invite.invited_by_email = actor
@@ -271,7 +319,9 @@ def room_invite(request, room_id: int):
             f"Undangan ke {room.title}",
             f"{actor or 'Ketua room'} mengundangmu bergabung ke \"{room.title}\".",
         )
-        return JsonResponse(_serialize_invite(invite), status=201)
+        payload = _serialize_invite(invite)
+        payload["room"] = _serialize_room(room)
+        return JsonResponse(payload, status=201)
 
 
 @require_http_methods(["GET"])
@@ -279,7 +329,16 @@ def my_invites(request):
     actor = _get_actor_email(request)
     if not actor:
         return _err("Kamu harus login.", 401)
-    qs = RoomInvite.objects.select_related("room").filter(invited_email=actor).order_by("-created_at")
+    # Bersihkan otomatis undangan pending yang ternyata user sudah masuk menjadi anggota room
+    stale_pending = RoomInvite.objects.select_related("room").filter(invited_email__iexact=actor, status="pending")
+    now = timezone.now()
+    for inv in stale_pending:
+        if actor in _members(inv.room):
+            inv.status = "accepted"
+            inv.responded_at = now
+            inv.save(update_fields=["status", "responded_at"])
+
+    qs = RoomInvite.objects.select_related("room", "room__opportunity").filter(invited_email__iexact=actor).order_by("-created_at")
     status_param = request.GET.get("status", "").strip()
     if status_param:
         qs = qs.filter(status=status_param)
@@ -313,21 +372,33 @@ def respond_invite(request, invite_id: int):
             invite.status = "declined"
             invite.responded_at = timezone.now()
             invite.save()
-            return JsonResponse(_serialize_invite(invite), status=200)
+            payload = _serialize_invite(invite)
+            payload["room"] = _serialize_room(invite.room)
+            return JsonResponse(payload, status=200)
 
         room = Room.objects.select_for_update().get(pk=invite.room_id)
-        if room.status != "open":
-            return _err("Room sudah ditutup.", 409)
-        if room.slots_filled >= room.slots_total:
-            return _err("Kuota room sudah penuh.", 409)
-        if actor not in _members(room):
+        already_member = actor in _members(room)
+        if not already_member:
+            if room.status != "open":
+                return _err("Room sudah ditutup.", 409)
+            if room.slots_filled >= room.slots_total:
+                return _err("Kuota room sudah penuh.", 409)
             room.member_emails = list(room.member_emails or []) + [actor]
             room.slots_filled = len(room.member_emails)
             room.save(update_fields=["member_emails", "slots_filled", "updated_at"])
+
+        now = timezone.now()
         invite.status = "accepted"
-        invite.responded_at = timezone.now()
+        invite.responded_at = now
         invite.save()
-        return JsonResponse(_serialize_invite(invite), status=200)
+        # Sinkronkan: tutup otomatis Request to Join pending milik user ini di room yang sama
+        RoomJoinRequest.objects.filter(room=room, requester_email__iexact=actor, status="pending").update(
+            status="accepted", responded_at=now
+        )
+        payload = _serialize_invite(invite)
+        payload["already_member"] = already_member
+        payload["room"] = _serialize_room(room)
+        return JsonResponse(payload, status=200)
 
 
 @csrf_exempt

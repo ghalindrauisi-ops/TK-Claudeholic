@@ -192,9 +192,70 @@ def _can_manage_opportunity(request, opp: Opportunity) -> bool:
     return False
 
 
-def _serialize_opportunity(opp: Opportunity) -> dict:
+def _safe_registration_url(raw):
+    val = _s(raw)[:500]
+    if not val:
+        return ""
+    if val.startswith("https://") or val.startswith("http://"):
+        return val
+    return None
+
+
+def _initials_from_name(name: str) -> str:
+    parts = [p for p in (name or "").strip().split() if p]
+    if not parts:
+        return "MH"
+    return "".join(p[0].upper() for p in parts[:2])
+
+
+def _build_opp_room_openers(opp: Opportunity, profile_map: dict | None = None) -> list:
+    open_rooms = list(opp.rooms.filter(status="open").order_by("-created_at")[:12])
+    if not open_rooms:
+        return []
+    emails = [r.leader_email.strip().lower() for r in open_rooms if r.leader_email]
+    if profile_map is None:
+        profile_map = {}
+        if emails:
+            for prof in StudentProfile.objects.select_related("user").filter(user__email__in=emails):
+                profile_map[prof.user.email.strip().lower()] = prof
+
+    palette = ("#4f46e5", "#7c3aed", "#0ea5e9", "#10b981", "#f59e0b")
+    openers = []
+    seen = set()
+    for idx, room in enumerate(open_rooms):
+        email = (room.leader_email or "").strip().lower()
+        key = email or f"room-{room.id}"
+        if key in seen:
+            continue
+        seen.add(key)
+        prof = profile_map.get(email)
+        name = (
+            prof.name
+            if prof and prof.name
+            else (email.split("@")[0].replace(".", " ").title() if email else "Ketua Tim")
+        )
+        univ = prof.univ if prof and prof.univ else "Universitas Indonesia"
+        photo_url = prof.photo_url if prof and prof.photo_url else ""
+        first_role = room.needed_roles[0] if isinstance(room.needed_roles, list) and room.needed_roles else room.title
+        openers.append(
+            {
+                "roomId": str(room.id),
+                "name": name,
+                "email": email,
+                "univ": univ,
+                "role": first_role,
+                "initials": _initials_from_name(name),
+                "photoUrl": photo_url,
+                "color": palette[idx % len(palette)],
+            }
+        )
+    return openers
+
+
+def _serialize_opportunity(opp: Opportunity, profile_map: dict | None = None) -> dict:
     expired = opp.is_expired
     effective_status = "expired" if (expired and opp.status == "published") else opp.status
+    reg_url = (opp.registration_url or "").strip()
     return {
         "id": opp.id,
         "title": opp.title,
@@ -204,6 +265,9 @@ def _serialize_opportunity(opp: Opportunity) -> dict:
         "description": opp.description,
         "format": opp.format,
         "benefits": opp.benefits,
+        "registration_url": reg_url,
+        "registrationUrl": reg_url,
+        "roomOpeners": _build_opp_room_openers(opp, profile_map=profile_map),
         "deadline": opp.deadline.isoformat() if opp.deadline else None,
         "is_expired": expired,
         "is_active": (not expired) and opp.status in ("published", "open"),
@@ -304,6 +368,12 @@ def opportunities_collection(request):
     if not isinstance(benefits, list) or not all(isinstance(b, str) for b in benefits):
         return JsonResponse({"error": "Field 'benefits' harus berupa daftar teks."}, status=400)
     benefits = [b.strip() for b in benefits if b.strip()]
+
+    raw_reg_url = data.get("registration_url") if "registration_url" in data else data.get("registrationUrl", "")
+    reg_url = _safe_registration_url(raw_reg_url)
+    if reg_url is None:
+        return JsonResponse({"error": "Link pendaftaran harus berupa URL http:// atau https:// yang valid."}, status=400)
+
     actor_email = _get_actor_email(request)
     user = request.user
 
@@ -315,6 +385,7 @@ def opportunities_collection(request):
         description=_s(data.get("description")),
         format=_s(data.get("format"))[:100],
         benefits=benefits,
+        registration_url=reg_url,
         deadline=deadline_val,
         status=status,
         created_by=user,
@@ -371,6 +442,17 @@ def opportunity_detail(request, opp_id: int):
             return JsonResponse({"error": "Field 'benefits' harus berupa daftar teks."}, status=400)
         updates["benefits"] = [x.strip() for x in b if x.strip()]
 
+    if "registration_url" in data or "registrationUrl" in data:
+        raw_reg = data.get("registration_url") if "registration_url" in data else data.get("registrationUrl")
+        if raw_reg is None:
+            raw_reg = ""
+        if not isinstance(raw_reg, str):
+            return JsonResponse({"error": "Field 'registration_url' harus berupa teks URL."}, status=400)
+        reg_url = _safe_registration_url(raw_reg)
+        if reg_url is None:
+            return JsonResponse({"error": "Link pendaftaran harus berupa URL http:// atau https:// yang valid."}, status=400)
+        updates["registration_url"] = reg_url
+
     if "deadline" in data:
         if data["deadline"] in (None, ""):
             updates["deadline"] = None
@@ -393,10 +475,15 @@ def _serialize_user_mini(u) -> dict:
         "id": u.id,
         "email": u.email,
         "name": (profile.name if profile and profile.name else (u.get_full_name() or u.username)),
-        "univ": profile.univ if profile else "",
-        "major": profile.major if profile else "",
-        "batch": profile.batch if profile else "",
+        "univ": profile.univ if profile and profile.univ else "Universitas Indonesia",
+        "major": profile.major if profile and profile.major else "Mahasiswa",
+        "batch": profile.batch if profile and profile.batch else "2024",
         "photoUrl": profile.photo_url if profile else "",
+        "interests": profile.interests if (profile and isinstance(profile.interests, list)) else [],
+        "skills": profile.skills if (profile and isinstance(profile.skills, list)) else [],
+        "achievements": profile.achievements if (profile and isinstance(profile.achievements, list)) else [],
+        "authProvider": profile.auth_provider if profile else "sso_ui",
+        "verified": bool(profile and profile.auth_provider == "sso_ui"),
     }
 
 

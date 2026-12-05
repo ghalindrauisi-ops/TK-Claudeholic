@@ -1024,6 +1024,7 @@
           <label class="form-label">
             <span>Angkatan</span>
             <select id="ob-batch">
+              <option value="2026">2026</option>
               <option value="2025">2025</option>
               <option value="2024" selected>2024</option>
               <option value="2023">2023</option>
@@ -1096,6 +1097,11 @@
             <input type="text" id="post-format" required value="Hybrid • Gratis" placeholder="Online / Offline • Gratis" />
           </label>
         </div>
+
+        <label class="form-label">
+          <span>Deskripsi Kegiatan (Opsional)</span>
+          <textarea id="post-description" rows="3" maxlength="2000" placeholder="Jelaskan singkat detail kegiatan, syarat peserta, atau timeline..."></textarea>
+        </label>
 
         <label class="form-label">
           <span>Apa yang didapat (pisahkan dengan koma)</span>
@@ -1214,8 +1220,14 @@
         <span class="modal-brand-word" id="chat-modal-badge">Group Room Chat</span>
         <span class="creator-badge creator-badge-sm" id="chat-modal-subbadge">Real-Time Sync</span>
       </div>
-      <h3 id="chat-modal-title" class="modal-title">Diskusi Tim</h3>
-      <p id="chat-modal-subtitle" class="modal-subtitle">Koordinasi strategi, peran, dan tenggat bersama anggota tim.</p>
+      <div class="chat-header-profile">
+        <div id="chat-modal-avatar-wrap" class="hidden"></div>
+        <div style="min-width:0;flex:1;">
+          <h3 id="chat-modal-title" class="modal-title" style="margin-bottom:0.15rem;">Diskusi Tim</h3>
+          <p id="chat-modal-subtitle" class="modal-subtitle" style="margin-bottom:0;">Koordinasi strategi, peran, dan tenggat bersama anggota tim.</p>
+        </div>
+        <button type="button" id="btn-chat-view-profile" class="btn-friend-mini hidden">Lihat Profil</button>
+      </div>
 
       <!-- Leader Lock / Unlock Banner & Quick Invite (Shown on Room Chat) -->
       <div id="chat-lock-banner" class="chat-lock-banner hidden">
@@ -1391,6 +1403,20 @@
         <p id="edit-room-error" class="error-text hidden"></p>
         <button type="submit" class="btn-primary-indigo btn-full">Simpan Perubahan Room</button>
       </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 11: LIHAT PROFIL MAHASISWA (TEMAN / PELAMAR / CHAT) -->
+  <!-- ========================================================= -->
+  <div id="modal-view-profile" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="view-profile-title">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="modal-view-profile" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">PROFIL MAHASISWA</span>
+        <span class="creator-badge creator-badge-sm" id="view-profile-badge">Identitas Akademik</span>
+      </div>
+      <div id="view-profile-body"></div>
     </div>
   </div>
 

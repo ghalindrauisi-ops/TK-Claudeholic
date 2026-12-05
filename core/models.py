@@ -58,6 +58,7 @@ class Opportunity(models.Model):
     description = models.TextField(blank=True)
     format = models.CharField(max_length=100, blank=True)
     benefits = models.JSONField(default=list, blank=True)
+    registration_url = models.URLField(max_length=500, blank=True, default="")
     deadline = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="published")
 
