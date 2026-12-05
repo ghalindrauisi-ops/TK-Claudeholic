@@ -30,105 +30,30 @@ def _create_student(email, name, univ="Universitas Indonesia", major="Ilmu Kompu
         skills=skills if skills is not None else ["Python"],
         achievements=achievements if achievements is not None else [],
         onboarding_completed=True,
-        auth_provider="google",
+        auth_provider="sso_ui",
     )
     return user, profile
 
 
-class GoogleAuthAndRoutesTests(TestCase):
+class RoutesAndSsoOnlyConfigTests(TestCase):
     def test_frontend_html_routes(self):
-        for url in ("/", "/index.html", "/ClaudeHolic.html", "/claudeholic.html", "/claudeholic/"):
+        for url in ("/", "/index.html", "/ClaudeHolic.html", "/claudeholic.html", "/claudeholic/", "/privacy", "/terms"):
             res = self.client.get(url)
             self.assertEqual(res.status_code, 200, f"Route {url} should return 200")
 
-    @override_settings(GOOGLE_CLIENT_ID="test-client-id.apps.googleusercontent.com", ALLOWED_EMAIL_DOMAINS=[])
-    def test_auth_config_returns_client_id(self):
+    def test_auth_config_is_sso_ui_only_and_legacy_auth_endpoints_removed(self):
         res = self.client.get("/api/auth/config")
         self.assertEqual(res.status_code, 200)
         data = res.json()
-        self.assertTrue(data["googleAuthEnabled"])
-        self.assertEqual(data["googleClientId"], "test-client-id.apps.googleusercontent.com")
+        self.assertEqual(data["authMode"], "sso_ui")
+        self.assertTrue(data["ssoUiEnabled"])
+        self.assertEqual(data["ssoLoginUrl"], "/api/auth/sso/login")
+        self.assertNotIn("googleClientId", data)
 
-    @override_settings(GOOGLE_CLIENT_ID="test-client-id.apps.googleusercontent.com", ALLOWED_EMAIL_DOMAINS=[])
-    @patch("core.views.verify_google_id_token")
-    def test_google_login_onboarding_sync_and_logout_flow(self, mock_verify):
-        mock_verify.return_value = {
-            "sub": "google-sub-123456",
-            "email": "mahasiswa.ui@gmail.com",
-            "email_verified": True,
-            "name": "Budi Santoso",
-            "picture": "https://lh3.googleusercontent.com/a/example",
-            "iss": "https://accounts.google.com",
-        }
-
-        # 1. Login Google pertama kali -> needsOnboarding = True
-        res = self.client.post(
-            "/api/auth/google",
-            data=json.dumps({"credential": "fake-jwt-token"}),
-            content_type="application/json",
-        )
-        self.assertEqual(res.status_code, 200)
-        body = res.json()
-        self.assertTrue(body["ok"])
-        self.assertTrue(body["needsOnboarding"])
-        self.assertEqual(body["user"]["email"], "mahasiswa.ui@gmail.com")
-        self.assertEqual(body["user"]["photoUrl"], "https://lh3.googleusercontent.com/a/example")
-
-        # 2. Cek /api/auth/me -> sudah login di Django session
-        me_res = self.client.get("/api/auth/me")
-        self.assertEqual(me_res.status_code, 200)
-        self.assertTrue(me_res.json()["authenticated"])
-
-        # 3. Simpan onboarding via /api/user/sync
-        sync_res = self.client.post(
-            "/api/user/sync",
-            data=json.dumps(
-                {
-                    "user": {
-                        "email": "mahasiswa.ui@gmail.com",
-                        "name": "Budi Santoso",
-                        "univ": "Universitas Indonesia",
-                        "major": "Ilmu Komputer",
-                        "batch": "2024",
-                        "photoUrl": "https://lh3.googleusercontent.com/a/example",
-                        "interests": ["Lomba & Kompetisi"],
-                        "skills": ["Python", "Django"],
-                        "achievements": [],
-                    },
-                    "savedIds": ["opp-1", "opp-2"],
-                }
-            ),
-            content_type="application/json",
-        )
-        self.assertEqual(sync_res.status_code, 200)
-        self.assertTrue(sync_res.json()["user"]["onboardingCompleted"])
-
-        # 4. Login Google lagi -> tidak perlu onboarding lagi
-        res2 = self.client.post(
-            "/api/auth/google",
-            data=json.dumps({"credential": "fake-jwt-token"}),
-            content_type="application/json",
-        )
-        self.assertEqual(res2.status_code, 200)
-        self.assertFalse(res2.json()["needsOnboarding"])
-        self.assertEqual(res2.json()["savedIds"], ["opp-1", "opp-2"])
-
-        # 5. Logout -> session bersih
-        out_res = self.client.post("/api/auth/logout")
-        self.assertEqual(out_res.status_code, 200)
-        me_after = self.client.get("/api/auth/me")
-        self.assertFalse(me_after.json()["authenticated"])
-
-    @override_settings(GOOGLE_CLIENT_ID="test-client-id.apps.googleusercontent.com")
-    @patch("core.views.verify_google_id_token", side_effect=ValueError("Token Google tidak valid."))
-    def test_google_login_invalid_token_returns_401(self, _mock_verify):
-        res = self.client.post(
-            "/api/auth/google",
-            data=json.dumps({"credential": "bad-token"}),
-            content_type="application/json",
-        )
-        self.assertEqual(res.status_code, 401)
-        self.assertFalse(res.json()["ok"])
+        # Endpoint Google & Email/Password sudah dihapus -> 404
+        for removed_url in ("/api/auth/google", "/api/auth/login", "/api/auth/register"):
+            r = self.client.post(removed_url, data="{}", content_type="application/json")
+            self.assertEqual(r.status_code, 404, f"{removed_url} should be removed")
 
 
 class MediaUploadTests(TestCase):
@@ -417,57 +342,7 @@ class FriendshipTwoWayTests(TestCase):
         self.assertEqual(self.client.get("/api/friends/").json()["friends"], [])
 
 
-class EmailAuthAndStrictSecurityTests(TestCase):
-    def test_register_login_me_logout_and_duplicate_rejection(self):
-        # 1. Register akun baru
-        reg_res = self.client.post(
-            "/api/auth/register",
-            data=json.dumps(
-                {
-                    "email": "baru@ui.ac.id",
-                    "password": "rahasia123",
-                    "name": "Dina Mahasiswa",
-                    "univ": "Universitas Indonesia",
-                    "major": "Sistem Informasi",
-                }
-            ),
-            content_type="application/json",
-        )
-        self.assertEqual(reg_res.status_code, 201)
-        self.assertTrue(reg_res.json()["ok"])
-        self.assertFalse(reg_res.json()["needsOnboarding"])
-
-        # Password harus ter-hash (bukan plaintext)
-        user = User.objects.get(email="baru@ui.ac.id")
-        self.assertNotEqual(user.password, "rahasia123")
-        self.assertTrue(user.check_password("rahasia123"))
-
-        # Duplikat email ditolak 409
-        dup_res = self.client.post(
-            "/api/auth/register",
-            data=json.dumps({"email": "baru@ui.ac.id", "password": "rahasia123"}),
-            content_type="application/json",
-        )
-        self.assertEqual(dup_res.status_code, 409)
-
-        # Logout lalu login dengan password salah -> 401
-        self.client.post("/api/auth/logout")
-        bad_login = self.client.post(
-            "/api/auth/login",
-            data=json.dumps({"email": "baru@ui.ac.id", "password": "salahpassword"}),
-            content_type="application/json",
-        )
-        self.assertEqual(bad_login.status_code, 401)
-
-        # Login dengan password benar -> 200 & session aktif
-        ok_login = self.client.post(
-            "/api/auth/login",
-            data=json.dumps({"email": "baru@ui.ac.id", "password": "rahasia123"}),
-            content_type="application/json",
-        )
-        self.assertEqual(ok_login.status_code, 200)
-        self.assertTrue(self.client.get("/api/auth/me").json()["authenticated"])
-
+class StrictSessionSecurityTests(TestCase):
     def test_sensitive_endpoints_reject_spoofed_header_or_body_without_session(self):
         # Spoof X-User-Email tanpa login harus tetap ditolak 401
         spoof_headers = {"HTTP_X_USER_EMAIL": "admin@ui.ac.id"}

@@ -1,7 +1,7 @@
 import json
 
 from django.conf import settings
-from django.contrib.auth import get_user_model, login as django_login, logout as django_logout
+from django.contrib.auth import get_user_model, logout as django_logout
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.http import JsonResponse
@@ -11,7 +11,6 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from .google_auth import HAS_GOOGLE_AUTH_SDK, verify_google_id_token
 from .models import Friendship, Notification, Opportunity, StudentProfile
 
 User = get_user_model()
@@ -51,8 +50,8 @@ def _serialize_student_profile(profile: StudentProfile) -> dict:
         "achievements": profile.achievements if isinstance(profile.achievements, list) else [],
         "savedIds": profile.saved_ids if isinstance(profile.saved_ids, list) else ["opp-1"],
         "onboardingCompleted": bool(profile.onboarding_completed),
-        "authProvider": profile.auth_provider or "google",
-        "verified": profile.auth_provider in ("google", "sso_ui"),
+        "authProvider": profile.auth_provider or "sso_ui",
+        "verified": profile.auth_provider == "sso_ui",
     }
 
 
@@ -61,9 +60,8 @@ def _get_or_create_profile_for_user(user, defaults=None) -> StudentProfile:
     profile, _ = StudentProfile.objects.get_or_create(
         user=user,
         defaults={
-            "google_sub": defaults.get("google_sub"),
             "name": defaults.get("name") or user.get_full_name() or user.email.split("@")[0],
-            "univ": defaults.get("univ", ""),
+            "univ": defaults.get("univ", "Universitas Indonesia"),
             "major": defaults.get("major", ""),
             "batch": defaults.get("batch", "2024"),
             "photo_url": defaults.get("photo_url", ""),
@@ -72,7 +70,7 @@ def _get_or_create_profile_for_user(user, defaults=None) -> StudentProfile:
             "achievements": defaults.get("achievements", []),
             "saved_ids": defaults.get("saved_ids", ["opp-1"]),
             "onboarding_completed": defaults.get("onboarding_completed", False),
-            "auth_provider": defaults.get("auth_provider", "google"),
+            "auth_provider": defaults.get("auth_provider", "sso_ui"),
         },
     )
     return profile
@@ -80,16 +78,12 @@ def _get_or_create_profile_for_user(user, defaults=None) -> StudentProfile:
 
 @require_http_methods(["GET"])
 def auth_config(request):
-    client_id = getattr(settings, "GOOGLE_CLIENT_ID", "")
-    allowed_domains = getattr(settings, "ALLOWED_EMAIL_DOMAINS", [])
     return JsonResponse(
         {
-            "googleClientId": client_id,
-            "googleAuthEnabled": bool(client_id),
-            "googleAuthSdk": HAS_GOOGLE_AUTH_SDK,
-            "allowedDomains": allowed_domains,
+            "authMode": "sso_ui",
             "ssoUiEnabled": True,
             "ssoLoginUrl": "/api/auth/sso/login",
+            "ssoLogoutUrl": "/api/auth/sso/logout",
         },
         status=200,
     )
@@ -104,190 +98,6 @@ def auth_me(request):
     return JsonResponse(
         {
             "authenticated": True,
-            "user": _serialize_student_profile(profile),
-            "needsOnboarding": not profile.onboarding_completed,
-            "savedIds": profile.saved_ids if isinstance(profile.saved_ids, list) else ["opp-1"],
-        },
-        status=200,
-    )
-
-
-@csrf_exempt
-@require_http_methods(["POST"])
-def auth_google(request):
-    data, err = _parse_json_body(request)
-    if err:
-        return JsonResponse({"ok": False, "error": err}, status=400)
-
-    credential = _s(data.get("credential"))
-    if not credential:
-        return JsonResponse(
-            {"ok": False, "error": "Google ID token (credential) tidak ditemukan."},
-            status=400,
-        )
-
-    client_id = getattr(settings, "GOOGLE_CLIENT_ID", "")
-    allowed_domains = getattr(settings, "ALLOWED_EMAIL_DOMAINS", [])
-
-    try:
-        idinfo = verify_google_id_token(credential, client_id, allowed_domains)
-    except ValueError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=401)
-    except Exception as exc:
-        return JsonResponse({"ok": False, "error": f"Verifikasi Google gagal: {exc}"}, status=401)
-
-    google_sub = str(idinfo["sub"]).strip()
-    email = str(idinfo["email"]).strip().lower()
-    name = (idinfo.get("name") or email.split("@")[0]).strip()[:150]
-    picture = _safe_photo_url(idinfo.get("picture"))
-
-    profile = StudentProfile.objects.select_related("user").filter(google_sub=google_sub).first()
-    if profile:
-        user = profile.user
-    else:
-        user = User.objects.filter(email__iexact=email).first()
-        if not user:
-            base_username = email[:150]
-            username = base_username
-            if User.objects.filter(username=username).exists():
-                username = f"g_{google_sub[:24]}"
-            user = User.objects.create_user(
-                username=username,
-                email=email,
-                password=None,
-            )
-            user.first_name = name[:150]
-            user.save(update_fields=["first_name"])
-        profile = _get_or_create_profile_for_user(
-            user,
-            defaults={
-                "google_sub": google_sub,
-                "name": name,
-                "photo_url": picture,
-                "auth_provider": "google",
-            },
-        )
-
-    updated_fields = []
-    if not profile.google_sub:
-        profile.google_sub = google_sub
-        updated_fields.append("google_sub")
-    if profile.auth_provider != "google":
-        profile.auth_provider = "google"
-        updated_fields.append("auth_provider")
-    # Update foto dari Google selama user belum mengunggah foto kustom (data:image/...)
-    if picture and not (profile.photo_url or "").startswith("data:image/"):
-        if profile.photo_url != picture:
-            profile.photo_url = picture
-            updated_fields.append("photo_url")
-    if updated_fields:
-        profile.save(update_fields=updated_fields + ["updated_at"])
-
-    django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-
-    return JsonResponse(
-        {
-            "ok": True,
-            "user": _serialize_student_profile(profile),
-            "needsOnboarding": not profile.onboarding_completed,
-            "savedIds": profile.saved_ids if isinstance(profile.saved_ids, list) else ["opp-1"],
-        },
-        status=200,
-    )
-
-
-@csrf_exempt
-@require_http_methods(["POST"])
-def auth_register(request):
-    """
-    POST /api/auth/register
-    Registrasi akun baru dengan email & password ter-hash (Django Auth + Session).
-    """
-    data, err = _parse_json_body(request)
-    if err:
-        return JsonResponse({"ok": False, "error": err}, status=400)
-
-    email = _s(data.get("email")).lower()
-    password = data.get("password") if isinstance(data.get("password"), str) else ""
-    name = _s(data.get("name"))[:150]
-    univ = _s(data.get("univ"))[:150]
-    major = _s(data.get("major"))[:150]
-    batch = _s(data.get("batch"))[:20] or "2024"
-
-    if not email or "@" not in email or "." not in email.split("@")[-1]:
-        return JsonResponse({"ok": False, "error": "Format email tidak valid."}, status=400)
-    if len(password) < 6:
-        return JsonResponse({"ok": False, "error": "Kata sandi minimal 6 karakter."}, status=400)
-    if User.objects.filter(email__iexact=email).exists():
-        return JsonResponse({"ok": False, "error": "Email sudah terdaftar. Silakan login."}, status=409)
-
-    display_name = name or email.split("@")[0].replace(".", " ").title()
-    username = email[:150]
-    if User.objects.filter(username=username).exists():
-        username = f"u_{abs(hash(email))}"
-
-    user = User.objects.create_user(
-        username=username,
-        email=email,
-        password=password,
-    )
-    user.first_name = display_name[:150]
-    user.save(update_fields=["first_name"])
-
-    interests = data.get("interests")
-    skills = data.get("skills")
-    profile = _get_or_create_profile_for_user(
-        user,
-        defaults={
-            "name": display_name,
-            "univ": univ,
-            "major": major,
-            "batch": batch,
-            "interests": [str(x).strip() for x in interests if str(x).strip()] if isinstance(interests, list) and interests else ["Lomba & Kompetisi"],
-            "skills": [str(x).strip() for x in skills if str(x).strip()] if isinstance(skills, list) and skills else ["Kolaborasi Tim"],
-            "onboarding_completed": bool(univ and major),
-            "auth_provider": "email",
-        },
-    )
-
-    django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-    return JsonResponse(
-        {
-            "ok": True,
-            "user": _serialize_student_profile(profile),
-            "needsOnboarding": not profile.onboarding_completed,
-            "savedIds": profile.saved_ids if isinstance(profile.saved_ids, list) else ["opp-1"],
-        },
-        status=201,
-    )
-
-
-@csrf_exempt
-@require_http_methods(["POST"])
-def auth_login(request):
-    """
-    POST /api/auth/login
-    Login akun menggunakan email & password (verifikasi hash Django + Session cookie).
-    """
-    data, err = _parse_json_body(request)
-    if err:
-        return JsonResponse({"ok": False, "error": err}, status=400)
-
-    email = _s(data.get("email")).lower()
-    password = data.get("password") if isinstance(data.get("password"), str) else ""
-    if not email or not password:
-        return JsonResponse({"ok": False, "error": "Email dan kata sandi wajib diisi."}, status=400)
-
-    user = User.objects.filter(email__iexact=email).first()
-    if not user or not user.is_active or not user.check_password(password):
-        return JsonResponse({"ok": False, "error": "Email atau kata sandi salah."}, status=401)
-
-    profile = _get_or_create_profile_for_user(user, defaults={"auth_provider": "email"})
-    django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-
-    return JsonResponse(
-        {
-            "ok": True,
             "user": _serialize_student_profile(profile),
             "needsOnboarding": not profile.onboarding_completed,
             "savedIds": profile.saved_ids if isinstance(profile.saved_ids, list) else ["opp-1"],

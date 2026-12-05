@@ -161,20 +161,9 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = Path("/tmp/media") if IS_VERCEL else (BASE_DIR / "media")
 MAX_UPLOAD_SIZE_BYTES = 2 * 1024 * 1024  # 2 MB
 
-# Google Identity Services (Google OAuth Sign-In)
-GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
-ALLOWED_EMAIL_DOMAINS = [
-    d.strip().lower()
-    for d in os.environ.get("ALLOWED_EMAIL_DOMAINS", "").split(",")
-    if d.strip()
-]
-
 # SSO UI (CAS 2.0 Universitas Indonesia)
 SSO_UI_SERVER_URL = os.environ.get("SSO_UI_SERVER_URL", "https://sso.ui.ac.id/cas2").strip().rstrip("/")
 SSO_UI_CALLBACK_URL = os.environ.get("SSO_UI_CALLBACK_URL", "").strip()
-
-# Wajib agar popup Google Sign-In bisa mengirim token balik ke halaman
-SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
 
 # Session cookie security
 SESSION_COOKIE_HTTPONLY = True

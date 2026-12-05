@@ -237,7 +237,7 @@ def privacy_policy(request):
   <p class="meta">SI INFO (TK-Claudeholic) &middot; Last updated: December 2026</p>
 
   <h2>1. Information We Collect</h2>
-  <p>When you sign in to SI INFO using Google Sign-In or email registration, we collect only basic account information needed to operate the platform: your name, email address, and profile photo (if provided by Google), along with profile details you voluntarily submit (university, major, cohort, interests, skills, achievements, rooms, and messages).</p>
+  <p>When you sign in to SI INFO using SSO UI (Universitas Indonesia Single Sign-On), we collect only basic academic account information needed to operate the platform: your UI username/email, full name, cohort/NPM-derived batch, faculty/major, and profile details you voluntarily submit (interests, skills, achievements, rooms, and messages).</p>
 
   <h2>2. How We Use Information</h2>
   <ul>
@@ -247,10 +247,10 @@ def privacy_policy(request):
   </ul>
 
   <h2>3. Data Sharing &amp; Storage</h2>
-  <p>We do not sell, rent, or share your personal information or Google account data with third-party advertisers. Application data is stored securely in our managed PostgreSQL database solely to provide SI INFO services.</p>
+  <p>We do not sell, rent, or share your personal information or SSO UI account data with third-party advertisers. Application data is stored securely in our managed PostgreSQL database solely to provide SI INFO services.</p>
 
   <h2>4. Data Deletion &amp; Contact</h2>
-  <p>You may log out at any time or request deletion of your account data by contacting the project team via the developer contact email listed on the Google OAuth consent screen.</p>
+  <p>You may log out at any time or request deletion of your account data by contacting the SI INFO (TK-Claudeholic) project team.</p>
 
   <p><a href="/">&larr; Back to SI INFO</a></p>
 </body>
