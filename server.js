@@ -717,6 +717,14 @@ function loadStore() {
       const seedMatch = seedOppMap.get(String(o.id));
       if (!seedMatch) return o;
       const patch = {};
+      if (!o.isApiCreated) {
+        const dl = typeof o.deadline === 'number' ? o.deadline : Date.parse(o.deadline || '');
+        if (!Number.isFinite(dl) || dl < Date.now() || o.status === 'closed') {
+          patch.deadline = seedMatch.deadline;
+          patch.status = 'published';
+          storeChanged = true;
+        }
+      }
       if (!o.registrationUrl && !o.registration_url && seedMatch.registrationUrl) {
         patch.registrationUrl = seedMatch.registrationUrl;
         storeChanged = true;
@@ -1126,11 +1134,21 @@ function serializeApiOpportunity(opp) {
     title: opp.title,
     category: opp.category,
     organizer: opp.organizer,
+    description: opp.description || '',
     format: opp.format || 'Online • Gratis',
+    attendance_mode: opp.attendanceMode || '',
+    attendanceMode: opp.attendanceMode || '',
+    fee_type: opp.feeType || '',
+    feeType: opp.feeType || '',
+    views_count: Number(opp.viewsCount || 0),
+    viewsCount: Number(opp.viewsCount || 0),
+    interested_count: Number(opp.interestedCount || 0),
+    interestedCount: Number(opp.interestedCount || 0),
     benefits: Array.isArray(opp.benefits) ? opp.benefits : [],
     registration_url: regUrl,
     registrationUrl: regUrl,
     deadline: deadlineIso,
+    created_at: opp.createdAt || null,
     is_expired: expired,
     is_active: !expired && ['published', 'open'].includes(status),
     status,
@@ -1449,6 +1467,9 @@ app.get('/api/opportunities', (req, res) => {
   const statusParam = String(req.query.status || '').trim().toLowerCase();
   const q = String(req.query.q || '').trim().toLowerCase();
   const activeParam = String(req.query.active || '').trim().toLowerCase();
+  const modeParam = String(req.query.mode || '').trim().toLowerCase();
+  const feeParam = String(req.query.fee || '').trim().toLowerCase();
+  const sortParam = String(req.query.sort || 'latest').trim().toLowerCase();
 
   const filtered = store.opportunities.filter((o) => {
     if (category && category !== 'all' && category !== 'semua' && String(o.category || '').toLowerCase() !== category) {
@@ -1458,9 +1479,24 @@ app.get('/api/opportunities', (req, res) => {
     if (statusParam && statusParam !== 'all' && oppStatus !== statusParam) {
       return false;
     }
+    if (modeParam && modeParam !== 'all') {
+      const oppMode = String(o.attendanceMode || '').toLowerCase() || (
+        String(o.format || '').toLowerCase().includes('hybrid') ? 'hybrid' :
+        String(o.format || '').toLowerCase().includes('offline') ? 'offline' :
+        String(o.format || '').toLowerCase().includes('online') ? 'online' : ''
+      );
+      if (oppMode !== modeParam) return false;
+    }
+    if (feeParam && feeParam !== 'all') {
+      const oppFee = String(o.feeType || '').toLowerCase() || (
+        String(o.format || '').toLowerCase().includes('berbayar') ? 'berbayar' :
+        String(o.format || '').toLowerCase().includes('gratis') ? 'gratis' : ''
+      );
+      if (oppFee !== feeParam) return false;
+    }
     if (q) {
       const benefitsStr = Array.isArray(o.benefits) ? o.benefits.join(' ') : '';
-      const hay = `${o.title || ''} ${o.organizer || ''} ${o.category || ''} ${o.format || ''} ${benefitsStr}`.toLowerCase();
+      const hay = `${o.title || ''} ${o.organizer || ''} ${o.category || ''} ${o.description || ''} ${o.format || ''} ${benefitsStr}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     if (['true', '1', 'yes'].includes(activeParam)) {
@@ -1472,6 +1508,11 @@ app.get('/api/opportunities', (req, res) => {
   });
 
   const results = filtered.map(serializeApiOpportunity);
+  if (sortParam === 'popular') {
+    results.sort((a, b) => (b.viewsCount - a.viewsCount) || (b.interestedCount - a.interestedCount));
+  } else if (sortParam === 'deadline') {
+    results.sort((a, b) => (Date.parse(a.deadline || '') || Infinity) - (Date.parse(b.deadline || '') || Infinity));
+  }
   res.json({ count: results.length, results });
 });
 

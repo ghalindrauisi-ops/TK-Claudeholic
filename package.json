@@ -6,10 +6,10 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js",
+    "build": "node --check server.js && node --check public/app.js",
     "preview": "node server.js",
     "clean": "rm -rf dist",
-    "lint": "node --check server.js"
+    "lint": "node --check server.js && node --check public/app.js"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

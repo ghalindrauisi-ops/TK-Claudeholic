@@ -926,8 +926,45 @@ function getSavedCount() {
   return state.savedIds.size;
 }
 
+function getPreparedFallbackOpportunities() {
+  return FALLBACK_OPPORTUNITIES.map((o) => {
+    const attendanceMode = inferAttendanceMode(o.attendanceMode, o.format);
+    const feeType = inferFeeType(o.feeType, o.format);
+    return {
+      ...o,
+      attendanceMode,
+      feeType,
+      format: composeFormatLabel(attendanceMode, feeType, o.format),
+      isCompetitive: isCompetitiveOpportunity(o),
+      status: "published"
+    };
+  });
+}
+
+function mergeOpportunitiesWithFallback(apiList) {
+  const list = Array.isArray(apiList) ? [...apiList] : [];
+  const seenIds = new Set(list.map((o) => String(o.id)));
+  const seenTitles = new Set(
+    list.map((o) => String(o.title || "").trim().toLowerCase()).filter(Boolean)
+  );
+  for (const fb of getPreparedFallbackOpportunities()) {
+    const fbId = String(fb.id);
+    const fbTitle = String(fb.title || "").trim().toLowerCase();
+    if (!seenIds.has(fbId) && !seenTitles.has(fbTitle)) {
+      list.push(fb);
+      seenIds.add(fbId);
+      if (fbTitle) seenTitles.add(fbTitle);
+    }
+  }
+  return list;
+}
+
 async function loadOpportunitiesFromApi() {
-  if (!ENABLE_BACKEND_SYNC) return;
+  if (!ENABLE_BACKEND_SYNC) {
+    state.opportunities = getPreparedFallbackOpportunities();
+    state.allOpportunities = [...state.opportunities];
+    return;
+  }
   try {
     const params = new URLSearchParams();
     params.set("active", "true");
@@ -951,7 +988,13 @@ async function loadOpportunitiesFromApi() {
       params.set("sort", state.selectedSort);
     }
     const res = await fetch(`/api/opportunities?${params.toString()}`);
-    if (!res.ok) return;
+    if (!res.ok) {
+      if (!state.opportunities.length) {
+        state.opportunities = getPreparedFallbackOpportunities();
+        state.allOpportunities = [...state.opportunities];
+      }
+      return;
+    }
     const data = await res.json();
     const list = Array.isArray(data)
       ? data
@@ -962,9 +1005,10 @@ async function loadOpportunitiesFromApi() {
       : [];
 
     const mapped = list.map((item) => fromApiOpportunity(item));
-    state.opportunities = mapped;
+    const merged = mergeOpportunitiesWithFallback(mapped);
+    state.opportunities = merged;
     state.opportunitiesLoadedFromApi = true;
-    syncAllOpportunitiesPool(mapped, hasCategoryFilter || hasSearchFilter || hasModeFilter || hasFeeFilter);
+    syncAllOpportunitiesPool(merged, hasCategoryFilter || hasSearchFilter || hasModeFilter || hasFeeFilter);
 
     if (typeof syncNavbarAuthUI === "function") {
       syncNavbarAuthUI();
@@ -980,8 +1024,8 @@ async function loadOpportunitiesFromApi() {
     }
   } catch (_err) {
     if (!state.opportunitiesLoadedFromApi && !state.opportunities.length) {
-      state.opportunities = [...FALLBACK_OPPORTUNITIES];
-      state.allOpportunities = [...FALLBACK_OPPORTUNITIES];
+      state.opportunities = getPreparedFallbackOpportunities();
+      state.allOpportunities = [...state.opportunities];
       if (typeof syncNavbarAuthUI === "function") syncNavbarAuthUI();
       if (state.activeTab === "explore") renderOpportunities();
     }
@@ -1568,8 +1612,8 @@ const state = {
   selectedFee: "all",
   selectedSort: "latest",
   searchQuery: "",
-  opportunities: [],
-  allOpportunities: [],
+  opportunities: getPreparedFallbackOpportunities(),
+  allOpportunities: getPreparedFallbackOpportunities(),
   opportunitiesLoadedFromApi: false,
   rooms: [],
   roomsLoadedFromApi: false,
@@ -7134,7 +7178,8 @@ async function bootstrapFromServer() {
 
     if (Array.isArray(data.opportunities)) {
       const mappedAll = data.opportunities.map((o) => fromApiOpportunity(o));
-      state.allOpportunities = mappedAll.filter((o) => o.status !== "closed" && o.deadline > Date.now());
+      const activeMapped = mappedAll.filter((o) => o.status !== "closed" && o.deadline > Date.now());
+      state.allOpportunities = mergeOpportunitiesWithFallback(activeMapped);
       if (!state.opportunitiesLoadedFromApi) {
         state.opportunities = [...state.allOpportunities];
       }
