@@ -1967,48 +1967,6 @@ function getDiscoverablePeers() {
     })
   );
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-  if (!state.discoveredApiUsers.length && !state.user) {
-    SMART_MATCH_CANDIDATES.forEach((c) =>
-      register({
-        friendKey: c.id,
-        name: c.name,
-        univ: c.univ,
-        major: c.major,
-        skills: c.skills
-      })
-    );
-  }
-
-  state.rooms.forEach((r) =>
-    register({
-      friendKey: r.leaderEmail || r.leaderName,
-      email: r.leaderEmail,
-      name: r.leaderName,
-      univ: r.leaderUniv,
-      major: `Ketua Room: ${r.roomName}`,
-      skills: r.neededRoles || []
-    })
-  );
-
-  state.opportunities.forEach((opp) => {
-    (opp.roomOpeners || []).forEach((op) =>
-      register({
-        friendKey: op.email || op.name,
-        email: op.email,
-        name: op.name,
-        univ: op.univ,
-        major: op.role,
-        skills: [op.role],
-        initials: op.initials
-      })
-    );
-  });
-
-=======
-=======
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
   // Saat login dengan backend aktif, tampilkan hanya akun mahasiswa terdaftar nyata dari database
   // (bukan kandidat dummy atau data pembuka room non-user yang tidak bisa di-Add Friend)
   if (!ENABLE_BACKEND_SYNC || !state.user) {
@@ -2049,11 +2007,6 @@ function getDiscoverablePeers() {
       );
     });
   }
-
-<<<<<<< HEAD
->>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
-=======
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
   return Array.from(map.values());
 }
 
@@ -3737,37 +3690,19 @@ function renderFriendsPage() {
 
   if (findList) {
     const query = (document.getElementById("friends-page-find-search")?.value || "").toLowerCase().trim();
-<<<<<<< HEAD
-<<<<<<< HEAD
-    const peers = getDiscoverablePeers().filter(
-      (p) =>
-=======
+
     const peers = getDiscoverablePeers().filter((p) => {
       if (isFriend(p.friendKey) || p.friend_status === "accepted") return false;
       return (
->>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
-=======
-    const peers = getDiscoverablePeers().filter((p) => {
-      if (isFriend(p.friendKey) || p.friend_status === "accepted") return false;
-      return (
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
         !query ||
         p.name.toLowerCase().includes(query) ||
         p.univ.toLowerCase().includes(query) ||
         p.major.toLowerCase().includes(query) ||
         p.friendKey.toLowerCase().includes(query) ||
         (p.skills || []).some((s) => s.toLowerCase().includes(query))
-<<<<<<< HEAD
-<<<<<<< HEAD
-    );
-=======
       );
     });
->>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
-=======
-      );
-    });
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
+
 
     findList.innerHTML = peers.length
       ? peers
@@ -5909,37 +5844,18 @@ function renderFriendsModalContent() {
 
   if (findList) {
     const query = (document.getElementById("find-friends-search")?.value || "").toLowerCase().trim();
-<<<<<<< HEAD
-<<<<<<< HEAD
-    const peers = getDiscoverablePeers().filter(
-      (p) =>
-=======
+
     const peers = getDiscoverablePeers().filter((p) => {
       if (isFriend(p.friendKey) || p.friend_status === "accepted") return false;
       return (
->>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
-=======
-    const peers = getDiscoverablePeers().filter((p) => {
-      if (isFriend(p.friendKey) || p.friend_status === "accepted") return false;
-      return (
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
         !query ||
         p.name.toLowerCase().includes(query) ||
         p.univ.toLowerCase().includes(query) ||
         p.major.toLowerCase().includes(query) ||
         p.friendKey.toLowerCase().includes(query) ||
         (p.skills || []).some((s) => s.toLowerCase().includes(query))
-<<<<<<< HEAD
-<<<<<<< HEAD
-    );
-=======
       );
     });
->>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
-=======
-      );
-    });
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
 
     findList.innerHTML = peers.length
       ? peers
@@ -5947,13 +5863,6 @@ function renderFriendsModalContent() {
             const btnState = getFriendActionHtmlAndClass(p, { friendLabel: "Chat", showUnread: true });
             return `
               <div class="friend-row-card">
-<<<<<<< HEAD
-<<<<<<< HEAD
-                <div class="friend-row-info">
-                  <span class="opener-avatar" style="margin-left:0;background:#7c3aed;">${escapeHTML(p.initials)}</span>
-=======
-=======
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
                 <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(p.email || p.friendKey)}">
                   ${renderSmallAvatarHTML(p.name, p.photoUrl, {
                     bgColor: "#7c3aed",
@@ -5961,46 +5870,22 @@ function renderFriendsModalContent() {
                     email: p.email || p.friendKey,
                     style: "margin-left:0;"
                   })}
-<<<<<<< HEAD
->>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
-=======
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
                   <div>
                     <p class="friend-row-name">${escapeHTML(p.name)}</p>
                     <p class="friend-row-sub">${escapeHTML(p.univ)} • ${escapeHTML(p.major)}</p>
                   </div>
                 </div>
-<<<<<<< HEAD
-<<<<<<< HEAD
-                <button type="button" class="btn-friend-mini ${btnState.extraClass}" data-modal-add-peer="${escapeHTML(p.friendKey)}" ${btnState.disabledAttr}>
-                  ${btnState.html}
-                </button>
-=======
-=======
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
                 <div class="friend-row-actions">
                   <button type="button" class="btn-friend-mini" data-view-user-profile="${escapeHTML(p.email || p.friendKey)}">Profil</button>
                   <button type="button" class="btn-friend-mini ${btnState.extraClass}" data-modal-add-peer="${escapeHTML(p.friendKey)}" ${btnState.disabledAttr}>
                     ${btnState.html}
                   </button>
                 </div>
-<<<<<<< HEAD
->>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
-=======
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
               </div>
             `;
           })
           .join("")
-<<<<<<< HEAD
-<<<<<<< HEAD
-      : `<p class="empty-state-text">Tidak ditemukan rekan mahasiswa yang sesuai.</p>`;
-=======
       : `<p class="empty-state-text">Tidak ditemukan rekan mahasiswa baru yang bisa ditambahkan.</p>`;
->>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
-=======
-      : `<p class="empty-state-text">Tidak ditemukan rekan mahasiswa baru yang bisa ditambahkan.</p>`;
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
 
     findList.querySelectorAll("[data-modal-add-peer]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -6579,35 +6464,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (state.user) switchTab("profile", true);
   });
 
-<<<<<<< HEAD
-<<<<<<< HEAD
+
+
   // Profile Photo Upload Handler
-=======
+
   // Profile Photo Upload Handler (kompres 320x320 dulu agar ringan & tersimpan permanen di DB)
->>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
-=======
+
+
   // Profile Photo Upload Handler (kompres 320x320 dulu agar ringan & tersimpan permanen di DB)
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
+
   document.getElementById("profile-photo-file-input")?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file || !state.user) return;
     try {
-<<<<<<< HEAD
-<<<<<<< HEAD
-      const uploaded = await uploadMediaFile("/api/upload/avatar", file);
-      if (uploaded && uploaded.url && isSafeAvatarSrc(uploaded.url)) {
-        state.user.photoUrl = uploaded.url;
-      } else {
-        const dataUrl = await compressAvatarFile(file);
-        state.user.photoUrl = dataUrl;
-      }
-      saveUserSession();
-      syncNavbarAuthUI();
-      if (state.activeTab === "profile") renderProfile();
-      showToast("Foto profil berhasil diperbarui!");
-=======
-=======
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
+
       let uploadTarget = file;
       let fallbackDataUrl = "";
       try {
@@ -6630,12 +6500,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       await saveUserSession();
       syncNavbarAuthUI();
       if (state.activeTab === "profile") renderProfile();
-<<<<<<< HEAD
+
       showToast("Foto profil berhasil diperbarui & tersimpan permanen!");
->>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
-=======
-      showToast("Foto profil berhasil diperbarui!");
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
+
     } catch (err) {
       showToast(err.message || "Gagal mengunggah foto profil.");
     } finally {
@@ -7244,11 +7111,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     switchTab("explore", true);
   });
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
+
   // Fallback otomatis ke inisial nama jika gambar avatar lama gagal dimuat (404)
   document.addEventListener(
     "error",
@@ -7283,10 +7146,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     true
   );
 
-<<<<<<< HEAD
->>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
-=======
->>>>>>> 4be189bed8a37c23cbced57929a9df7f966d3dd1
+
   // Delegated global handler: klik avatar/nama/tombol [data-view-user-profile] untuk lihat profil mahasiswa
   document.addEventListener("click", (e) => {
     const trigger = e.target.closest("[data-view-user-profile]");
