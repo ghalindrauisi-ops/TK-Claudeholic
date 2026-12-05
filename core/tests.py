@@ -706,4 +706,29 @@ class BugFixRegressionTests(TestCase):
         hist = self.client.get("/api/friends/dm?friendKey=sindi@ui.ac.id").json()
         self.assertEqual(hist["messages"][0]["senderPhotoUrl"], "/media/avatars/ghali.png")
 
+    @override_settings(IS_VERCEL=True)
+    def test_vercel_media_uploads_persist_as_base64_data_urls(self):
+        self.client.force_login(self.sindi)
+        avatar_file = SimpleUploadedFile("sindi.png", SAMPLE_PNG_BYTES, content_type="image/png")
+        av_res = self.client.post("/api/upload/avatar", {"file": avatar_file})
+        self.assertEqual(av_res.status_code, 201)
+        av_url = av_res.json()["url"]
+        self.assertTrue(av_url.startswith("data:image/png;base64,"))
+        self.sindi_prof.refresh_from_db()
+        self.assertEqual(self.sindi_prof.photo_url, av_url)
+
+        self.sindi_prof.achievements = [{"id": "ach-vercel", "title": "Juara 1 UI"}]
+        self.sindi_prof.save(update_fields=["achievements"])
+        cert_file = SimpleUploadedFile("cert.pdf", SAMPLE_PDF_BYTES, content_type="application/pdf")
+        cert_res = self.client.post(
+            "/api/upload/certificate",
+            {"file": cert_file, "achievement_id": "ach-vercel"},
+        )
+        self.assertEqual(cert_res.status_code, 201)
+        cert_url = cert_res.json()["url"]
+        self.assertTrue(cert_url.startswith("data:application/pdf;base64,"))
+        self.sindi_prof.refresh_from_db()
+        self.assertEqual(self.sindi_prof.achievements[0]["certData"], cert_url)
+        self.assertEqual(self.sindi_prof.achievements[0]["certUrl"], cert_url)
+
 
