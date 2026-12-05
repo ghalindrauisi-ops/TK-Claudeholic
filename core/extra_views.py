@@ -18,6 +18,7 @@ from .models import DirectMessage, Feedback, Friendship, Opportunity, Room, Room
 from .notification_views import _int_param, notify
 from .room_views import _email, _err, _members, _serialize_invite, _serialize_room
 from .views import (
+    _compute_saved_counts_map,
     _get_actor_email,
     _parse_json_body,
     _s,
@@ -79,7 +80,11 @@ def api_bootstrap(request):
     GET /api/bootstrap
     Mengembalikan snapshot data nyata dari database Django untuk halaman utama.
     """
-    opportunities = [_serialize_opportunity(o) for o in Opportunity.objects.all().order_by("-created_at")[:50]]
+    saved_counts = _compute_saved_counts_map()
+    opportunities = [
+        _serialize_opportunity(o, saved_counts=saved_counts)
+        for o in Opportunity.objects.all().order_by("-created_at")[:50]
+    ]
     rooms = [_serialize_room(r) for r in Room.objects.all().order_by("-created_at")[:50]]
     feedbacks = [_serialize_feedback(fb) for fb in Feedback.objects.all()[:30]]
 

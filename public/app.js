@@ -268,6 +268,84 @@ function svgIcon(name, size = 14) {
   }
 }
 
+function inferAttendanceMode(rawMode = "", rawFormat = "") {
+  const m = String(rawMode || "").toLowerCase().trim();
+  if (m === "online" || m === "offline" || m === "hybrid") return m;
+  const f = String(rawFormat || "").toLowerCase();
+  if (f.includes("hybrid") || f.includes("hibrid")) return "hybrid";
+  if (f.includes("offline") || f.includes("luring")) return "offline";
+  if (f.includes("online") || f.includes("daring")) return "online";
+  return "";
+}
+
+function inferFeeType(rawFee = "", rawFormat = "") {
+  const fee = String(rawFee || "").toLowerCase().trim();
+  if (fee === "gratis" || fee === "berbayar") return fee;
+  if (fee === "free" || fee === "tidak berbayar") return "gratis";
+  if (fee === "paid" || fee === "bayar") return "berbayar";
+  const f = String(rawFormat || "").toLowerCase();
+  if (f.includes("berbayar") || f.includes("paid") || f.includes("bayar")) return "berbayar";
+  if (f.includes("gratis") || f.includes("free")) return "gratis";
+  return "";
+}
+
+function composeFormatLabel(mode = "", fee = "", fallback = "") {
+  const modeMap = { online: "Online", offline: "Offline", hybrid: "Hybrid" };
+  const feeMap = { gratis: "Gratis", berbayar: "Berbayar" };
+  const parts = [];
+  if (modeMap[mode]) parts.push(modeMap[mode]);
+  if (feeMap[fee]) parts.push(feeMap[fee]);
+  return parts.length ? parts.join(" • ") : (fallback || "-");
+}
+
+function isCompetitiveOpportunity(opp) {
+  if (!opp) return false;
+  if (typeof opp.isCompetitive === "boolean") return opp.isCompetitive;
+  if (typeof opp.is_competitive === "boolean") return opp.is_competitive;
+  const cat = String(opp.category || "").toLowerCase().trim();
+  return cat === "lomba & kompetisi" || cat === "competition" || cat === "lomba" || cat === "kompetisi";
+}
+
+function adjustInterestedCount(oppId, delta, extraOpp = null) {
+  const targetId = String(oppId || "");
+  if (!targetId || !delta) return;
+  const targets = new Set();
+  [state.opportunities, state.allOpportunities].forEach((list) => {
+    const item = (list || []).find((o) => String(o.id) === targetId);
+    if (item) targets.add(item);
+  });
+  if (extraOpp && String(extraOpp.id) === targetId) targets.add(extraOpp);
+  targets.forEach((item) => {
+    item.interestedCount = Math.max(0, Number(item.interestedCount || 0) + delta);
+  });
+}
+
+async function trackOpportunityView(opp) {
+  if (!ENABLE_BACKEND_SYNC || !opp) return;
+  const rawId = opp.apiId ?? opp.id;
+  if (rawId == null || !/^\d+$/.test(String(rawId))) return;
+  try {
+    const res = await fetch(`/api/opportunities/${encodeURIComponent(rawId)}/view`, {
+      method: "POST",
+      credentials: "same-origin"
+    });
+    if (!res.ok) return;
+    const data = await res.json().catch(() => null);
+    if (data && typeof data.viewsCount === "number") {
+      const targets = new Set([opp]);
+      [state.opportunities, state.allOpportunities].forEach((list) => {
+        const item = (list || []).find((o) => String(o.id) === String(opp.id));
+        if (item) targets.add(item);
+      });
+      targets.forEach((item) => {
+        item.viewsCount = data.viewsCount;
+      });
+      const viewsEl = document.getElementById("detail-views-pill");
+      if (viewsEl) viewsEl.textContent = `${data.viewsCount} dilihat`;
+    }
+  } catch (_err) {}
+}
+
 function fromApiOpportunity(api) {
   const deadlineMs =
     typeof api.deadline === "number"
@@ -275,24 +353,40 @@ function fromApiOpportunity(api) {
       : api.deadline
       ? Date.parse(api.deadline)
       : NaN;
+  const createdMs = api.created_at ? Date.parse(api.created_at) : NaN;
   const regUrl = sanitizeExternalUrl(api.registration_url || api.registrationUrl || "");
   const rawId = api.id ?? api.apiId;
   const id = rawId != null ? String(rawId) : "";
+  const attendanceMode = inferAttendanceMode(api.attendance_mode || api.attendanceMode, api.format);
+  const feeType = inferFeeType(api.fee_type || api.feeType, api.format);
+  const formattedLabel = composeFormatLabel(attendanceMode, feeType, api.format);
+  const isCompetitive =
+    typeof api.is_competitive === "boolean"
+      ? api.is_competitive
+      : typeof api.isCompetitive === "boolean"
+      ? api.isCompetitive
+      : isCompetitiveOpportunity({ category: api.category });
   return {
     id,
     apiId: api.apiId ?? rawId,
     createdBy: (api.createdBy || api.created_by_email || "").toLowerCase(),
+    createdAtMs: Number.isNaN(createdMs) ? Number(rawId) || 0 : createdMs,
     title: api.title,
     category: api.category,
     organizer: api.organizer || "-",
     description: api.description || api.summary || "",
-    format: api.format || "-",
+    format: formattedLabel,
+    attendanceMode,
+    feeType,
+    viewsCount: Number(api.views_count ?? api.viewsCount ?? 0) || 0,
+    interestedCount: Number(api.interested_count ?? api.interestedCount ?? 0) || 0,
+    isCompetitive,
     deadline: Number.isNaN(deadlineMs) ? NOW + 365 * DAY_MS : deadlineMs,
     benefits: Array.isArray(api.benefits) ? api.benefits : [],
     registrationUrl: regUrl,
     status: api.status || "active",
     isExpired: Boolean(api.is_expired ?? api.isExpired),
-    roomOpeners: Array.isArray(api.roomOpeners) ? api.roomOpeners : []
+    roomOpeners: isCompetitive && Array.isArray(api.roomOpeners) ? api.roomOpeners : []
   };
 }
 
@@ -486,11 +580,22 @@ async function loadOpportunitiesFromApi() {
     params.set("active", "true");
     const hasCategoryFilter = Boolean(state.selectedCategory && state.selectedCategory !== "Semua");
     const hasSearchFilter = Boolean(state.searchQuery && state.searchQuery.trim());
+    const hasModeFilter = Boolean(state.selectedMode && state.selectedMode !== "all");
+    const hasFeeFilter = Boolean(state.selectedFee && state.selectedFee !== "all");
     if (hasCategoryFilter) {
       params.set("category", state.selectedCategory);
     }
     if (hasSearchFilter) {
       params.set("q", state.searchQuery.trim());
+    }
+    if (hasModeFilter) {
+      params.set("mode", state.selectedMode);
+    }
+    if (hasFeeFilter) {
+      params.set("fee", state.selectedFee);
+    }
+    if (state.selectedSort && state.selectedSort !== "latest") {
+      params.set("sort", state.selectedSort);
     }
     const res = await fetch(`/api/opportunities?${params.toString()}`);
     if (!res.ok) return;
@@ -506,7 +611,7 @@ async function loadOpportunitiesFromApi() {
     const mapped = list.map((item) => fromApiOpportunity(item));
     state.opportunities = mapped;
     state.opportunitiesLoadedFromApi = true;
-    syncAllOpportunitiesPool(mapped, hasCategoryFilter || hasSearchFilter);
+    syncAllOpportunitiesPool(mapped, hasCategoryFilter || hasSearchFilter || hasModeFilter || hasFeeFilter);
 
     if (typeof syncNavbarAuthUI === "function") {
       syncNavbarAuthUI();
@@ -549,7 +654,10 @@ function openEditOpportunityModal(opp) {
   document.getElementById("post-category").value = opp.category;
   document.getElementById("post-organizer").value = opp.organizer;
   document.getElementById("post-days").value = Math.min(120, Math.max(1, Math.ceil((opp.deadline - Date.now()) / DAY_MS)));
-  document.getElementById("post-format").value = opp.format;
+  const modeSelect = document.getElementById("post-mode");
+  if (modeSelect) modeSelect.value = opp.attendanceMode || inferAttendanceMode("", opp.format) || "hybrid";
+  const feeSelect = document.getElementById("post-fee");
+  if (feeSelect) feeSelect.value = opp.feeType || inferFeeType("", opp.format) || "gratis";
   const descInput = document.getElementById("post-description");
   if (descInput) descInput.value = opp.description || "";
   document.getElementById("post-benefits").value = (opp.benefits || []).join(", ");
@@ -570,7 +678,7 @@ function showDeleteConfirmModal(title, heading = "HAPUS INFO", bodyMessage = nul
       modal.setAttribute("data-lenis-prevent", "");
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
-modal.innerHTML = `
+      modal.innerHTML = `
         <div class="modal-card modal-sm" style="text-align: center;">
           <button type="button" class="modal-close" id="btn-close-delete-modal" aria-label="Tutup">&times;</button>
           <div class="modal-brand-top" style="justify-content: center;">
@@ -903,6 +1011,9 @@ const state = {
   returnTab: "explore",
   selectedOppId: null,
   selectedCategory: "Semua",
+  selectedMode: "all",
+  selectedFee: "all",
+  selectedSort: "latest",
   searchQuery: "",
   opportunities: [],
   allOpportunities: [],
@@ -1594,27 +1705,65 @@ function getCategoryClass(category) {
 function createOpportunityCardHTML(opp) {
   const isSaved = Boolean(state.user && state.savedIds.has(String(opp.id)));
   const regUrl = sanitizeExternalUrl(opp.registrationUrl);
-  const { activeRooms, extraOpeners } = getRoomEntriesForOpp(opp);
+  const competitive = isCompetitiveOpportunity(opp);
+  const interestedCount = Number(opp.interestedCount || 0);
   const palette = ["#4f46e5", "#7c3aed", "#0ea5e9", "#10b981", "#f59e0b"];
-  const openers = [
-    ...activeRooms.map((r, idx) => ({
-      name: r.leaderName || "Ketua Tim",
-      email: r.leaderEmail || "",
-      univ: r.leaderUniv || "Universitas Indonesia",
-      initials: getInitials(r.leaderName || "KT"),
-      photoUrl: resolveLeaderPhoto(r.leaderEmail, r.leaderPhotoUrl),
-      color: palette[idx % palette.length]
-    })),
-    ...extraOpeners
-  ];
-  const visibleOpeners = openers.slice(0, 3);
-  const extraCount = Math.max(0, openers.length - 3);
-  const openerLabel =
-    openers.length === 0
-      ? "Belum ada pembuka room"
-      : extraCount > 0
-      ? `+${extraCount} membuka room`
-      : `${openers.length} membuka room`;
+
+  let bottomInfoRowHTML = "";
+  if (competitive) {
+    const { activeRooms, extraOpeners } = getRoomEntriesForOpp(opp);
+    const openers = [
+      ...activeRooms.map((r, idx) => ({
+        name: r.leaderName || "Ketua Tim",
+        email: r.leaderEmail || "",
+        univ: r.leaderUniv || "Universitas Indonesia",
+        initials: getInitials(r.leaderName || "KT"),
+        photoUrl: resolveLeaderPhoto(r.leaderEmail, r.leaderPhotoUrl),
+        color: palette[idx % palette.length]
+      })),
+      ...extraOpeners
+    ];
+    const visibleOpeners = openers.slice(0, 3);
+    const extraCount = Math.max(0, openers.length - 3);
+    const openerLabel =
+      openers.length === 0
+        ? "Belum ada pembuka room"
+        : extraCount > 0
+        ? `+${extraCount} membuka room`
+        : `${openers.length} membuka room`;
+
+    bottomInfoRowHTML = `
+        <!-- PROFIL PEMBUKA ROOM TEPAT DI BAWAH APA YANG DIDAPAT -->
+        <div class="room-openers-row" data-room-hover-opp="${escapeHTML(opp.id)}">
+          <div class="avatar-stack-wrap" data-view-openers="${escapeHTML(opp.id)}" title="Lihat daftar pembuka room">
+            <div class="avatar-stack">
+              ${visibleOpeners
+                .map((op) => {
+                  const safePhoto = op.photoUrl && isSafeAvatarSrc(op.photoUrl) ? op.photoUrl : "";
+                  if (safePhoto) {
+                    return `<span class="opener-avatar" style="background:${escapeHTML(op.color || "#4f46e5")}" title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})"><img src="${escapeHTML(safePhoto)}" alt="${escapeHTML(op.name)}" /></span>`;
+                  }
+                  return `<span class="opener-avatar" style="background:${escapeHTML(op.color || "#4f46e5")}" title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})">${escapeHTML(op.initials || getInitials(op.name))}</span>`;
+                })
+                .join("")}
+            </div>
+            <span class="opener-text">${escapeHTML(openerLabel)}</span>
+          </div>
+          <button type="button" class="btn-open-room-mini" data-create-room-for="${escapeHTML(opp.id)}">+ Buka Room</button>
+        </div>
+    `;
+  } else {
+    const interestLabel =
+      interestedCount === 0
+        ? "Belum ada yang tertarik"
+        : `${interestedCount} orang tertarik`;
+    bottomInfoRowHTML = `
+        <!-- INDIKATOR MINAT UNTUK WORKSHOP / SEMINAR / EVENTS (TERINTEGRASI DENGAN SAVE) -->
+        <div class="room-openers-row">
+          <span class="opener-text ui-ico-row">${svgIcon("users", 14)}<span>${escapeHTML(interestLabel)}</span></span>
+        </div>
+    `;
+  }
 
   return `
     <article class="opp-card motion-card" data-opp-card="${escapeHTML(opp.id)}">
@@ -1635,27 +1784,10 @@ function createOpportunityCardHTML(opp) {
           <ul class="benefits-list">
             ${opp.benefits.map((b) => `<li>${escapeHTML(b)}</li>`).join("")}
           </ul>
-          <span class="opp-card-detail-cue">Klik kartu untuk info &amp; Request to Join →</span>
+          <span class="opp-card-detail-cue">${competitive ? "Klik kartu untuk info &amp; Request to Join →" : "Klik kartu untuk lihat detail kegiatan →"}</span>
         </div>
 
-        <!-- PROFIL PEMBUKA ROOM TEPAT DI BAWAH APA YANG DIDAPAT -->
-        <div class="room-openers-row" data-room-hover-opp="${escapeHTML(opp.id)}">
-          <div class="avatar-stack-wrap" data-view-openers="${escapeHTML(opp.id)}" title="Lihat daftar pembuka room">
-            <div class="avatar-stack">
-              ${visibleOpeners
-                .map((op) => {
-                  const safePhoto = op.photoUrl && isSafeAvatarSrc(op.photoUrl) ? op.photoUrl : "";
-                  if (safePhoto) {
-                    return `<span class="opener-avatar" style="background:${escapeHTML(op.color || "#4f46e5")}" title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})"><img src="${escapeHTML(safePhoto)}" alt="${escapeHTML(op.name)}" /></span>`;
-                  }
-                  return `<span class="opener-avatar" style="background:${escapeHTML(op.color || "#4f46e5")}" title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})">${escapeHTML(op.initials || getInitials(op.name))}</span>`;
-                })
-                .join("")}
-            </div>
-            <span class="opener-text">${escapeHTML(openerLabel)}</span>
-          </div>
-          <button type="button" class="btn-open-room-mini" data-create-room-for="${escapeHTML(opp.id)}">+ Buka Room</button>
-        </div>
+        ${bottomInfoRowHTML}
       </div>
 
       <!-- LIVE DEADLINE COUNTER DI SAMPING TOMBOL DAFTAR & SAVE -->
@@ -1693,20 +1825,40 @@ function renderOpportunities() {
   const q = state.searchQuery.toLowerCase().trim();
   const filtered = state.opportunities.filter((opp) => {
     const matchCat = state.selectedCategory === "Semua" || opp.category === state.selectedCategory;
+    const oppMode = opp.attendanceMode || inferAttendanceMode("", opp.format);
+    const oppFee = opp.feeType || inferFeeType("", opp.format);
+    const matchMode = !state.selectedMode || state.selectedMode === "all" || oppMode === state.selectedMode;
+    const matchFee = !state.selectedFee || state.selectedFee === "all" || oppFee === state.selectedFee;
     const matchQ =
       !q ||
       opp.title.toLowerCase().includes(q) ||
       opp.organizer.toLowerCase().includes(q) ||
-      opp.category.toLowerCase().includes(q);
-    return matchCat && matchQ;
+      opp.category.toLowerCase().includes(q) ||
+      (opp.description || "").toLowerCase().includes(q);
+    return matchCat && matchMode && matchFee && matchQ;
   });
+
+  if (state.selectedSort === "popular") {
+    filtered.sort(
+      (a, b) =>
+        (Number(b.viewsCount || 0) - Number(a.viewsCount || 0)) ||
+        (Number(b.interestedCount || 0) - Number(a.interestedCount || 0)) ||
+        (Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0))
+    );
+  } else if (state.selectedSort === "deadline") {
+    filtered.sort((a, b) => (Number(a.deadline || Infinity) - Number(b.deadline || Infinity)));
+  } else {
+    filtered.sort((a, b) => (Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0)));
+  }
 
   if (filtered.length === 0) {
     const isUnfilteredEmptyDb =
       state.opportunitiesLoadedFromApi &&
       state.opportunities.length === 0 &&
       !q &&
-      state.selectedCategory === "Semua";
+      state.selectedCategory === "Semua" &&
+      (!state.selectedMode || state.selectedMode === "all") &&
+      (!state.selectedFee || state.selectedFee === "all");
     grid.innerHTML = `<div class="section-header-glass"><p class="empty-state-text">${
       isUnfilteredEmptyDb
         ? "Belum ada informasi kegiatan yang dipublikasikan. Klik tombol <strong>+ Posting Info</strong> untuk membagikan lomba, workshop, atau event pertama!"
@@ -1759,9 +1911,11 @@ function bindCardEvents(container) {
       requireAuth("Masuk dengan SSO UI untuk menyimpan informasi kegiatan ke daftar Save.", () => {
         if (state.savedIds.has(id)) {
           state.savedIds.delete(id);
+          adjustInterestedCount(id, -1);
           showToast("Dihapus dari daftar Save.");
         } else {
           state.savedIds.add(id);
+          adjustInterestedCount(id, 1);
           showToast("Berhasil disimpan ke daftar Save!");
         }
         syncUserToServer();
@@ -2007,6 +2161,7 @@ function getDiscoverablePeers() {
       );
     });
   }
+
   return Array.from(map.values());
 }
 
@@ -2083,14 +2238,21 @@ async function fetchChatUnread() {
     const res = await fetch(`/api/chat/unread?email=${encodeURIComponent(state.user.email)}`);
     if (!res.ok) return;
     const data = await res.json();
-    state.unreadRooms = data.roomUnread && typeof data.roomUnread === "object" ? data.roomUnread : {};
-    state.unreadDms = data.dmUnread && typeof data.dmUnread === "object" ? data.dmUnread : {};
-    refreshUnreadAwareViews();
+    const nextRoomUnread = data.roomUnread && typeof data.roomUnread === "object" ? data.roomUnread : {};
+    const nextDmUnread = data.dmUnread && typeof data.dmUnread === "object" ? data.dmUnread : {};
+    const changed =
+      JSON.stringify(state.unreadRooms || {}) !== JSON.stringify(nextRoomUnread) ||
+      JSON.stringify(state.unreadDms || {}) !== JSON.stringify(nextDmUnread);
+    state.unreadRooms = nextRoomUnread;
+    state.unreadDms = nextDmUnread;
+    if (changed) {
+      refreshUnreadAwareViews();
+    }
   } catch (_err) {}
 }
 
 function refreshUnreadAwareViews() {
-  if (state.activeTab === "rooms") renderRooms();
+  if (state.activeTab === "rooms") renderRooms({ animate: false });
   if (state.activeTab === "friends") renderFriendsPage();
   if (state.activeTab === "profile") renderProfile();
   if (state.activeTab === "opp-detail" && state.selectedOppId) {
@@ -3044,54 +3206,50 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
                 <div class="room-requests-drawer">
                   <button type="button" class="btn-toggle-letters" data-toggle-room-letters="${escapeHTML(room.id)}">
                     <span class="ui-ico-row">${svgIcon("mail", 13)}<span>${pendingRequestsCount ? `${pendingRequestsCount} Permintaan Masuk` : `${joinRequests.length} Riwayat Cover Letter`}</span></span>
-                    <span>${isExpanded ? "▲" : "▼"}</span>
+                    <span class="letters-toggle-arrow">${isExpanded ? "▲" : "▼"}</span>
                   </button>
-                  ${
-                    isExpanded
-                      ? `<div class="room-letters-list">
-                          ${joinRequests
-                            .map((req) => {
-                              const reqStatus = String(req.status || "pending").toLowerCase();
-                              const isDecided = reqStatus === "accepted" || reqStatus === "rejected";
-                              return `
-                            <div class="room-letter-item">
-                              <div class="room-letter-head">
-                                <div class="friend-row-info ${req.email ? "is-profile-clickable" : ""}" ${req.email ? `data-view-user-profile="${escapeHTML(req.email)}"` : ""}>
-                                  ${renderSmallAvatarHTML(req.name, req.photoUrl || findCachedProfileByEmail(req.email)?.photoUrl || "", {
-                                    bgColor: "#7c3aed",
-                                    className: "opener-avatar",
-                                    email: req.email,
-                                    style: "margin-left:0;"
-                                  })}
-                                  <div>
-                                    <strong>${escapeHTML(req.name)}</strong>
-                                    <span style="display:block;">${escapeHTML(formatShortUniv(req.univ))} • ${escapeHTML(req.role || "Anggota")}</span>
-                                  </div>
-                                </div>
-                                ${
-                                  req.email
-                                    ? `<button type="button" class="btn-inline-add" data-view-user-profile="${escapeHTML(req.email)}">Lihat Profil</button>`
-                                    : ""
-                                }
-                              </div>
-                              <p class="room-letter-body">"${escapeHTML(req.letter)}"</p>
-                              <div class="room-letter-actions">
-                                ${
-                                  isDecided
-                                    ? `<span class="room-letter-status-pill is-${escapeHTML(reqStatus)} ui-ico-row">${reqStatus === "accepted" ? `${svgIcon("check", 12)}<span>Disetujui</span>` : `${svgIcon("close", 12)}<span>Ditolak</span>`}</span>`
-                                    : `
-                                      <button type="button" class="btn-letter-accept ui-ico-row" data-decide-room-req="accepted" data-room-id="${escapeHTML(room.id)}" data-req-id="${escapeHTML(req.id || "")}">${svgIcon("check", 12)}<span>Setujui</span></button>
-                                      <button type="button" class="btn-letter-reject ui-ico-row" data-decide-room-req="rejected" data-room-id="${escapeHTML(room.id)}" data-req-id="${escapeHTML(req.id || "")}">${svgIcon("close", 12)}<span>Tolak</span></button>
-                                    `
-                                }
-                              </div>
+                  <div class="room-letters-list ${isExpanded ? "" : "hidden"}">
+                    ${joinRequests
+                      .map((req) => {
+                        const reqStatus = String(req.status || "pending").toLowerCase();
+                        const isDecided = reqStatus === "accepted" || reqStatus === "rejected";
+                        return `
+                      <div class="room-letter-item">
+                        <div class="room-letter-head">
+                          <div class="friend-row-info ${req.email ? "is-profile-clickable" : ""}" ${req.email ? `data-view-user-profile="${escapeHTML(req.email)}"` : ""}>
+                            ${renderSmallAvatarHTML(req.name, req.photoUrl || findCachedProfileByEmail(req.email)?.photoUrl || "", {
+                              bgColor: "#7c3aed",
+                              className: "opener-avatar",
+                              email: req.email,
+                              style: "margin-left:0;"
+                            })}
+                            <div>
+                              <strong>${escapeHTML(req.name)}</strong>
+                              <span style="display:block;">${escapeHTML(formatShortUniv(req.univ))} • ${escapeHTML(req.role || "Anggota")}</span>
                             </div>
-                          `;
-                            })
-                            .join("")}
-                        </div>`
-                      : ""
-                  }
+                          </div>
+                          ${
+                            req.email
+                              ? `<button type="button" class="btn-inline-add" data-view-user-profile="${escapeHTML(req.email)}">Lihat Profil</button>`
+                              : ""
+                          }
+                        </div>
+                        <p class="room-letter-body">"${escapeHTML(req.letter)}"</p>
+                        <div class="room-letter-actions">
+                          ${
+                            isDecided
+                              ? `<span class="room-letter-status-pill is-${escapeHTML(reqStatus)} ui-ico-row">${reqStatus === "accepted" ? `${svgIcon("check", 12)}<span>Disetujui</span>` : `${svgIcon("close", 12)}<span>Ditolak</span>`}</span>`
+                              : `
+                                <button type="button" class="btn-letter-accept ui-ico-row" data-decide-room-req="accepted" data-room-id="${escapeHTML(room.id)}" data-req-id="${escapeHTML(req.id || "")}">${svgIcon("check", 12)}<span>Setujui</span></button>
+                                <button type="button" class="btn-letter-reject ui-ico-row" data-decide-room-req="rejected" data-room-id="${escapeHTML(room.id)}" data-req-id="${escapeHTML(req.id || "")}">${svgIcon("close", 12)}<span>Tolak</span></button>
+                              `
+                          }
+                        </div>
+                      </div>
+                    `;
+                      })
+                      .join("")}
+                  </div>
                 </div>
               `
               : ""
@@ -3324,7 +3482,7 @@ async function loadLeaderRoomRequestsFromApi() {
           if (!res.ok) return;
           const data = await res.json();
           const reqs = Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : [];
-          room.joinRequests = reqs.map((rq) => ({
+          const nextRequests = reqs.map((rq) => ({
             id: rq.id != null ? String(rq.id) : "",
             email: String(rq.applicant_email || rq.requester_email || rq.email || "").toLowerCase().trim(),
             name:
@@ -3338,12 +3496,15 @@ async function loadLeaderRoomRequestsFromApi() {
             letter: rq.cover_letter || rq.letter || "",
             status: rq.status || "pending"
           }));
-          updated = true;
+          if (JSON.stringify(room.joinRequests || []) !== JSON.stringify(nextRequests)) {
+            room.joinRequests = nextRequests;
+            updated = true;
+          }
         } catch (_err) {}
       })
     );
     if (updated) {
-      if (state.activeTab === "rooms") renderRooms();
+      if (state.activeTab === "rooms") renderRooms({ animate: false });
       if (state.activeTab === "opp-detail" && state.selectedOppId) {
         const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
         if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
@@ -3365,8 +3526,11 @@ async function loadInvitesFromApi() {
     );
     if (!res.ok) return;
     const data = await res.json();
-    state.pendingInvites = Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : [];
-    renderIncomingInvites();
+    const nextInvites = Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : [];
+    if (JSON.stringify(state.pendingInvites || []) !== JSON.stringify(nextInvites)) {
+      state.pendingInvites = nextInvites;
+      renderIncomingInvites();
+    }
   } catch (_err) {}
 }
 
@@ -3567,9 +3731,19 @@ function bindElongatedRoomCardEvents(container, onUpdated) {
   container.querySelectorAll("[data-toggle-room-letters]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.toggleRoomLetters;
-      if (expandedRequestsRoomIds.has(id)) expandedRequestsRoomIds.delete(id);
-      else expandedRequestsRoomIds.add(id);
-      if (typeof onUpdated === "function") onUpdated();
+      const willExpand = !expandedRequestsRoomIds.has(id);
+      if (willExpand) expandedRequestsRoomIds.add(id);
+      else expandedRequestsRoomIds.delete(id);
+
+      const drawer = btn.closest(".room-requests-drawer");
+      const listEl = drawer?.querySelector(".room-letters-list");
+      const arrowEl = btn.querySelector(".letters-toggle-arrow");
+      if (listEl) {
+        listEl.classList.toggle("hidden", !willExpand);
+        if (arrowEl) arrowEl.textContent = willExpand ? "▲" : "▼";
+      } else if (typeof onUpdated === "function") {
+        onUpdated();
+      }
     });
   });
 
@@ -3596,7 +3770,7 @@ function bindElongatedRoomCardEvents(container, onUpdated) {
   });
 }
 
-function renderRooms() {
+function renderRooms({ animate = true } = {}) {
   renderIncomingInvites();
   const grid = document.getElementById("rooms-grid");
   if (!grid) return;
@@ -3611,8 +3785,8 @@ function renderRooms() {
     ? approvedRooms.map((room) => buildElongatedActiveRoomCardHTML(room, { showTargetOpp: true })).join("")
     : `<p class="empty-state-text">Belum ada Team Room yang disetujui untuk akunmu. Ajukan Request to Join pada detail lomba atau buat room baru.</p>`;
 
-  if (window.SinfoMotion) window.SinfoMotion.animateCards(grid, ".motion-card", true);
-  bindElongatedRoomCardEvents(grid, renderRooms);
+  if (animate && window.SinfoMotion) window.SinfoMotion.animateCards(grid, ".motion-card", true);
+  bindElongatedRoomCardEvents(grid, () => renderRooms({ animate: false }));
 }
 
 function renderFriendsPage() {
@@ -3690,7 +3864,6 @@ function renderFriendsPage() {
 
   if (findList) {
     const query = (document.getElementById("friends-page-find-search")?.value || "").toLowerCase().trim();
-
     const peers = getDiscoverablePeers().filter((p) => {
       if (isFriend(p.friendKey) || p.friend_status === "accepted") return false;
       return (
@@ -3702,7 +3875,6 @@ function renderFriendsPage() {
         (p.skills || []).some((s) => s.toLowerCase().includes(query))
       );
     });
-
 
     findList.innerHTML = peers.length
       ? peers
@@ -5368,13 +5540,24 @@ function openOpportunityDetailPage(opp, opts = {}) {
     }
 
     const isSaved = Boolean(state.user && state.savedIds.has(String(opp.id)));
-    const { extraOpeners, html: roomsHTML } = buildOppRoomsHTML(opp);
+    const competitive = isCompetitiveOpportunity(opp);
+    const { extraOpeners, html: roomsHTML } = competitive
+      ? buildOppRoomsHTML(opp)
+      : { extraOpeners: [], html: "" };
     const otherOpps = state.opportunities.filter((o) => o.id !== opp.id);
+    trackOpportunityView(opp);
 
     const otherCardsHTML = otherOpps
       .map((other) => {
-        const { activeRooms: oRooms, extraOpeners: oOpeners } = getRoomEntriesForOpp(other);
+        const otherCompetitive = isCompetitiveOpportunity(other);
+        const { activeRooms: oRooms, extraOpeners: oOpeners } = otherCompetitive
+          ? getRoomEntriesForOpp(other)
+          : { activeRooms: [], extraOpeners: [] };
         const openersCount = oRooms.length + oOpeners.length;
+        const otherInterested = Number(other.interestedCount || 0);
+        const footStatLabel = otherCompetitive
+          ? `${openersCount} Room Terbuka`
+          : `${otherInterested} Orang Tertarik`;
         const previewBenefits = (other.benefits || []).slice(0, 2);
         return `
           <article class="opp-other-card" data-other-opp-id="${escapeHTML(other.id)}" tabindex="0" role="button" aria-label="Buka info ${escapeHTML(other.title)}">
@@ -5388,7 +5571,7 @@ function openOpportunityDetailPage(opp, opts = {}) {
               ${previewBenefits.map((b) => `<li>${escapeHTML(b)}</li>`).join("")}
             </ul>
             <div class="opp-other-card-foot">
-              <span class="opp-other-card-rooms ui-ico-row">${svgIcon("users", 13)}<span>${openersCount} Room Terbuka</span></span>
+              <span class="opp-other-card-rooms ui-ico-row">${svgIcon("users", 13)}<span>${escapeHTML(footStatLabel)}</span></span>
               <span class="opp-other-card-cta">Lihat Info →</span>
             </div>
           </article>
@@ -5442,7 +5625,12 @@ function openOpportunityDetailPage(opp, opts = {}) {
           <button type="button" class="btn-save-card ${isSaved ? "saved" : ""}" id="detail-btn-save">
             <span class="ui-ico-row">${isSaved ? `${svgIcon("starFilled", 14)}<span>Tersimpan</span>` : `${svgIcon("star", 14)}<span>Save Info Ini</span>`}</span>
           </button>
-          <button type="button" class="btn-primary-indigo" id="detail-btn-create-room">+ Buka Room Baru</button>
+          ${
+            competitive
+              ? `<button type="button" class="btn-primary-indigo" id="detail-btn-create-room">+ Buka Room Baru</button>`
+              : `<span id="detail-interested-pill" class="opp-detail-slot-pill ui-ico-row">${svgIcon("users", 13)}<span>${Number(opp.interestedCount || 0)} orang tertarik</span></span>`
+          }
+          <span id="detail-views-pill" class="opp-detail-slot-pill">${Number(opp.viewsCount || 0)} dilihat</span>
           ${
             canManageOpp(opp)
               ? `<button type="button" class="btn-inline-add ui-ico-row" id="detail-btn-edit">${svgIcon("edit", 13)}<span>Edit Info</span></button>
@@ -5452,9 +5640,13 @@ function openOpportunityDetailPage(opp, opts = {}) {
         </div>
       </article>
 
-      <section class="opp-detail-rooms-section opp-detail-rooms-panel" id="opp-detail-rooms-section">
-        ${roomsHTML}
-      </section>
+      ${
+        competitive
+          ? `<section class="opp-detail-rooms-section opp-detail-rooms-panel" id="opp-detail-rooms-section">
+               ${roomsHTML}
+             </section>`
+          : ""
+      }
 
       ${
         otherOpps.length
@@ -5528,14 +5720,20 @@ function openOpportunityDetailPage(opp, opts = {}) {
       requireAuth("Masuk dengan SSO UI untuk menyimpan informasi kegiatan ke daftar Save.", () => {
         if (state.savedIds.has(oid)) {
           state.savedIds.delete(oid);
+          adjustInterestedCount(oid, -1, opp);
           btn.classList.remove("saved");
           btn.innerHTML = `<span class="ui-ico-row">${svgIcon("star", 14)}<span>Save Info Ini</span></span>`;
           showToast("Dihapus dari daftar Save.");
         } else {
           state.savedIds.add(oid);
+          adjustInterestedCount(oid, 1, opp);
           btn.classList.add("saved");
           btn.innerHTML = `<span class="ui-ico-row">${svgIcon("starFilled", 14)}<span>Tersimpan</span></span>`;
           showToast("Berhasil disimpan ke daftar Save!");
+        }
+        const intPill = document.getElementById("detail-interested-pill");
+        if (intPill) {
+          intPill.innerHTML = `${svgIcon("users", 13)}<span>${Number(opp.interestedCount || 0)} orang tertarik</span>`;
         }
         syncUserToServer();
         syncNavbarAuthUI();
@@ -5543,11 +5741,13 @@ function openOpportunityDetailPage(opp, opts = {}) {
       });
     });
 
-    document.getElementById("detail-btn-create-room")?.addEventListener("click", () => {
-      requireAuth("Masuk dengan SSO UI untuk membuka Team Room baru.", () => {
-        openCreateRoomModal(opp);
+    if (competitive) {
+      document.getElementById("detail-btn-create-room")?.addEventListener("click", () => {
+        requireAuth("Masuk dengan SSO UI untuk membuka Team Room baru.", () => {
+          openCreateRoomModal(opp);
+        });
       });
-    });
+    }
 
     document.getElementById("detail-btn-edit")?.addEventListener("click", () => {
       if (canManageOpp(opp)) openEditOpportunityModal(opp);
@@ -5557,7 +5757,9 @@ function openOpportunityDetailPage(opp, opts = {}) {
       deleteOpportunity(opp);
     });
 
-    bindOppRoomsSectionEvents(opp, extraOpeners);
+    if (competitive) {
+      bindOppRoomsSectionEvents(opp, extraOpeners);
+    }
 
     // Bind clicking any other competition card in the pinned horizontal deck
     container.querySelectorAll("[data-other-opp-id]").forEach((cardEl) => {
@@ -5606,8 +5808,11 @@ function openRoomOpenersModal(opp) {
 
 function openCreateRoomModal(opp = null) {
   const body = document.getElementById("room-modal-body");
-  const allOpps = state.allOpportunities.length ? state.allOpportunities : state.opportunities;
-  const defaultOppId = opp && opp.id != null ? String(opp.id) : "";
+  const allOpps = (state.allOpportunities.length ? state.allOpportunities : state.opportunities).filter(
+    isCompetitiveOpportunity
+  );
+  const validDefaultOpp = opp && isCompetitiveOpportunity(opp) ? opp : null;
+  const defaultOppId = validDefaultOpp && validDefaultOpp.id != null ? String(validDefaultOpp.id) : "";
   const oppOptionsHTML = [
     `<option value="" ${!defaultOppId ? "selected" : ""}>Kolaborasi Tim Umum (Tanpa Lomba)</option>`,
     ...allOpps.map(
@@ -5844,7 +6049,6 @@ function renderFriendsModalContent() {
 
   if (findList) {
     const query = (document.getElementById("find-friends-search")?.value || "").toLowerCase().trim();
-
     const peers = getDiscoverablePeers().filter((p) => {
       if (isFriend(p.friendKey) || p.friend_status === "accepted") return false;
       return (
@@ -6464,20 +6668,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (state.user) switchTab("profile", true);
   });
 
-
-
-  // Profile Photo Upload Handler
-
   // Profile Photo Upload Handler (kompres 320x320 dulu agar ringan & tersimpan permanen di DB)
-
-
-  // Profile Photo Upload Handler (kompres 320x320 dulu agar ringan & tersimpan permanen di DB)
-
   document.getElementById("profile-photo-file-input")?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file || !state.user) return;
     try {
-
       let uploadTarget = file;
       let fallbackDataUrl = "";
       try {
@@ -6500,9 +6695,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       await saveUserSession();
       syncNavbarAuthUI();
       if (state.activeTab === "profile") renderProfile();
-
-      showToast("Foto profil berhasil diperbarui & tersimpan permanen!");
-
+      showToast("Foto profil berhasil diperbarui!");
     } catch (err) {
       showToast(err.message || "Gagal mengunggah foto profil.");
     } finally {
@@ -6909,7 +7102,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // + Buat Team Room Top Button
   document.getElementById("btn-create-room-top").addEventListener("click", () => {
     requireAuth("Masuk dengan SSO UI untuk membuat Team Room baru.", () => {
-      openCreateRoomModal(state.opportunities[0] || null);
+      openCreateRoomModal(state.opportunities.find(isCompetitiveOpportunity) || null);
     });
   });
 
@@ -6921,6 +7114,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderOpportunities();
       loadOpportunitiesFromApi();
     });
+  });
+
+  // Format (Online/Offline/Hybrid), Biaya (Gratis/Berbayar), & Sort (Latest/Popular/Deadline)
+  document.getElementById("explore-filter-mode")?.addEventListener("change", (e) => {
+    state.selectedMode = e.target.value || "all";
+    renderOpportunities();
+    loadOpportunitiesFromApi();
+  });
+
+  document.getElementById("explore-filter-fee")?.addEventListener("change", (e) => {
+    state.selectedFee = e.target.value || "all";
+    renderOpportunities();
+    loadOpportunitiesFromApi();
+  });
+
+  document.getElementById("explore-sort-by")?.addEventListener("change", (e) => {
+    state.selectedSort = e.target.value || "latest";
+    renderOpportunities();
+    loadOpportunitiesFromApi();
   });
 
   // Search Input (Full backend search sync)
@@ -7004,7 +7216,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const category = document.getElementById("post-category").value;
     const organizer = document.getElementById("post-organizer").value.trim();
     const days = Number(document.getElementById("post-days").value) || 7;
-    const format = document.getElementById("post-format").value.trim();
+    const attendanceMode = document.getElementById("post-mode")?.value || "hybrid";
+    const feeType = document.getElementById("post-fee")?.value || "gratis";
+    const format = composeFormatLabel(attendanceMode, feeType, "Hybrid • Gratis");
     const description = (document.getElementById("post-description")?.value || "").trim();
     const benefits = document
       .getElementById("post-benefits")
@@ -7037,6 +7251,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             organizer,
             description,
             format,
+            attendance_mode: attendanceMode,
+            fee_type: feeType,
             benefits,
             registrationUrl,
             registration_url: registrationUrl,
@@ -7084,6 +7300,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           organizer,
           description,
           format,
+          attendance_mode: attendanceMode,
+          fee_type: feeType,
           benefits,
           registrationUrl,
           registration_url: registrationUrl,
@@ -7110,7 +7328,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     showToast("Informasi kegiatan berhasil dipublikasikan & tersimpan permanen!");
     switchTab("explore", true);
   });
-
 
   // Fallback otomatis ke inisial nama jika gambar avatar lama gagal dimuat (404)
   document.addEventListener(
@@ -7145,7 +7362,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     },
     true
   );
-
 
   // Delegated global handler: klik avatar/nama/tombol [data-view-user-profile] untuk lihat profil mahasiswa
   document.addEventListener("click", (e) => {

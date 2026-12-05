@@ -1294,6 +1294,47 @@ html.light .profile-photo-remove-btn:hover {
   box-shadow: 0 6px 18px rgba(79, 70, 229, 0.36);
 }
 
+.filter-controls-cluster {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.filter-select {
+  background: rgba(17, 25, 60, 0.72);
+  color: var(--text-secondary);
+  border: 1px solid rgba(199, 210, 254, 0.16);
+  padding: 0.46rem 0.95rem;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.18s ease;
+}
+
+.filter-select:hover,
+.filter-select:focus {
+  color: #ffffff;
+  background: rgba(30, 41, 88, 0.88);
+  border-color: rgba(199, 210, 254, 0.34);
+}
+
+.filter-select option {
+  background: #11193c;
+  color: #f8fafc;
+}
+
+@media (max-width: 900px) {
+  .filter-controls-cluster {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
 .cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(345px, 1fr));
@@ -2819,6 +2860,24 @@ html.light .filter-chip.active:hover {
   color: #ffffff;
   border-color: transparent;
   box-shadow: 0 6px 18px rgba(79, 70, 229, 0.32);
+}
+
+html.light .filter-select {
+  background: rgba(255, 255, 255, 0.86);
+  color: #1e293b;
+  border-color: rgba(99, 102, 241, 0.22);
+}
+
+html.light .filter-select:hover,
+html.light .filter-select:focus {
+  color: #312e81;
+  background: #ffffff;
+  border-color: rgba(79, 70, 229, 0.38);
+}
+
+html.light .filter-select option {
+  background: #ffffff;
+  color: #0f172a;
 }
 
 html.light .opp-card,
