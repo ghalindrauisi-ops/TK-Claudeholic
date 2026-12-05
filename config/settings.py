@@ -120,6 +120,7 @@ if _database_url and importlib.util.find_spec("dj_database_url") is not None:
         "default": dj_database_url.parse(
             _database_url,
             conn_max_age=600,
+            conn_health_checks=True,
             ssl_require=not DEBUG,
         )
     }
