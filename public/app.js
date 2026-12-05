@@ -449,12 +449,60 @@ function findCachedProfileByEmail(email) {
   if (state?.user?.email && state.user.email.toLowerCase().trim() === target) {
     return state.user;
   }
-  const sources = [
-    ...(state?.friends || []),
-    ...(state?.discoveredApiUsers || []),
-    ...(state?.matchCandidates || [])
-  ];
-  return sources.find((u) => String(u?.email || u?.friendKey || "").toLowerCase().trim() === target) || null;
+  const candidates = [];
+  const pushIfMatch = (obj, emailVal, nameVal, photoVal, extra = {}) => {
+    const e = String(emailVal || "").toLowerCase().trim();
+    if (e !== target) return;
+    candidates.push({
+      email: e,
+      name: nameVal || obj?.name || "",
+      univ: extra.univ || obj?.univ || "",
+      major: extra.major || obj?.major || "",
+      photoUrl: typeof photoVal === "string" ? photoVal : "",
+      ...obj
+    });
+  };
+
+  [...(state?.friends || []), ...(state?.discoveredApiUsers || []), ...(state?.matchCandidates || [])].forEach((u) => {
+    if (!u) return;
+    pushIfMatch(u, u.email || u.friendKey, u.name, u.photoUrl);
+  });
+
+  (state?.rooms || []).forEach((r) => {
+    if (!r) return;
+    pushIfMatch({}, r.leaderEmail, r.leaderName, r.leaderPhotoUrl, { univ: r.leaderUniv });
+    const mProfiles = Array.isArray(r.memberProfiles) ? r.memberProfiles : Array.isArray(r.member_profiles) ? r.member_profiles : [];
+    mProfiles.forEach((mp) => {
+      if (mp) pushIfMatch(mp, mp.email, mp.name, mp.photoUrl);
+    });
+    const joinReqs = Array.isArray(r.joinRequests) ? r.joinRequests : [];
+    joinReqs.forEach((rq) => {
+      if (rq) pushIfMatch(rq, rq.email || rq.requester_email, rq.name || rq.requester_name, rq.photoUrl || rq.applicant_photo_url);
+    });
+  });
+
+  [...(state?.allOpportunities || []), ...(state?.opportunities || [])].forEach((opp) => {
+    (opp?.roomOpeners || []).forEach((op) => {
+      if (op) pushIfMatch(op, op.email, op.name, op.photoUrl);
+    });
+  });
+
+  (state?.pendingFriendRequests || []).forEach((req) => {
+    const fu = req?.from_user;
+    if (fu) pushIfMatch(fu, fu.email, fu.name, fu.photoUrl);
+  });
+
+  (state?.incomingMatchInvites || []).forEach((inv) => {
+    const fu = inv?.from_user;
+    if (fu) pushIfMatch(fu, fu.email, fu.name, fu.photoUrl);
+  });
+
+  (state?.pendingInvites || []).forEach((inv) => {
+    if (inv) pushIfMatch({}, inv.invited_by_email, inv.leader_name || inv.invited_by_name, inv.leader_photo_url || inv.invited_by_photo_url);
+  });
+
+  if (!candidates.length) return null;
+  return candidates.find((c) => c.photoUrl && isSafeAvatarSrc(c.photoUrl)) || candidates[0];
 }
 
 function normalizeClientRoom(r) {
@@ -622,6 +670,9 @@ async function loadOpportunitiesFromApi() {
     if (state.activeTab === "save" && typeof renderSaved === "function") {
       renderSaved();
     }
+    if (state.activeTab === "calendar" && typeof renderCalendar === "function") {
+      renderCalendar();
+    }
   } catch (_err) {
     if (!state.opportunitiesLoadedFromApi && !state.opportunities.length) {
       state.opportunities = [...FALLBACK_OPPORTUNITIES];
@@ -640,11 +691,211 @@ function canManageOpp(opp) {
   );
 }
 
-function resetPostFormMode() {
+function toLocalYmd(dateObj) {
+  const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function toLocalHm(dateObj) {
+  const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+  if (Number.isNaN(d.getTime())) return "23:59";
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function formatDeadlineBadgeText(ms) {
+  if (!ms || Number.isNaN(ms)) return "Belum dipilih";
+  const d = new Date(ms);
+  const datePart = d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  const timePart = toLocalHm(d);
+  const diffDays = Math.ceil((ms - Date.now()) / DAY_MS);
+  const rel = diffDays > 0 ? `${diffDays} hari lagi` : diffDays === 0 ? "Hari ini" : "Sudah lewat";
+  return `${datePart}, ${timePart} WIB · ${rel}`;
+}
+
+function createDeadlineCalendarController({
+  calendarBoxId,
+  dateInputId,
+  timeInputId,
+  previewId,
+  presetSelector
+}) {
+  const today = new Date();
+  let viewYear = today.getFullYear();
+  let viewMonth = today.getMonth();
+
+  const renderCalendar = () => {
+    const box = document.getElementById(calendarBoxId);
+    const dateInput = document.getElementById(dateInputId);
+    const timeInput = document.getElementById(timeInputId);
+    const previewEl = document.getElementById(previewId);
+    if (!box || !dateInput) return;
+
+    const selectedYmd = dateInput.value || toLocalYmd(new Date(Date.now() + 7 * DAY_MS));
+    const timeVal = timeInput?.value || "23:59";
+    const parsedTarget = new Date(`${selectedYmd}T${timeVal}:00`);
+    if (previewEl && !Number.isNaN(parsedTarget.getTime())) {
+      previewEl.textContent = formatDeadlineBadgeText(parsedTarget.getTime());
+    }
+
+    const monthStart = new Date(viewYear, viewMonth, 1);
+    const monthLabel = monthStart.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+    const startWeekday = monthStart.getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const todayYmd = toLocalYmd(new Date());
+
+    const cells = [];
+    for (let i = 0; i < startWeekday; i++) {
+      cells.push(`<span class="inline-cal-day is-empty" aria-hidden="true"></span>`);
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const ymd = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const isPast = ymd < todayYmd;
+      const isSelected = ymd === selectedYmd;
+      const isToday = ymd === todayYmd;
+      cells.push(
+        `<button type="button" class="inline-cal-day ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""} ${
+          isPast ? "is-past" : ""
+        }" data-inline-cal-ymd="${ymd}" ${isPast ? "disabled" : ""}>${day}</button>`
+      );
+    }
+
+    box.innerHTML = `
+      <div class="inline-cal-head">
+        <button type="button" class="inline-cal-nav" data-inline-cal-nav="-1" aria-label="Bulan sebelumnya">←</button>
+        <span class="inline-cal-month">${escapeHTML(monthLabel)}</span>
+        <button type="button" class="inline-cal-nav" data-inline-cal-nav="1" aria-label="Bulan berikutnya">→</button>
+      </div>
+      <div class="inline-cal-weekdays"><span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span></div>
+      <div class="inline-cal-grid">${cells.join("")}</div>
+    `;
+
+    box.querySelectorAll("[data-inline-cal-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const delta = Number(btn.dataset.inlineCalNav || 0);
+        const next = new Date(viewYear, viewMonth + delta, 1);
+        viewYear = next.getFullYear();
+        viewMonth = next.getMonth();
+        renderCalendar();
+      });
+    });
+
+    box.querySelectorAll("[data-inline-cal-ymd]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ymd = btn.dataset.inlineCalYmd;
+        if (!ymd) return;
+        dateInput.value = ymd;
+        document.querySelectorAll(presetSelector).forEach((p) => p.classList.remove("active"));
+        renderCalendar();
+      });
+    });
+  };
+
+  const setDateFromMs = (ms) => {
+    const d = new Date(ms || Date.now() + 7 * DAY_MS);
+    const dateInput = document.getElementById(dateInputId);
+    const timeInput = document.getElementById(timeInputId);
+    if (dateInput) dateInput.value = toLocalYmd(d);
+    if (timeInput) timeInput.value = toLocalHm(d);
+    viewYear = d.getFullYear();
+    viewMonth = d.getMonth();
+    renderCalendar();
+  };
+
+  const setDateFromYmd = (ymd, timeStr = "23:59") => {
+    const dateInput = document.getElementById(dateInputId);
+    const timeInput = document.getElementById(timeInputId);
+    if (dateInput && ymd) dateInput.value = ymd;
+    if (timeInput && timeStr) timeInput.value = timeStr;
+    const parts = String(ymd || "").split("-").map(Number);
+    if (parts.length === 3 && parts[0] && parts[1]) {
+      viewYear = parts[0];
+      viewMonth = parts[1] - 1;
+    }
+    renderCalendar();
+  };
+
+  const getDeadlineDate = () => {
+    const dateVal = document.getElementById(dateInputId)?.value || "";
+    const timeVal = document.getElementById(timeInputId)?.value || "23:59";
+    if (!dateVal) return null;
+    const parsed = new Date(`${dateVal}T${timeVal}:00`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+
+  const bindInputs = () => {
+    const dateInput = document.getElementById(dateInputId);
+    const timeInput = document.getElementById(timeInputId);
+    if (dateInput && !dateInput.dataset.calBound) {
+      dateInput.dataset.calBound = "1";
+      const minYmd = toLocalYmd(new Date());
+      dateInput.min = minYmd;
+      dateInput.addEventListener("change", () => {
+        if (dateInput.value) {
+          const parts = dateInput.value.split("-").map(Number);
+          if (parts.length === 3) {
+            viewYear = parts[0];
+            viewMonth = parts[1] - 1;
+          }
+        }
+        document.querySelectorAll(presetSelector).forEach((p) => p.classList.remove("active"));
+        renderCalendar();
+      });
+    }
+    if (timeInput && !timeInput.dataset.calBound) {
+      timeInput.dataset.calBound = "1";
+      timeInput.addEventListener("change", renderCalendar);
+    }
+    document.querySelectorAll(presetSelector).forEach((btn) => {
+      if (btn.dataset.calBound) return;
+      btn.dataset.calBound = "1";
+      btn.addEventListener("click", () => {
+        const daysOffset = Number(btn.dataset.deadlinePreset || btn.dataset.editorPreset || 7);
+        const target = new Date(Date.now() + daysOffset * DAY_MS);
+        target.setHours(23, 59, 0, 0);
+        document.querySelectorAll(presetSelector).forEach((p) => p.classList.toggle("active", p === btn));
+        setDateFromMs(target.getTime());
+      });
+    });
+  };
+
+  return { renderCalendar, setDateFromMs, setDateFromYmd, getDeadlineDate, bindInputs };
+}
+
+const postDeadlinePicker = createDeadlineCalendarController({
+  calendarBoxId: "post-deadline-calendar-box",
+  dateInputId: "post-deadline-date",
+  timeInputId: "post-deadline-time",
+  previewId: "post-deadline-preview",
+  presetSelector: "[data-deadline-preset]"
+});
+
+const editorDeadlinePicker = createDeadlineCalendarController({
+  calendarBoxId: "deadline-editor-calendar-box",
+  dateInputId: "deadline-editor-date",
+  timeInputId: "deadline-editor-time",
+  previewId: "deadline-editor-preview",
+  presetSelector: "[data-editor-preset]"
+});
+
+function resetPostFormMode(defaultYmd = null) {
   editingOppId = null;
   document.getElementById("form-post-info").reset();
   document.querySelector("#modal-post-info .modal-title").textContent = "Posting Informasi Kegiatan Baru";
   document.querySelector("#form-post-info button[type='submit']").textContent = "Publikasikan ke Explore";
+  postDeadlinePicker.bindInputs();
+  if (defaultYmd) {
+    document.querySelectorAll("[data-deadline-preset]").forEach((p) => p.classList.remove("active"));
+    postDeadlinePicker.setDateFromYmd(defaultYmd, "23:59");
+  } else {
+    const defaultDate = new Date(Date.now() + 7 * DAY_MS);
+    defaultDate.setHours(23, 59, 0, 0);
+    document.querySelectorAll("[data-deadline-preset]").forEach((p) => p.classList.toggle("active", p.dataset.deadlinePreset === "7"));
+    postDeadlinePicker.setDateFromMs(defaultDate.getTime());
+  }
 }
 
 function openEditOpportunityModal(opp) {
@@ -653,7 +904,8 @@ function openEditOpportunityModal(opp) {
   document.getElementById("post-title").value = opp.title;
   document.getElementById("post-category").value = opp.category;
   document.getElementById("post-organizer").value = opp.organizer;
-  document.getElementById("post-days").value = Math.min(120, Math.max(1, Math.ceil((opp.deadline - Date.now()) / DAY_MS)));
+  document.querySelectorAll("[data-deadline-preset]").forEach((p) => p.classList.remove("active"));
+  postDeadlinePicker.setDateFromMs(Math.max(Date.now() + HOUR_MS, Number(opp.deadline || Date.now() + 7 * DAY_MS)));
   const modeSelect = document.getElementById("post-mode");
   if (modeSelect) modeSelect.value = opp.attendanceMode || inferAttendanceMode("", opp.format) || "hybrid";
   const feeSelect = document.getElementById("post-fee");
@@ -666,6 +918,18 @@ function openEditOpportunityModal(opp) {
   document.querySelector("#modal-post-info .modal-title").textContent = "Edit Informasi Kegiatan";
   document.querySelector("#form-post-info button[type='submit']").textContent = "Simpan Perubahan";
   openModal("modal-post-info");
+}
+
+function openDeadlineEditorModal(opp) {
+  if (!opp || !canManageOpp(opp)) return;
+  const oppIdInput = document.getElementById("deadline-editor-opp-id");
+  const subEl = document.getElementById("deadline-editor-subtitle");
+  if (oppIdInput) oppIdInput.value = String(opp.id);
+  if (subEl) subEl.innerHTML = `Kegiatan: <strong>${escapeHTML(opp.title)}</strong>`;
+  editorDeadlinePicker.bindInputs();
+  document.querySelectorAll("[data-editor-preset]").forEach((p) => p.classList.remove("active"));
+  editorDeadlinePicker.setDateFromMs(Math.max(Date.now() + HOUR_MS, Number(opp.deadline || Date.now() + 7 * DAY_MS)));
+  openModal("modal-deadline-editor");
 }
 
 function showDeleteConfirmModal(title, heading = "HAPUS INFO", bodyMessage = null) {
@@ -783,6 +1047,8 @@ async function deleteOpportunity(opp) {
       switchTab(state.returnTab || "explore", false);
     } else if (state.activeTab === "save") {
       renderSaved();
+    } else if (state.activeTab === "calendar") {
+      renderCalendar();
     } else {
       renderOpportunities();
     }
@@ -1042,7 +1308,11 @@ const state = {
   connectedCandidateIds: new Set(),
   pendingPostLoginAction: null,
   activeChat: null, // { type: "room"|"dm", targetId, title, subtitle }
-  chatPagination: { limit: 30, offset: 0, total: 0, hasMore: false, loadingOlder: false }
+  chatPagination: { limit: 30, offset: 0, total: 0, hasMore: false, loadingOlder: false },
+  calendarYear: new Date().getFullYear(),
+  calendarMonth: new Date().getMonth(),
+  calendarSelectedYmd: toLocalYmd(new Date()),
+  calendarScope: "all"
 };
 
 const LAST_PAGE_STATE_KEY = "sinfo_last_page_state";
@@ -1107,11 +1377,18 @@ function resolveLeaderPhoto(email, explicitPhoto) {
   if (state.user && email && state.user.email.toLowerCase() === String(email).toLowerCase() && state.user.photoUrl) {
     return isSafeAvatarSrc(state.user.photoUrl) ? state.user.photoUrl : "";
   }
+  if (email) {
+    const cached = findCachedProfileByEmail(email);
+    if (cached && cached.photoUrl && isSafeAvatarSrc(cached.photoUrl)) {
+      return cached.photoUrl;
+    }
+  }
   return "";
 }
 
-function renderLeaderAvatarHTML(name, photoUrl, bgColor = "#4f46e5") {
-  const safePhoto = photoUrl && isSafeAvatarSrc(photoUrl) ? photoUrl : "";
+function renderLeaderAvatarHTML(name, photoUrl, bgColor = "#4f46e5", email = "") {
+  const resolved = resolveLeaderPhoto(email, photoUrl);
+  const safePhoto = resolved && isSafeAvatarSrc(resolved) ? resolved : "";
   if (safePhoto) {
     return `<span class="room-leader-avatar has-photo" style="background:${escapeHTML(bgColor)}"><img src="${escapeHTML(safePhoto)}" alt="${escapeHTML(name)}" /></span>`;
   }
@@ -1119,12 +1396,13 @@ function renderLeaderAvatarHTML(name, photoUrl, bgColor = "#4f46e5") {
 }
 
 function renderSmallAvatarHTML(name, photoUrl, { bgColor = "#4f46e5", className = "opener-avatar", email = "", style = "" } = {}) {
-  const safePhoto = photoUrl && isSafeAvatarSrc(photoUrl) ? photoUrl : "";
+  const resolved = resolveLeaderPhoto(email, photoUrl);
+  const safePhoto = resolved && isSafeAvatarSrc(resolved) ? resolved : "";
   const profileAttr = email ? ` data-view-user-profile="${escapeHTML(email)}" title="Lihat profil ${escapeHTML(name)}"` : ` title="${escapeHTML(name)}"`;
   const clickClass = email ? " is-profile-clickable" : "";
   const extraStyle = style ? ` ${style}` : "";
   if (safePhoto) {
-    return `<span class="${className}${clickClass}" style="background:${escapeHTML(bgColor)};${extraStyle}"${profileAttr}><img src="${escapeHTML(safePhoto)}" alt="${escapeHTML(name)}" /></span>`;
+    return `<span class="${className}${clickClass} has-photo" style="background:${escapeHTML(bgColor)};${extraStyle}"${profileAttr}><img src="${escapeHTML(safePhoto)}" alt="${escapeHTML(name)}" /></span>`;
   }
   return `<span class="${className}${clickClass}" style="background:${escapeHTML(bgColor)};${extraStyle}"${profileAttr}>${escapeHTML(getInitials(name || "MH"))}</span>`;
 }
@@ -1375,13 +1653,25 @@ function showToast(msg) {
 }
 
 function syncModalScrollLock() {
-  const hasOpenModal = Array.from(document.querySelectorAll(".modal-backdrop")).some(
+  const openModals = Array.from(document.querySelectorAll(".modal-backdrop")).filter(
     (m) => !m.classList.contains("hidden")
   );
+  const hasOpenModal = openModals.length > 0;
+  const hasPagePopupOpen = openModals.some((m) => m.classList.contains("page-popup-backdrop"));
   document.body.classList.toggle("modal-scroll-locked", hasOpenModal);
+  document.body.classList.toggle("page-popup-open", hasPagePopupOpen);
   if (window.SinfoMotion && typeof window.SinfoMotion.setSmoothScrollPaused === "function") {
     window.SinfoMotion.setSmoothScrollPaused(hasOpenModal);
   }
+}
+
+function closeAllPagePopups() {
+  ["modal-view-profile", "modal-team-chat"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el && !el.classList.contains("hidden")) {
+      closeModal(id);
+    }
+  });
 }
 
 function openModal(id) {
@@ -1573,9 +1863,15 @@ function closeMobileDrawers() {
 
 function switchTab(tabName, withLoader = true) {
   hideRoomHoverPopoutImmediate();
+  closeAllPagePopups();
   const executeSwitch = () => {
     if (tabName !== "opp-detail" && window.SinfoMotion && typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
       window.SinfoMotion.destroyOppOtherPinnedScroll();
+    }
+    if (tabName === "profile" && state.activeTab !== "profile" && state.activeTab !== "opp-detail") {
+      state.returnTab = ["explore", "rooms", "friends", "match", "save", "calendar"].includes(state.activeTab)
+        ? state.activeTab
+        : "explore";
     }
     state.activeTab = tabName;
     saveLastPageState();
@@ -1594,13 +1890,14 @@ function switchTab(tabName, withLoader = true) {
         friends: "Teman",
         match: "Match",
         save: "Save",
+        calendar: "Kalender",
         profile: "Profil",
         "opp-detail": "Info Lomba"
       };
       mobileLabel.textContent = labelMap[tabName] || "Menu";
     }
 
-    ["explore", "rooms", "friends", "match", "save", "profile", "opp-detail"].forEach((t) => {
+    ["explore", "rooms", "friends", "match", "save", "calendar", "profile", "opp-detail"].forEach((t) => {
       const sec = document.getElementById(`tab-${t}`);
       if (sec) sec.classList.toggle("hidden", t !== tabName);
     });
@@ -1629,6 +1926,7 @@ function switchTab(tabName, withLoader = true) {
       renderSmartMatch();
     }
     if (tabName === "save") renderSaved();
+    if (tabName === "calendar") renderCalendar();
     if (tabName === "profile") renderProfile();
     if (tabName !== "opp-detail" && window.SinfoMotion) {
       if (typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
@@ -1650,9 +1948,11 @@ function switchTab(tabName, withLoader = true) {
       friends: "Menyiapkan Jaringan Teman Mahasiswa",
       match: "Memindai radar... Mencocokkan Rekan Tim",
       save: "Menjaga tenggat... Membuka Daftar Save",
+      calendar: "Menyusun jadwal... Membuka Kalender Tenggat",
       profile: "Nyam nyam... Memuat Profil Mahasiswa"
     };
-    triggerPandaTransition(tabName === "friends" ? "match" : tabName, labels[tabName], executeSwitch);
+    const pandaMode = tabName === "friends" ? "match" : tabName === "calendar" ? "save" : tabName;
+    triggerPandaTransition(pandaMode, labels[tabName], executeSwitch);
   } else {
     executeSwitch();
   }
@@ -1793,7 +2093,7 @@ function createOpportunityCardHTML(opp) {
       <!-- LIVE DEADLINE COUNTER DI SAMPING TOMBOL DAFTAR & SAVE -->
       <div class="card-bottom-bar">
         <div class="deadline-counter-box">
-          <span class="deadline-caption">Sisa Waktu Daftar</span>
+          <span class="deadline-caption">Tenggat: ${escapeHTML(formatShortDeadlineDate(opp.deadline) || "-")}</span>
           <span class="deadline-timer" data-deadline="${opp.deadline}">${formatCountdown(opp.deadline)}</span>
         </div>
 
@@ -1810,7 +2110,8 @@ function createOpportunityCardHTML(opp) {
       </div>
       ${
         canManageOpp(opp)
-          ? `<div style="display:flex;gap:0.5rem;justify-content:flex-end;">
+          ? `<div style="display:flex;gap:0.5rem;justify-content:flex-end;flex-wrap:wrap;">
+               <button type="button" class="btn-inline-add ui-ico-row" data-edit-deadline="${escapeHTML(opp.id)}">${svgIcon("clock", 13)}<span>Atur Tenggat</span></button>
                <button type="button" class="btn-inline-add ui-ico-row" data-edit-opp="${escapeHTML(opp.id)}">${svgIcon("edit", 13)}<span>Edit</span></button>
                <button type="button" class="profile-photo-remove-btn ui-ico-row" data-delete-opp="${escapeHTML(opp.id)}">${svgIcon("trash", 13)}<span>Hapus</span></button>
              </div>`
@@ -1872,6 +2173,19 @@ function renderOpportunities() {
   if (window.SinfoMotion) window.SinfoMotion.animateCards(grid, ".motion-card", true);
 }
 
+function formatShortDeadlineDate(ms) {
+  if (!ms || Number.isNaN(Number(ms))) return "";
+  try {
+    return new Date(Number(ms)).toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
+  } catch (_err) {
+    return "";
+  }
+}
+
 function renderSaved() {
   const grid = document.getElementById("saved-grid");
   if (!grid) return;
@@ -1889,8 +2203,190 @@ function renderSaved() {
   if (window.SinfoMotion) window.SinfoMotion.animateCards(grid, ".motion-card", true);
 }
 
+function renderCalendar() {
+  const monthTitleEl = document.getElementById("cal-month-title");
+  const daysGridEl = document.getElementById("cal-days-grid");
+  const selectedTitleEl = document.getElementById("cal-selected-date-title");
+  const agendaListEl = document.getElementById("cal-agenda-list");
+  if (!monthTitleEl || !daysGridEl || !agendaListEl) return;
+
+  document.querySelectorAll("[data-cal-scope]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.calScope === (state.calendarScope || "all"));
+  });
+
+  const pool = state.allOpportunities.length ? state.allOpportunities : state.opportunities;
+  const scopedOpps = pool.filter((opp) => {
+    if (!opp || !opp.deadline) return false;
+    if (state.calendarScope === "saved") return Boolean(state.user && state.savedIds.has(String(opp.id)));
+    if (state.calendarScope === "mine") return canManageOpp(opp);
+    return true;
+  });
+
+  const byDateMap = new Map();
+  scopedOpps.forEach((opp) => {
+    const ymd = toLocalYmd(Number(opp.deadline));
+    if (!ymd) return;
+    if (!byDateMap.has(ymd)) byDateMap.set(ymd, []);
+    byDateMap.get(ymd).push(opp);
+  });
+
+  const year = state.calendarYear;
+  const month = state.calendarMonth;
+  const monthStart = new Date(year, month, 1);
+  monthTitleEl.textContent = monthStart.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+
+  const startWeekday = monthStart.getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const todayYmd = toLocalYmd(new Date());
+  const selectedYmd = state.calendarSelectedYmd || todayYmd;
+
+  const dayCells = [];
+  for (let i = 0; i < startWeekday; i++) {
+    dayCells.push(`<div class="cal-cell is-empty" aria-hidden="true"></div>`);
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const ymd = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const items = byDateMap.get(ymd) || [];
+    const isToday = ymd === todayYmd;
+    const isSelected = ymd === selectedYmd;
+    const dotsHTML = items
+      .slice(0, 3)
+      .map((item) => `<span class="cal-dot ${getCategoryClass(item.category)}" title="${escapeHTML(item.title)}"></span>`)
+      .join("");
+    const extraBadge = items.length > 3 ? `<span class="cal-dot-more">+${items.length - 3}</span>` : "";
+
+    dayCells.push(`
+      <button type="button" class="cal-cell ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""} ${
+        items.length ? "has-deadlines" : ""
+      }" data-cal-day="${ymd}" aria-label="${day} ${monthTitleEl.textContent}${items.length ? `, ${items.length} tenggat` : ""}">
+        <span class="cal-day-num">${day}</span>
+        ${items.length ? `<span class="cal-dots-row">${dotsHTML}${extraBadge}</span>` : ""}
+      </button>
+    `);
+  }
+
+  daysGridEl.innerHTML = dayCells.join("");
+
+  daysGridEl.querySelectorAll("[data-cal-day]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.calendarSelectedYmd = btn.dataset.calDay;
+      renderCalendar();
+    });
+  });
+
+  if (selectedTitleEl) {
+    const parsedSel = new Date(`${selectedYmd}T12:00:00`);
+    selectedTitleEl.textContent = Number.isNaN(parsedSel.getTime())
+      ? selectedYmd
+      : parsedSel.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  }
+
+  const postBtn = document.getElementById("cal-post-on-date-btn");
+  if (postBtn) {
+    const isPastDate = selectedYmd < todayYmd;
+    postBtn.disabled = isPastDate;
+    postBtn.title = isPastDate ? "Pilih tanggal hari ini atau mendatang untuk posting info baru" : "Posting kegiatan baru dengan tenggat di tanggal ini";
+  }
+
+  const selectedItems = (byDateMap.get(selectedYmd) || []).slice().sort((a, b) => Number(a.deadline) - Number(b.deadline));
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}-`;
+  const monthUpcoming = scopedOpps
+    .filter((opp) => toLocalYmd(Number(opp.deadline)).startsWith(monthPrefix) && toLocalYmd(Number(opp.deadline)) !== selectedYmd)
+    .sort((a, b) => Number(a.deadline) - Number(b.deadline));
+
+  const renderAgendaItem = (opp) => {
+    const isSaved = Boolean(state.user && state.savedIds.has(String(opp.id)));
+    const canManage = canManageOpp(opp);
+    const timeStr = toLocalHm(Number(opp.deadline));
+    const dateStr = formatShortDeadlineDate(opp.deadline);
+    return `
+      <div class="cal-agenda-item" data-cal-opp-id="${escapeHTML(opp.id)}">
+        <div class="cal-agenda-item-top">
+          <span class="cat-kicker ${getCategoryClass(opp.category)}">${escapeHTML(opp.category)}</span>
+          <span class="cal-agenda-time">${escapeHTML(dateStr)} · ${escapeHTML(timeStr)} WIB</span>
+        </div>
+        <h4 class="cal-agenda-item-title">${escapeHTML(opp.title)}</h4>
+        <p class="cal-agenda-item-org">${escapeHTML(opp.organizer)} · <span class="cal-agenda-countdown" data-deadline="${opp.deadline}">${formatCountdown(opp.deadline)}</span></p>
+        <div class="cal-agenda-actions">
+          <button type="button" class="btn-friend-mini" data-cal-open-opp="${escapeHTML(opp.id)}">Lihat Info →</button>
+          <button type="button" class="btn-friend-mini ${isSaved ? "is-friend" : ""}" data-cal-toggle-save="${escapeHTML(opp.id)}">${isSaved ? "Tersimpan" : "Save"}</button>
+          ${
+            canManage
+              ? `<button type="button" class="btn-inline-add ui-ico-row" data-cal-edit-deadline="${escapeHTML(opp.id)}">${svgIcon("edit", 12)}<span>Atur Tenggat</span></button>`
+              : ""
+          }
+        </div>
+      </div>
+    `;
+  };
+
+  let agendaHTML = "";
+  if (selectedItems.length) {
+    agendaHTML += `<div class="cal-agenda-group">${selectedItems.map(renderAgendaItem).join("")}</div>`;
+  } else {
+    agendaHTML += `<p class="empty-state-text cal-empty-day">Tidak ada tenggat pada tanggal ini${
+      state.calendarScope === "mine" ? " untuk info yang kamu buat" : state.calendarScope === "saved" ? " di daftar Save" : ""
+    }.</p>`;
+  }
+
+  if (monthUpcoming.length) {
+    agendaHTML += `
+      <div class="cal-upcoming-divider">
+        <span>Jadwal Lain di ${escapeHTML(monthTitleEl.textContent)} (${monthUpcoming.length})</span>
+      </div>
+      <div class="cal-agenda-group">${monthUpcoming.map(renderAgendaItem).join("")}</div>
+    `;
+  } else if (!selectedItems.length && !scopedOpps.length) {
+    agendaHTML += `<p class="empty-state-text" style="margin-top:0.5rem;">Belum ada kegiatan terjadwal pada filter ini.</p>`;
+  }
+
+  agendaListEl.innerHTML = agendaHTML;
+
+  agendaListEl.querySelectorAll("[data-cal-open-opp]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = pool.find((o) => String(o.id) === String(btn.dataset.calOpenOpp));
+      if (target) openOpportunityDetailPage(target);
+    });
+  });
+
+  agendaListEl.querySelectorAll("[data-cal-toggle-save]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = String(btn.dataset.calToggleSave || "");
+      requireAuth("Masuk dengan SSO UI untuk menyimpan informasi kegiatan ke daftar Save.", () => {
+        if (state.savedIds.has(id)) {
+          state.savedIds.delete(id);
+          adjustInterestedCount(id, -1);
+          showToast("Dihapus dari daftar Save.");
+        } else {
+          state.savedIds.add(id);
+          adjustInterestedCount(id, 1);
+          showToast("Berhasil disimpan ke daftar Save!");
+        }
+        syncUserToServer();
+        syncNavbarAuthUI();
+        renderCalendar();
+      });
+    });
+  });
+
+  agendaListEl.querySelectorAll("[data-cal-edit-deadline]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = pool.find((o) => String(o.id) === String(btn.dataset.calEditDeadline));
+      if (target) openDeadlineEditorModal(target);
+    });
+  });
+}
+
 function bindCardEvents(container) {
-    container.querySelectorAll("[data-edit-opp]").forEach((btn) => {
+  container.querySelectorAll("[data-edit-deadline]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const opp = state.opportunities.find((o) => o.id === btn.dataset.editDeadline);
+      if (opp && canManageOpp(opp)) openDeadlineEditorModal(opp);
+    });
+  });
+  container.querySelectorAll("[data-edit-opp]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const opp = state.opportunities.find((o) => o.id === btn.dataset.editOpp);
@@ -2439,11 +2935,22 @@ function renderIncomingFriendRequests() {
     .map((req) => {
       const from = req.from_user || {};
       const reqId = req.request_id ?? req.id ?? "";
+      const fromName = from.name || from.email || "Mahasiswa";
+      const fromEmail = from.email || "";
+      const fromPhoto = from.photoUrl || "";
       return `
       <div class="invite-row" data-friend-req-id="${escapeHTML(reqId)}">
-        <div class="invite-row-info">
-          <p class="invite-row-title">${escapeHTML(from.name || from.email || "Mahasiswa")}</p>
-          <p class="invite-row-meta">${escapeHTML(from.univ || "Kampus")} • ${escapeHTML(from.major || "Mahasiswa")}</p>
+        <div class="invite-row-info-with-avatar ${fromEmail ? "is-profile-clickable" : ""}" ${fromEmail ? `data-view-user-profile="${escapeHTML(fromEmail)}"` : ""}>
+          ${renderSmallAvatarHTML(fromName, fromPhoto, {
+            bgColor: "#4f46e5",
+            className: "opener-avatar",
+            email: fromEmail,
+            style: "margin-left:0;width:38px;height:38px;font-size:0.8rem;"
+          })}
+          <div class="invite-row-info">
+            <p class="invite-row-title">${escapeHTML(fromName)}</p>
+            <p class="invite-row-meta">${escapeHTML(from.univ || "Kampus")} • ${escapeHTML(from.major || "Mahasiswa")}</p>
+          </div>
         </div>
         <div class="invite-row-actions">
           <button type="button" class="btn-letter-accept ui-ico-row" data-respond-friend-req="accept" data-friend-req-id="${escapeHTML(reqId)}">${svgIcon("check", 13)}<span>Terima</span></button>
@@ -3120,19 +3627,36 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
     (e) => e && (!room.leaderEmail || e.toLowerCase() !== room.leaderEmail.toLowerCase())
   );
 
+  const memberProfilesList = Array.isArray(room.memberProfiles)
+    ? room.memberProfiles
+    : Array.isArray(room.member_profiles)
+    ? room.member_profiles
+    : [];
+
   const memberDisplayName = (email) => {
-    const req = joinRequests.find((rq) => String(rq.email || "").toLowerCase() === String(email).toLowerCase());
+    const lower = String(email || "").toLowerCase().trim();
+    const mp = memberProfilesList.find((m) => String(m.email || "").toLowerCase().trim() === lower);
+    if (mp?.name) return mp.name;
+    const cached = findCachedProfileByEmail(lower);
+    if (cached?.name) return cached.name;
+    const req = joinRequests.find((rq) => String(rq.email || "").toLowerCase() === lower);
     if (req?.name) return req.name;
-    const inv = invitedList.find((iv) => String(iv.friendKey || "").toLowerCase() === String(email).toLowerCase());
+    const inv = invitedList.find((iv) => String(iv.friendKey || "").toLowerCase() === lower);
     if (inv?.name) return inv.name;
     return String(email).split("@")[0];
+  };
+
+  const memberPhoto = (email) => {
+    const lower = String(email || "").toLowerCase().trim();
+    const mp = memberProfilesList.find((m) => String(m.email || "").toLowerCase().trim() === lower);
+    return resolveLeaderPhoto(lower, mp?.photoUrl || "");
   };
 
   return `
     <article class="room-elongated-card motion-card" data-room-card="${escapeHTML(room.id)}">
       <div class="room-elongated-main">
         <div class="room-elongated-avatar-col ${room.leaderEmail ? "is-profile-clickable" : ""}" ${room.leaderEmail ? `data-view-user-profile="${escapeHTML(room.leaderEmail)}"` : ""} title="Lihat profil ${escapeHTML(room.leaderName)} (${escapeHTML(room.leaderUniv)})">
-          ${renderLeaderAvatarHTML(room.leaderName, leaderPhoto, "#4f46e5")}
+          ${renderLeaderAvatarHTML(room.leaderName, leaderPhoto, "#4f46e5", room.leaderEmail)}
         </div>
 
         <div class="room-elongated-info">
@@ -3188,6 +3712,11 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
                       .map(
                         (mEmail) => `
                         <span class="room-member-chip">
+                          ${renderSmallAvatarHTML(memberDisplayName(mEmail), memberPhoto(mEmail), {
+                            bgColor: "#4f46e5",
+                            className: "room-member-chip-avatar",
+                            email: mEmail
+                          })}
                           <span class="is-profile-clickable" data-view-user-profile="${escapeHTML(mEmail)}" title="Lihat profil ${escapeHTML(memberDisplayName(mEmail))}">${escapeHTML(memberDisplayName(mEmail))}</span>
                           <button type="button" class="btn-kick-member" data-room-kick-member="${escapeHTML(room.id)}" data-member-email="${escapeHTML(mEmail)}" title="Keluarkan ${escapeHTML(memberDisplayName(mEmail))}">Keluarkan</button>
                         </span>
@@ -3555,20 +4084,31 @@ function renderIncomingInvites() {
   if (countEl) countEl.textContent = String(pending.length);
 
   listEl.innerHTML = pending
-    .map(
-      (inv) => `
+    .map((inv) => {
+      const inviterEmail = inv.invited_by_email || "";
+      const inviterName = inv.leader_name || inv.invited_by_name || inviterEmail || inv.invited_by || "Ketua Tim";
+      const inviterPhoto = inv.leader_photo_url || inv.invited_by_photo_url || "";
+      return `
       <div class="invite-row" data-invite-id="${escapeHTML(inv.id)}">
-        <div class="invite-row-info">
-          <p class="invite-row-title">${escapeHTML(inv.room_title || inv.room_name || "Team Room")}</p>
-          <p class="invite-row-meta">Diundang oleh <strong>${escapeHTML(inv.leader_name || inv.invited_by_name || inv.invited_by_email || inv.invited_by || "Ketua Tim")}</strong> • ${escapeHTML(inv.room_opp_title || inv.opp_title || "Kompetisi")}</p>
+        <div class="invite-row-info-with-avatar ${inviterEmail ? "is-profile-clickable" : ""}" ${inviterEmail ? `data-view-user-profile="${escapeHTML(inviterEmail)}"` : ""}>
+          ${renderSmallAvatarHTML(inviterName, inviterPhoto, {
+            bgColor: "#4f46e5",
+            className: "opener-avatar",
+            email: inviterEmail,
+            style: "margin-left:0;width:38px;height:38px;font-size:0.8rem;"
+          })}
+          <div class="invite-row-info">
+            <p class="invite-row-title">${escapeHTML(inv.room_title || inv.room_name || "Team Room")}</p>
+            <p class="invite-row-meta">Diundang oleh <strong>${escapeHTML(inviterName)}</strong> • ${escapeHTML(inv.room_opp_title || inv.opp_title || "Kompetisi")}</p>
+          </div>
         </div>
         <div class="invite-row-actions">
           <button type="button" class="btn-letter-accept ui-ico-row" data-respond-invite="accept" data-invite-id="${escapeHTML(inv.id)}">${svgIcon("check", 13)}<span>Terima</span></button>
           <button type="button" class="btn-letter-reject ui-ico-row" data-respond-invite="decline" data-invite-id="${escapeHTML(inv.id)}">${svgIcon("close", 13)}<span>Tolak</span></button>
         </div>
       </div>
-    `
-    )
+    `;
+    })
     .join("");
 
   listEl.querySelectorAll("[data-respond-invite]").forEach((btn) => {
@@ -3979,14 +4519,24 @@ function renderIncomingMatchInvites() {
     .map((inv) => {
       const from = inv.from_user || {};
       const fromName = from.name || inv.from_email || "Mahasiswa";
+      const fromEmail = from.email || inv.from_email || "";
+      const fromPhoto = from.photoUrl || "";
       const fromMeta = [from.univ || "", from.major || ""].filter(Boolean).join(" • ") || "Kolaborasi Tim";
       const oppTitle = inv.opp_title ? ` • ${inv.opp_title}` : "";
       const noteText = inv.message ? `"${inv.message}"` : "Mengajak kamu berkolaborasi di tim lomba/kegiatan.";
       return `
       <div class="invite-row" data-match-invite-id="${escapeHTML(inv.id)}">
-        <div class="invite-row-info">
-          <p class="invite-row-title">${escapeHTML(fromName)}${escapeHTML(oppTitle)}</p>
-          <p class="invite-row-meta">${escapeHTML(fromMeta)} — ${escapeHTML(noteText)}</p>
+        <div class="invite-row-info-with-avatar ${fromEmail ? "is-profile-clickable" : ""}" ${fromEmail ? `data-view-user-profile="${escapeHTML(fromEmail)}"` : ""}>
+          ${renderSmallAvatarHTML(fromName, fromPhoto, {
+            bgColor: "#7c3aed",
+            className: "opener-avatar",
+            email: fromEmail,
+            style: "margin-left:0;width:38px;height:38px;font-size:0.8rem;"
+          })}
+          <div class="invite-row-info">
+            <p class="invite-row-title">${escapeHTML(fromName)}${escapeHTML(oppTitle)}</p>
+            <p class="invite-row-meta">${escapeHTML(fromMeta)} — ${escapeHTML(noteText)}</p>
+          </div>
         </div>
         <div class="invite-row-actions">
           <button type="button" class="btn-letter-accept ui-ico-row" data-respond-match-invite="accept" data-match-invite-id="${escapeHTML(inv.id)}">${svgIcon("check", 13)}<span>Terima</span></button>
@@ -4130,8 +4680,17 @@ function renderSmartMatch() {
             <span class="cat-kicker ${getCategoryClass(cand.category)}">${escapeHTML(cand.category)}</span>
             <span class="match-score-text">${escapeHTML(cand.matchScore)}</span>
           </div>
-          <h3 class="opp-title ${cand.email ? "is-profile-clickable" : ""}" ${cand.email ? `data-view-user-profile="${escapeHTML(cand.email)}" title="Lihat profil ${escapeHTML(cand.name)}"` : ""}>${escapeHTML(cand.name)}</h3>
-          <p class="opp-organizer">${escapeHTML(cand.univ)} • ${escapeHTML(cand.major)}</p>
+          <div class="match-card-profile-row">
+            ${renderSmallAvatarHTML(cand.name, cand.photoUrl, {
+              bgColor: "#4f46e5",
+              className: "match-card-avatar",
+              email: cand.email || ""
+            })}
+            <div style="min-width:0;flex:1;">
+              <h3 class="opp-title ${cand.email ? "is-profile-clickable" : ""}" style="margin-bottom:0.15rem;" ${cand.email ? `data-view-user-profile="${escapeHTML(cand.email)}" title="Lihat profil ${escapeHTML(cand.name)}"` : ""}>${escapeHTML(cand.name)}</h3>
+              <p class="opp-organizer" style="margin-bottom:0;">${escapeHTML(cand.univ)} • ${escapeHTML(cand.major)}</p>
+            </div>
+          </div>
           <p class="card-note-text">${escapeHTML(cand.goal)}</p>
           <div class="skills-wrap">
             ${(cand.skills || []).map((s) => `<span class="skill-tag">${escapeHTML(s)}</span>`).join("")}
@@ -4190,7 +4749,20 @@ function renderProfile() {
   const hasPhoto = isSafeAvatarSrc(u.photoUrl);
 
   wrap.innerHTML = `
-    <div class="profile-card motion-card">
+    <div class="profile-page-shell">
+      <div class="opp-detail-page-topbar">
+        <button type="button" id="profile-page-back-btn" class="btn-opp-back">
+          <span aria-hidden="true">←</span>
+          <span>Kembali</span>
+        </button>
+        <div class="opp-page-breadcrumb">
+          <span>Beranda</span>
+          <span aria-hidden="true">/</span>
+          <span class="cat-kicker cat-lomba">Profil Mahasiswa</span>
+        </div>
+      </div>
+
+      <div class="profile-card motion-card">
       <div class="profile-avatar-header">
         <div class="profile-avatar-frame">
           <button type="button" id="profile-avatar-trigger" class="profile-avatar-btn profile-avatar-circle" title="Ubah Foto Profil" aria-label="Ubah Foto Profil">
@@ -4315,8 +4887,13 @@ function renderProfile() {
                     const unreadDm = getDmUnreadCount(f.friendKey);
                     return `
                   <div class="friend-row-card">
-                    <div class="friend-row-info">
-                      <span class="opener-avatar" style="margin-left:0;background:#4f46e5;">${escapeHTML(f.initials || getInitials(f.name))}</span>
+                    <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(f.email || f.friendKey)}" title="Lihat profil ${escapeHTML(f.name)}">
+                      ${renderSmallAvatarHTML(f.name, f.photoUrl, {
+                        bgColor: "#4f46e5",
+                        className: "opener-avatar",
+                        email: f.email || f.friendKey,
+                        style: "margin-left:0;width:36px;height:36px;font-size:0.78rem;"
+                      })}
                       <div>
                         <p class="friend-row-name">${escapeHTML(f.name)}</p>
                         <p class="friend-row-sub">${escapeHTML(f.univ)} • ${escapeHTML(f.major)}</p>
@@ -4338,9 +4915,14 @@ function renderProfile() {
         <button type="button" id="btn-logout-account" class="btn-danger-outline">Keluar Akun</button>
       </div>
     </div>
+    </div>
   `;
 
   if (window.SinfoMotion) window.SinfoMotion.animateCards(wrap, ".motion-card", true);
+
+  document.getElementById("profile-page-back-btn")?.addEventListener("click", () => {
+    switchTab(state.returnTab || "explore", true);
+  });
 
   const triggerPhotoPicker = () => {
     const picker = document.getElementById("profile-photo-file-input");
@@ -5216,8 +5798,13 @@ function renderInviteFriendsList() {
             const btnState = getFriendActionHtmlAndClass(p, { friendLabel: "Chat", showUnread: false });
             return `
           <div class="friend-row-card">
-            <div class="friend-row-info">
-              <span class="opener-avatar" style="margin-left:0;background:#7c3aed;">${escapeHTML(p.initials)}</span>
+            <div class="friend-row-info ${p.email || p.friendKey ? "is-profile-clickable" : ""}" ${p.email || p.friendKey ? `data-view-user-profile="${escapeHTML(p.email || p.friendKey)}"` : ""}>
+              ${renderSmallAvatarHTML(p.name, p.photoUrl, {
+                bgColor: "#7c3aed",
+                className: "opener-avatar",
+                email: p.email || p.friendKey,
+                style: "margin-left:0;"
+              })}
               <div>
                 <p class="friend-row-name">${escapeHTML(p.name)}</p>
                 <p class="friend-row-sub">${escapeHTML(p.univ)} • ${escapeHTML(p.major)}</p>
@@ -5292,6 +5879,8 @@ function showRoomHoverPopout(anchorEl, opp) {
   const entries = [
     ...activeRooms.map((r) => ({
       name: r.leaderName,
+      email: r.leaderEmail || "",
+      photoUrl: resolveLeaderPhoto(r.leaderEmail, r.leaderPhotoUrl),
       sub: `${r.roomName} · ${r.leaderUniv}`,
       tag: `Slot ${r.slotsFilled}/${r.slotsTotal}`,
       initials: getInitials(r.leaderName),
@@ -5299,6 +5888,8 @@ function showRoomHoverPopout(anchorEl, opp) {
     })),
     ...extraOpeners.map((op) => ({
       name: op.name,
+      email: op.email || "",
+      photoUrl: resolveLeaderPhoto(op.email, op.photoUrl),
       sub: `${op.univ} · ${op.role}`,
       tag: "Buka Room",
       initials: op.initials || getInitials(op.name),
@@ -5322,7 +5913,11 @@ function showRoomHoverPopout(anchorEl, opp) {
               .map(
                 (item) => `
                   <div class="room-popout-item">
-                    <span class="room-popout-avatar" style="background:${escapeHTML(item.color)}">${escapeHTML(item.initials)}</span>
+                    ${renderSmallAvatarHTML(item.name, item.photoUrl, {
+                      bgColor: item.color,
+                      className: "room-popout-avatar",
+                      email: item.email
+                    })}
                     <div class="room-popout-info">
                       <p class="room-popout-name">${escapeHTML(item.name)}</p>
                       <p class="room-popout-sub">${escapeHTML(item.sub)}</p>
@@ -5391,15 +5986,15 @@ function buildOppRoomsHTML(opp) {
       return `
         <article class="room-elongated-card room-elongated-opener">
           <div class="room-elongated-main">
-            <div class="room-elongated-avatar-col" title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})">
-              ${renderLeaderAvatarHTML(op.name, opPhoto, op.color || "#6366f1")}
+            <div class="room-elongated-avatar-col ${op.email ? "is-profile-clickable" : ""}" ${op.email ? `data-view-user-profile="${escapeHTML(op.email)}"` : ""} title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})">
+              ${renderLeaderAvatarHTML(op.name, opPhoto, op.color || "#6366f1", op.email)}
             </div>
 
             <div class="room-elongated-info">
               <div class="room-elongated-top">
                 <div class="room-elongated-title-wrap">
                   <h3 class="room-elongated-name">Tim ${escapeHTML(shortName)}</h3>
-                  <span class="room-elongated-leader-inline" title="${escapeHTML(op.name)} • ${escapeHTML(op.univ)}">
+                  <span class="room-elongated-leader-inline ${op.email ? "is-profile-clickable" : ""}" ${op.email ? `data-view-user-profile="${escapeHTML(op.email)}"` : ""} title="${escapeHTML(op.name)} • ${escapeHTML(op.univ)}">
                     Ketua: <strong>${escapeHTML(shortName)}</strong> · ${escapeHTML(shortUniv)}
                   </span>
                 </div>
@@ -5525,7 +6120,7 @@ function openOpportunityDetailPage(opp, opts = {}) {
     }
 
     if (state.activeTab !== "opp-detail") {
-      state.returnTab = ["explore", "rooms", "match", "save"].includes(state.activeTab)
+      state.returnTab = ["explore", "rooms", "friends", "match", "save", "calendar"].includes(state.activeTab)
         ? state.activeTab
         : "explore";
     }
@@ -5558,18 +6153,22 @@ function openOpportunityDetailPage(opp, opts = {}) {
         const footStatLabel = otherCompetitive
           ? `${openersCount} Room Terbuka`
           : `${otherInterested} Orang Tertarik`;
-        const previewBenefits = (other.benefits || []).slice(0, 2);
+        const previewBenefits = (other.benefits || []).slice(0, 3);
+        const shortDeadline = formatShortDeadlineDate(other.deadline);
         return `
           <article class="opp-other-card" data-other-opp-id="${escapeHTML(other.id)}" tabindex="0" role="button" aria-label="Buka info ${escapeHTML(other.title)}">
             <div class="opp-other-card-top">
               <span class="cat-kicker ${getCategoryClass(other.category)}">${escapeHTML(other.category)}</span>
               <span class="opp-other-hover-badge">Sedang Disorot</span>
             </div>
-            <h4 class="opp-other-card-title">${escapeHTML(other.title)}</h4>
-            <p class="opp-other-card-org">${escapeHTML(other.organizer)} · ${escapeHTML(other.format)}</p>
-            <ul class="opp-other-card-benefits">
-              ${previewBenefits.map((b) => `<li>${escapeHTML(b)}</li>`).join("")}
-            </ul>
+            <div class="opp-other-card-main">
+              <h4 class="opp-other-card-title">${escapeHTML(other.title)}</h4>
+              <p class="opp-other-card-org">${escapeHTML(other.organizer)} · ${escapeHTML(other.format)}${shortDeadline ? ` · Tenggat ${escapeHTML(shortDeadline)}` : ""}</p>
+              ${other.description ? `<p class="opp-other-card-desc">${escapeHTML(other.description)}</p>` : ""}
+              <ul class="opp-other-card-benefits">
+                ${previewBenefits.map((b) => `<li>${escapeHTML(b)}</li>`).join("")}
+              </ul>
+            </div>
             <div class="opp-other-card-foot">
               <span class="opp-other-card-rooms ui-ico-row">${svgIcon("users", 13)}<span>${escapeHTML(footStatLabel)}</span></span>
               <span class="opp-other-card-cta">Lihat Info →</span>
@@ -5600,7 +6199,7 @@ function openOpportunityDetailPage(opp, opts = {}) {
             <span class="format-text">${escapeHTML(opp.format)}</span>
           </div>
           <div class="deadline-counter-box">
-            <span class="deadline-caption">Sisa Waktu Daftar</span>
+            <span class="deadline-caption">Tenggat: ${escapeHTML(formatShortDeadlineDate(opp.deadline) || "-")}</span>
             <span class="deadline-timer" data-deadline="${opp.deadline}">${formatCountdown(opp.deadline)}</span>
           </div>
         </div>
@@ -5633,7 +6232,8 @@ function openOpportunityDetailPage(opp, opts = {}) {
           <span id="detail-views-pill" class="opp-detail-slot-pill">${Number(opp.viewsCount || 0)} dilihat</span>
           ${
             canManageOpp(opp)
-              ? `<button type="button" class="btn-inline-add ui-ico-row" id="detail-btn-edit">${svgIcon("edit", 13)}<span>Edit Info</span></button>
+              ? `<button type="button" class="btn-inline-add ui-ico-row" id="detail-btn-deadline">${svgIcon("clock", 13)}<span>Atur Tenggat</span></button>
+                 <button type="button" class="btn-inline-add ui-ico-row" id="detail-btn-edit">${svgIcon("edit", 13)}<span>Edit Info</span></button>
                  <button type="button" class="profile-photo-remove-btn ui-ico-row" id="detail-btn-delete">${svgIcon("trash", 13)}<span>Hapus Info</span></button>`
               : ""
           }
@@ -5748,6 +6348,10 @@ function openOpportunityDetailPage(opp, opts = {}) {
         });
       });
     }
+
+    document.getElementById("detail-btn-deadline")?.addEventListener("click", () => {
+      if (canManageOpp(opp)) openDeadlineEditorModal(opp);
+    });
 
     document.getElementById("detail-btn-edit")?.addEventListener("click", () => {
       if (canManageOpp(opp)) openEditOpportunityModal(opp);
@@ -6629,6 +7233,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Dashboard Brand -> Back to Hero
   document.getElementById("dash-brand-btn").addEventListener("click", () => {
+    closeAllPagePopups();
     triggerPandaTransition(
       "explore",
       "Nyam nyam... Kembali ke Halaman Utama",
@@ -6695,6 +7300,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       await saveUserSession();
       syncNavbarAuthUI();
       if (state.activeTab === "profile") renderProfile();
+      if (state.activeTab === "explore") renderOpportunities();
+      if (state.activeTab === "rooms") renderRooms({ animate: false });
+      if (state.activeTab === "calendar") renderCalendar();
       showToast("Foto profil berhasil diperbarui!");
     } catch (err) {
       showToast(err.message || "Gagal mengunggah foto profil.");
@@ -7091,8 +7699,114 @@ document.addEventListener("DOMContentLoaded", async () => {
     window.location.href = authConfigState.ssoLoginUrl || "/api/auth/sso/login";
   });
 
+  // Page-Popup Back Buttons (Chat & View Profile)
+  document.getElementById("chat-page-back-btn")?.addEventListener("click", () => {
+    closeModal("modal-team-chat");
+  });
+  document.getElementById("view-profile-back-btn")?.addEventListener("click", () => {
+    closeModal("modal-view-profile");
+  });
+
+  // Save Tab -> Open Kalender Tenggat
+  document.getElementById("btn-save-open-calendar")?.addEventListener("click", () => {
+    state.calendarScope = "saved";
+    switchTab("calendar", true);
+  });
+
+  // Kalender Tenggat Controls
+  document.querySelectorAll("[data-cal-scope]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.calendarScope = btn.dataset.calScope || "all";
+      renderCalendar();
+    });
+  });
+
+  document.getElementById("cal-prev-month")?.addEventListener("click", () => {
+    const d = new Date(state.calendarYear, state.calendarMonth - 1, 1);
+    state.calendarYear = d.getFullYear();
+    state.calendarMonth = d.getMonth();
+    renderCalendar();
+  });
+
+  document.getElementById("cal-next-month")?.addEventListener("click", () => {
+    const d = new Date(state.calendarYear, state.calendarMonth + 1, 1);
+    state.calendarYear = d.getFullYear();
+    state.calendarMonth = d.getMonth();
+    renderCalendar();
+  });
+
+  document.getElementById("cal-today-btn")?.addEventListener("click", () => {
+    const now = new Date();
+    state.calendarYear = now.getFullYear();
+    state.calendarMonth = now.getMonth();
+    state.calendarSelectedYmd = toLocalYmd(now);
+    renderCalendar();
+  });
+
+  document.getElementById("cal-post-on-date-btn")?.addEventListener("click", () => {
+    requireAuth("Masuk dengan SSO UI untuk mempublikasikan kegiatan pada tanggal tersebut.", () => {
+      resetPostFormMode(state.calendarSelectedYmd || toLocalYmd(new Date()));
+      openModal("modal-post-info");
+    });
+  });
+
+  // Deadline Editor Form Submit (via Kalender / Card)
+  document.getElementById("form-deadline-editor")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const oppId = document.getElementById("deadline-editor-opp-id")?.value || "";
+    const pool = state.allOpportunities.length ? state.allOpportunities : state.opportunities;
+    const target = pool.find((o) => String(o.id) === String(oppId));
+    if (!target || !canManageOpp(target)) {
+      showToast("Kamu tidak berhak mengubah tenggat info ini.");
+      return;
+    }
+    const nextDate = editorDeadlinePicker.getDeadlineDate();
+    if (!nextDate || nextDate.getTime() <= Date.now()) {
+      showToast("Pilih tanggal dan jam tenggat di masa mendatang.");
+      return;
+    }
+    const patchId = target.apiId ?? target.id;
+    try {
+      const res = await fetch(`/api/opportunities/${encodeURIComponent(patchId)}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-User-Email": state.user.email },
+        body: JSON.stringify({
+          deadline: nextDate.toISOString()
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "Gagal memperbarui tanggal tenggat.");
+        return;
+      }
+      const updatedOpp = fromApiOpportunity(data);
+      const idx = state.opportunities.findIndex((o) => o.id === target.id);
+      if (idx >= 0) state.opportunities[idx] = updatedOpp;
+      const allIdx = state.allOpportunities.findIndex((o) => o.id === target.id);
+      if (allIdx >= 0) state.allOpportunities[allIdx] = updatedOpp;
+      state.calendarYear = nextDate.getFullYear();
+      state.calendarMonth = nextDate.getMonth();
+      state.calendarSelectedYmd = toLocalYmd(nextDate);
+      closeModal("modal-deadline-editor");
+      showToast("Tanggal tenggat berhasil diperbarui!");
+      await loadOpportunitiesFromApi();
+      if (state.activeTab === "calendar") renderCalendar();
+      else if (state.activeTab === "save") renderSaved();
+      else if (state.activeTab === "opp-detail" && state.selectedOppId === target.id) {
+        const refreshed = state.opportunities.find((o) => o.id === updatedOpp.id) || updatedOpp;
+        openOpportunityDetailPage(refreshed, { withLoader: false });
+      } else {
+        renderOpportunities();
+      }
+    } catch (_err) {
+      showToast("Gagal terhubung ke server.");
+    }
+  });
+
   // + Posting Info Button
   document.getElementById("btn-post-info").addEventListener("click", () => {
+    closeAllPagePopups();
     requireAuth("Masuk dengan SSO UI untuk mempublikasikan informasi kegiatan baru.", () => {
       resetPostFormMode();
       openModal("modal-post-info");
@@ -7215,7 +7929,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const title = document.getElementById("post-title").value.trim();
     const category = document.getElementById("post-category").value;
     const organizer = document.getElementById("post-organizer").value.trim();
-    const days = Number(document.getElementById("post-days").value) || 7;
+    const deadlineDate = postDeadlinePicker.getDeadlineDate();
+    if (!deadlineDate || deadlineDate.getTime() <= Date.now()) {
+      showToast("Pilih tanggal & jam tenggat pendaftaran di masa mendatang.");
+      return;
+    }
+    const deadlineIso = deadlineDate.toISOString();
     const attendanceMode = document.getElementById("post-mode")?.value || "hybrid";
     const feeType = document.getElementById("post-fee")?.value || "gratis";
     const format = composeFormatLabel(attendanceMode, feeType, "Hybrid • Gratis");
@@ -7256,7 +7975,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             benefits,
             registrationUrl,
             registration_url: registrationUrl,
-            deadline: new Date(Date.now() + days * DAY_MS).toISOString()
+            deadline: deadlineIso
           })
         });
         const data = await res.json().catch(() => ({}));
@@ -7277,6 +7996,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       await loadOpportunitiesFromApi();
       syncNavbarAuthUI();
       if (state.activeTab === "save") renderSaved();
+      else if (state.activeTab === "calendar") renderCalendar();
       else if (state.activeTab === "opp-detail" && state.selectedOppId === target.id) {
         const refreshed = state.opportunities.find((o) => o.id === updatedOpp.id) || updatedOpp;
         openOpportunityDetailPage(refreshed, { withLoader: false });
@@ -7305,7 +8025,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           benefits,
           registrationUrl,
           registration_url: registrationUrl,
-          deadline: new Date(Date.now() + days * DAY_MS).toISOString()
+          deadline: deadlineIso
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -7326,7 +8046,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     e.target.reset();
     closeModal("modal-post-info");
     showToast("Informasi kegiatan berhasil dipublikasikan & tersimpan permanen!");
-    switchTab("explore", true);
+    if (state.activeTab === "calendar") {
+      renderCalendar();
+    } else {
+      switchTab("explore", true);
+    }
   });
 
   // Fallback otomatis ke inisial nama jika gambar avatar lama gagal dimuat (404)
@@ -7341,6 +8065,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         parent.classList.contains("opener-avatar") ||
         parent.classList.contains("chat-msg-avatar") ||
         parent.classList.contains("room-leader-avatar") ||
+        parent.classList.contains("match-card-avatar") ||
+        parent.classList.contains("room-popout-avatar") ||
+        parent.classList.contains("room-member-chip-avatar") ||
         parent.classList.contains("profile-avatar-btn");
       if (!isAvatarBox) return;
 
@@ -7386,5 +8113,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         closeModal(backdrop.id);
       }
     });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const openList = Array.from(document.querySelectorAll(".modal-backdrop")).filter(
+        (m) => !m.classList.contains("hidden") && m.id !== "modal-onboarding"
+      );
+      if (openList.length) {
+        const topMost = openList[openList.length - 1];
+        closeModal(topMost.id);
+      }
+    }
   });
 });

@@ -1743,18 +1743,24 @@
           track.style.transform = `translate3d(${val}px, 0, 0)`;
         };
 
-    const getShiftDistance = () => {
-      const overflow = track.scrollWidth - viewport.clientWidth;
-      return Math.max(0, overflow + 24);
+    const getTrackBounds = () => {
+      const vpCenter = viewport.clientWidth / 2;
+      const firstCard = cards[0];
+      const lastCard = cards[cards.length - 1];
+      const firstCenter = firstCard.offsetLeft + firstCard.offsetWidth / 2;
+      const lastCenter = lastCard.offsetLeft + lastCard.offsetWidth / 2;
+      const startX = vpCenter - firstCenter;
+      const endX = vpCenter - lastCenter;
+      return { startX, endX, travelPx: Math.abs(startX - endX) };
     };
 
     const getScrollTravel = () => {
-      const shift = getShiftDistance();
-      return Math.max(shift + 140, cards.length * 145, 480);
+      const { travelPx } = getTrackBounds();
+      return Math.max(travelPx + 180, cards.length * 180, 520);
     };
 
     const syncSectionHeight = () => {
-      const stageHeight = stage.offsetHeight || 420;
+      const stageHeight = stage.offsetHeight || 520;
       const travel = getScrollTravel();
       section.style.minHeight = `${Math.round(stageHeight + travel)}px`;
     };
@@ -1763,7 +1769,7 @@
       const rect = section.getBoundingClientRect();
       const scrollY = window.scrollY || window.pageYOffset || 0;
       const docTop = scrollY + rect.top;
-      const stickyTop = parseFloat(window.getComputedStyle(stage).top) || 86;
+      const stickyTop = parseFloat(window.getComputedStyle(stage).top) || 80;
       const pinStartY = Math.max(0, docTop - stickyTop);
       const maxDocScroll = Math.max(
         pinStartY + 1,
@@ -1771,16 +1777,25 @@
       );
       const naturalEndY = docTop + section.offsetHeight - stickyTop - stage.offsetHeight;
       const pinEndY = Math.max(pinStartY + 1, Math.min(maxDocScroll, naturalEndY));
-      return { pinStartY, pinEndY, scrollY };
+      return { pinStartY, pinEndY, scrollY, rect };
     };
 
     const updatePinnedProgress = () => {
-      const { pinStartY, pinEndY, scrollY } = getPinBounds();
+      const { pinStartY, pinEndY, scrollY, rect } = getPinBounds();
       const denom = Math.max(1, pinEndY - pinStartY);
       const p = Math.max(0, Math.min(1, (scrollY - pinStartY) / denom));
 
-      const shift = getShiftDistance();
-      xTo(-p * shift);
+      const { startX, endX } = getTrackBounds();
+      const targetX = startX + p * (endX - startX);
+      xTo(targetX);
+
+      const isPinnedInView =
+        scrollY >= pinStartY - 80 &&
+        scrollY <= pinEndY + 80 &&
+        rect.bottom > 120 &&
+        rect.top < window.innerHeight - 100;
+      section.classList.toggle("is-pinned-active", isPinnedInView);
+      document.body.classList.toggle("opp-pinned-bg-pressed", isPinnedInView);
 
       const activeIdx =
         cards.length <= 1 ? 0 : Math.min(cards.length - 1, Math.round(p * (cards.length - 1)));
@@ -1856,6 +1871,8 @@
       if (hasGsap()) {
         window.gsap.killTweensOf(track);
       }
+      section.classList.remove("is-pinned-active");
+      document.body.classList.remove("opp-pinned-bg-pressed");
       section.style.minHeight = "";
     };
   }

@@ -805,4 +805,55 @@ class BugFixRegressionTests(TestCase):
         w_detail = self.client.get(f"/api/opportunities/{workshop['id']}").json()
         self.assertEqual(w_detail["interestedCount"], 2)
 
+    def test_deadline_extension_reopens_closed_opportunity_and_room_includes_member_photos(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        self.client.force_login(self.sindi)
+        past_dl = (timezone.now() - timedelta(days=2)).isoformat()
+        opp = self.client.post(
+            "/api/opportunities",
+            data=json.dumps(
+                {
+                    "title": "Lomba Perpanjangan Tenggat",
+                    "category": "Lomba & Kompetisi",
+                    "organizer": "UI",
+                    "deadline": past_dl,
+                }
+            ),
+            content_type="application/json",
+        ).json()
+        # Trigger auto-close via list endpoint
+        self.client.get("/api/opportunities")
+        # Extend deadline via PATCH -> status should reopen to published
+        future_dl = (timezone.now() + timedelta(days=10)).isoformat()
+        patched = self.client.patch(
+            f"/api/opportunities/{opp['id']}",
+            data=json.dumps({"deadline": future_dl}),
+            content_type="application/json",
+        )
+        self.assertEqual(patched.status_code, 200)
+        self.assertEqual(patched.json()["status"], "published")
+        self.assertTrue(patched.json()["is_active"])
+
+        # Room serialization includes member_profiles with photoUrl and invite includes leader_photo_url
+        self.sindi_prof.photo_url = "https://example.com/sindi.jpg"
+        self.sindi_prof.save(update_fields=["photo_url"])
+        room = self.client.post(
+            "/api/rooms",
+            data=json.dumps({"title": "Tim Foto", "opportunity_id": opp["id"], "slots_total": 4}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(room["leaderPhotoUrl"], "https://example.com/sindi.jpg")
+        self.assertTrue(len(room["member_profiles"]) >= 1)
+        self.assertEqual(room["member_profiles"][0]["photoUrl"], "https://example.com/sindi.jpg")
+
+        inv = self.client.post(
+            f"/api/rooms/{room['id']}/invite",
+            data=json.dumps({"email": self.member.email}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(inv["leader_photo_url"], "https://example.com/sindi.jpg")
+
+
 

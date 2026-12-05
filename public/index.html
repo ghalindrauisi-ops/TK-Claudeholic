@@ -741,6 +741,7 @@
           <button type="button" class="dash-nav-btn" data-tab="save">
             Save <span id="saved-count-pill" class="count-badge">0</span>
           </button>
+          <button type="button" class="dash-nav-btn" data-tab="calendar">Kalender</button>
         </nav>
 
         <div class="navbar-right">
@@ -801,9 +802,10 @@
             Teman <span id="mobile-friends-count-pill" class="count-badge">0</span>
           </button>
           <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="match">Smart Match</button>
-          <button type="button" class="mobile-drawer-link dash-nav-btn mobile-drawer-link-wide" data-tab="save">
+          <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="save">
             Save <span id="mobile-saved-count-pill" class="count-badge">0</span>
           </button>
+          <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="calendar">Kalender</button>
         </div>
         <div id="dash-mobile-auth-actions" class="mobile-drawer-auth hidden">
           <button type="button" id="dash-mobile-add-ach-btn" class="mobile-drawer-action">+ Pencapaian &amp; Minat</button>
@@ -832,11 +834,13 @@
           </div>
         </div>
 
-        <div class="filter-bar" role="tablist" aria-label="Filter Kategori">
-          <button type="button" class="filter-chip active" data-cat="Semua">Semua Kategori</button>
-          <button type="button" class="filter-chip" data-cat="Lomba & Kompetisi">Lomba &amp; Kompetisi</button>
-          <button type="button" class="filter-chip" data-cat="Workshop & Seminar">Workshop &amp; Seminar</button>
-          <button type="button" class="filter-chip" data-cat="Events">Events</button>
+        <div class="filter-bar">
+          <div class="filter-categories-scroll" role="tablist" aria-label="Filter Kategori">
+            <button type="button" class="filter-chip active" data-cat="Semua">Semua</button>
+            <button type="button" class="filter-chip" data-cat="Lomba & Kompetisi">Lomba &amp; Kompetisi</button>
+            <button type="button" class="filter-chip" data-cat="Workshop & Seminar">Workshop &amp; Seminar</button>
+            <button type="button" class="filter-chip" data-cat="Events">Events</button>
+          </div>
 
           <div class="filter-controls-cluster">
             <select id="explore-filter-mode" class="filter-select" aria-label="Filter Format Pelaksanaan">
@@ -851,9 +855,9 @@
               <option value="berbayar">Berbayar</option>
             </select>
             <select id="explore-sort-by" class="filter-select" aria-label="Urutkan Kegiatan">
-              <option value="latest">Urutkan: Terbaru</option>
-              <option value="popular">Urutkan: Terpopuler</option>
-              <option value="deadline">Urutkan: Tenggat Terdekat</option>
+              <option value="latest">Terbaru</option>
+              <option value="popular">Terpopuler</option>
+              <option value="deadline">Tenggat Terdekat</option>
             </select>
           </div>
         </div>
@@ -964,8 +968,61 @@
             <h2 class="section-title" data-tab-heading>Info Tersimpan (Save)</h2>
             <p class="section-desc">Daftar peluang yang kamu simpan lengkap dengan penghitung waktu mundur pendaftaran.</p>
           </div>
+          <button type="button" id="btn-save-open-calendar" class="btn-friend-mini ui-ico-row">
+            <span>Buka Kalender Tenggat →</span>
+          </button>
         </div>
         <div id="saved-grid" class="cards-grid"></div>
+      </section>
+
+      <!-- TAB 5B: KALENDER TENGGAT & JADWAL -->
+      <section id="tab-calendar" class="tab-section hidden" aria-label="Kalender Tenggat Pendaftaran">
+        <div class="section-header-glass calendar-header-glass">
+          <div>
+            <h2 class="section-title" data-tab-heading>Kalender Tenggat Pendaftaran</h2>
+            <p class="section-desc">Pantau jadwal tenggat lomba, workshop, dan event secara terstruktur — atau atur tanggal tenggat kegiatanmu langsung dari kalender.</p>
+          </div>
+          <div class="calendar-scope-pills" role="tablist" aria-label="Filter Kalender">
+            <button type="button" class="filter-chip active" data-cal-scope="all">Semua</button>
+            <button type="button" class="filter-chip" data-cal-scope="saved">Tersimpan</button>
+            <button type="button" class="filter-chip" data-cal-scope="mine">Info Saya</button>
+          </div>
+        </div>
+
+        <div class="calendar-workspace-grid">
+          <div class="calendar-month-card">
+            <div class="calendar-month-toolbar">
+              <div class="calendar-month-nav">
+                <button type="button" id="cal-prev-month" class="opp-other-arrow-btn" aria-label="Bulan sebelumnya">←</button>
+                <h3 id="cal-month-title" class="calendar-month-title">Desember 2026</h3>
+                <button type="button" id="cal-next-month" class="opp-other-arrow-btn" aria-label="Bulan berikutnya">→</button>
+              </div>
+              <button type="button" id="cal-today-btn" class="btn-inline-add">Hari Ini</button>
+            </div>
+
+            <div class="calendar-weekdays" aria-hidden="true">
+              <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+            </div>
+            <div id="cal-days-grid" class="calendar-days-grid" role="grid" aria-label="Tanggal Kalender"></div>
+
+            <div class="calendar-legend">
+              <span class="cal-legend-item"><i class="cal-dot cat-lomba"></i> Lomba</span>
+              <span class="cal-legend-item"><i class="cal-dot cat-workshop"></i> Workshop</span>
+              <span class="cal-legend-item"><i class="cal-dot cat-events"></i> Events</span>
+            </div>
+          </div>
+
+          <div class="calendar-agenda-card">
+            <div class="calendar-agenda-head">
+              <div>
+                <p class="calendar-agenda-kicker">Agenda Tanggal Dipilih</p>
+                <h3 id="cal-selected-date-title" class="calendar-agenda-title">Pilih Tanggal</h3>
+              </div>
+              <button type="button" id="cal-post-on-date-btn" class="btn-primary-indigo">+ Posting di Tanggal Ini</button>
+            </div>
+            <div id="cal-agenda-list" class="calendar-agenda-list"></div>
+          </div>
+        </div>
       </section>
 
       <!-- TAB 6: PROFIL (Hanya saat sudah login) -->
@@ -1124,10 +1181,30 @@
           </label>
         </div>
 
-        <label class="form-label">
-          <span>Tenggat Pendaftaran (Hari dari sekarang)</span>
-          <input type="number" id="post-days" min="1" max="120" value="7" required />
-        </label>
+        <div class="form-label">
+          <div class="deadline-picker-head">
+            <span>Tanggal &amp; Jam Tenggat Pendaftaran</span>
+            <span id="post-deadline-preview" class="deadline-preview-badge">7 hari lagi</span>
+          </div>
+          <input type="hidden" id="post-deadline-iso" />
+          <div class="deadline-presets-row">
+            <button type="button" class="deadline-preset-btn" data-deadline-preset="3">+3 Hari</button>
+            <button type="button" class="deadline-preset-btn active" data-deadline-preset="7">+7 Hari</button>
+            <button type="button" class="deadline-preset-btn" data-deadline-preset="14">+14 Hari</button>
+            <button type="button" class="deadline-preset-btn" data-deadline-preset="30">+30 Hari</button>
+          </div>
+          <div id="post-deadline-calendar-box" class="inline-cal-picker"></div>
+          <div class="deadline-time-row">
+            <label class="deadline-time-field">
+              <span>Tanggal Dipilih</span>
+              <input type="date" id="post-deadline-date" required />
+            </label>
+            <label class="deadline-time-field">
+              <span>Jam Tenggat (WIB)</span>
+              <input type="time" id="post-deadline-time" value="23:59" required />
+            </label>
+          </div>
+        </div>
 
         <label class="form-label">
           <span>Deskripsi Kegiatan (Opsional)</span>
@@ -1242,15 +1319,21 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- MODAL 6: TEAM ROOM CHAT & DIRECT FRIEND CHAT              -->
+  <!-- MODAL 6: TEAM ROOM CHAT & DIRECT FRIEND CHAT (PAGE POPUP) -->
   <!-- ========================================================= -->
-  <div id="modal-team-chat" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="chat-modal-title">
-    <div class="modal-card modal-md chat-modal-card">
-      <button type="button" class="modal-close" data-close-modal="modal-team-chat" aria-label="Tutup">&times;</button>
-      <div class="modal-brand-top">
-        <span class="modal-brand-word" id="chat-modal-badge">Group Room Chat</span>
-        <span class="creator-badge creator-badge-sm" id="chat-modal-subbadge">Real-Time Sync</span>
+  <div id="modal-team-chat" class="modal-backdrop page-popup-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="chat-modal-title">
+    <div class="modal-card page-popup-card chat-page-popup-card">
+      <div class="opp-detail-page-topbar page-popup-topbar">
+        <button type="button" id="chat-page-back-btn" class="btn-opp-back">
+          <span aria-hidden="true">←</span>
+          <span>Kembali</span>
+        </button>
+        <div class="opp-page-breadcrumb">
+          <span class="modal-brand-word" id="chat-modal-badge" style="font-size:0.86rem;">Group Room Chat</span>
+          <span class="creator-badge creator-badge-sm" id="chat-modal-subbadge">Real-Time Sync</span>
+        </div>
       </div>
+
       <div class="chat-header-profile">
         <div id="chat-modal-avatar-wrap" class="hidden"></div>
         <div style="min-width:0;flex:1;">
@@ -1275,7 +1358,7 @@
         </div>
       </div>
 
-      <div id="chat-messages-box" class="chat-messages-box" aria-live="polite"></div>
+      <div id="chat-messages-box" class="chat-messages-box chat-page-messages-box" aria-live="polite"></div>
 
       <p id="chat-composer-error" class="chat-composer-error hidden" role="alert"></p>
 
@@ -1438,16 +1521,62 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- MODAL 11: LIHAT PROFIL MAHASISWA (TEMAN / PELAMAR / CHAT) -->
+  <!-- MODAL 11: LIHAT PROFIL MAHASISWA (PAGE POPUP WITH NAVBAR) -->
   <!-- ========================================================= -->
-  <div id="modal-view-profile" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="view-profile-title">
-    <div class="modal-card modal-md">
-      <button type="button" class="modal-close" data-close-modal="modal-view-profile" aria-label="Tutup">&times;</button>
-      <div class="modal-brand-top">
-        <span class="modal-brand-word">PROFIL MAHASISWA</span>
-        <span class="creator-badge creator-badge-sm" id="view-profile-badge">Identitas Akademik</span>
+  <div id="modal-view-profile" class="modal-backdrop page-popup-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="view-profile-title">
+    <div class="modal-card page-popup-card profile-page-popup-card">
+      <div class="opp-detail-page-topbar page-popup-topbar">
+        <button type="button" id="view-profile-back-btn" class="btn-opp-back">
+          <span aria-hidden="true">←</span>
+          <span>Kembali</span>
+        </button>
+        <div class="opp-page-breadcrumb">
+          <span class="modal-brand-word" style="font-size:0.86rem;">PROFIL MAHASISWA</span>
+          <span class="creator-badge creator-badge-sm" id="view-profile-badge">Identitas Akademik</span>
+        </div>
       </div>
       <div id="view-profile-body"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 12: ATUR DEADLINE / TANGGAL TENGGAT VIA KALENDER    -->
+  <!-- ========================================================= -->
+  <div id="modal-deadline-editor" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="deadline-editor-title">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="modal-deadline-editor" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">KALENDER TENGGAT</span>
+        <span class="creator-badge creator-badge-sm">Atur Jadwal</span>
+      </div>
+      <h3 id="deadline-editor-title" class="modal-title">Atur Tanggal Tenggat Kegiatan</h3>
+      <p id="deadline-editor-subtitle" class="modal-subtitle">Pilih tanggal &amp; jam tenggat baru langsung dari kalender.</p>
+
+      <form id="form-deadline-editor" class="modal-form">
+        <input type="hidden" id="deadline-editor-opp-id" />
+        <div class="deadline-picker-head">
+          <span>Pratinjau Tenggat Baru</span>
+          <span id="deadline-editor-preview" class="deadline-preview-badge">-</span>
+        </div>
+        <div class="deadline-presets-row">
+          <button type="button" class="deadline-preset-btn" data-editor-preset="3">+3 Hari</button>
+          <button type="button" class="deadline-preset-btn" data-editor-preset="7">+7 Hari</button>
+          <button type="button" class="deadline-preset-btn" data-editor-preset="14">+14 Hari</button>
+          <button type="button" class="deadline-preset-btn" data-editor-preset="30">+30 Hari</button>
+        </div>
+        <div id="deadline-editor-calendar-box" class="inline-cal-picker"></div>
+        <div class="deadline-time-row">
+          <label class="deadline-time-field">
+            <span>Tanggal Tenggat</span>
+            <input type="date" id="deadline-editor-date" required />
+          </label>
+          <label class="deadline-time-field">
+            <span>Jam Tenggat (WIB)</span>
+            <input type="time" id="deadline-editor-time" value="23:59" required />
+          </label>
+        </div>
+        <button type="submit" class="btn-primary-indigo btn-full">Simpan Tanggal Tenggat</button>
+      </form>
     </div>
   </div>
 
