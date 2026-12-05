@@ -622,3 +622,76 @@ class ExtraEndpointsAndCompatTests(TestCase):
 
         unread_after = self.client.get("/api/chat/unread")
         self.assertEqual(unread_after.json()["totalUnread"], 0)
+
+
+class SsoUiAuthTests(TestCase):
+    SAMPLE_CAS_SUCCESS_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas">
+  <cas:authenticationSuccess>
+    <cas:user>ghalindra.tes</cas:user>
+    <cas:attributes>
+      <cas:ldap_cn>GHALINDRA TES</cas:ldap_cn>
+      <cas:kd_org>01.00.12.01</cas:kd_org>
+      <cas:peran_user>mahasiswa</cas:peran_user>
+      <cas:nama>Ghalindra Tes</cas:nama>
+      <cas:npm>2406123456</cas:npm>
+    </cas:attributes>
+  </cas:authenticationSuccess>
+</cas:serviceResponse>"""
+
+    SAMPLE_CAS_FAIL_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas">
+  <cas:authenticationFailure code="INVALID_TICKET">
+    Ticket ST-BAD not recognized
+  </cas:authenticationFailure>
+</cas:serviceResponse>"""
+
+    def test_sso_login_redirects_to_ui_cas2(self):
+        res = self.client.get("/api/auth/sso/login")
+        self.assertEqual(res.status_code, 302)
+        self.assertIn("https://sso.ui.ac.id/cas2/login?", res["Location"])
+        self.assertIn("api%2Fauth%2Fsso%2Fcallback", res["Location"])
+
+    @patch("core.sso_ui.requests.get")
+    def test_sso_callback_valid_ticket_logs_in_and_populates_ui_profile(self, mock_get):
+        mock_resp = mock_get.return_value
+        mock_resp.status_code = 200
+        mock_resp.text = self.SAMPLE_CAS_SUCCESS_XML
+
+        res = self.client.get("/api/auth/sso/callback?ticket=ST-VALID-123")
+        self.assertEqual(res.status_code, 302)
+        self.assertEqual(res["Location"], "/?sso=1")
+
+        me_res = self.client.get("/api/auth/me")
+        self.assertEqual(me_res.status_code, 200)
+        me_data = me_res.json()
+        self.assertTrue(me_data["authenticated"])
+        self.assertTrue(me_data["needsOnboarding"])
+        self.assertEqual(me_data["user"]["email"], "ghalindra.tes@ui.ac.id")
+        self.assertEqual(me_data["user"]["name"], "Ghalindra Tes")
+        self.assertEqual(me_data["user"]["univ"], "Universitas Indonesia")
+        self.assertEqual(me_data["user"]["major"], "Ilmu Komputer")
+        self.assertEqual(me_data["user"]["batch"], "2024")
+        self.assertEqual(me_data["user"]["authProvider"], "sso_ui")
+        self.assertTrue(me_data["user"]["verified"])
+
+        # Logout via SSO local logout clears session
+        logout_res = self.client.get("/api/auth/sso/logout?local=1")
+        self.assertEqual(logout_res.status_code, 302)
+        self.assertEqual(logout_res["Location"], "/")
+        self.assertFalse(self.client.get("/api/auth/me").json()["authenticated"])
+
+    @patch("core.sso_ui.requests.get")
+    def test_sso_callback_invalid_or_missing_ticket_redirects_with_error(self, mock_get):
+        missing_res = self.client.get("/api/auth/sso/callback")
+        self.assertEqual(missing_res.status_code, 302)
+        self.assertIn("sso_error=", missing_res["Location"])
+
+        mock_resp = mock_get.return_value
+        mock_resp.status_code = 200
+        mock_resp.text = self.SAMPLE_CAS_FAIL_XML
+        bad_res = self.client.get("/api/auth/sso/callback?ticket=ST-BAD")
+        self.assertEqual(bad_res.status_code, 302)
+        self.assertIn("sso_error=", bad_res["Location"])
+        self.assertFalse(self.client.get("/api/auth/me").json()["authenticated"])
+

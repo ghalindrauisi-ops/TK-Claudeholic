@@ -169,6 +169,10 @@ ALLOWED_EMAIL_DOMAINS = [
     if d.strip()
 ]
 
+# SSO UI (CAS 2.0 Universitas Indonesia)
+SSO_UI_SERVER_URL = os.environ.get("SSO_UI_SERVER_URL", "https://sso.ui.ac.id/cas2").strip().rstrip("/")
+SSO_UI_CALLBACK_URL = os.environ.get("SSO_UI_CALLBACK_URL", "").strip()
+
 # Wajib agar popup Google Sign-In bisa mengirim token balik ke halaman
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
 

@@ -6,6 +6,7 @@ from . import (
     match_views,
     notification_views,
     room_views,
+    sso_ui,
     upload_views,
     views,
 )
@@ -25,6 +26,9 @@ urlpatterns = [
     path("api/auth/register", views.auth_register, name="auth_register"),
     path("api/auth/login", views.auth_login, name="auth_login"),
     path("api/auth/google", views.auth_google, name="auth_google"),
+    path("api/auth/sso/login", sso_ui.auth_sso_login, name="auth_sso_login"),
+    path("api/auth/sso/callback", sso_ui.auth_sso_callback, name="auth_sso_callback"),
+    path("api/auth/sso/logout", sso_ui.auth_sso_logout, name="auth_sso_logout"),
     path("api/auth/logout", views.auth_logout, name="auth_logout"),
     path("api/auth/me", views.auth_me, name="auth_me"),
     path("api/user/sync", views.user_sync, name="user_sync"),
