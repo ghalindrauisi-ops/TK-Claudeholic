@@ -802,6 +802,23 @@ async function initGoogleAuth() {
 }
 
 async function hydrateSessionFromDjango() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const fromSso = urlParams.get("sso") === "1";
+  const ssoError = urlParams.get("sso_error");
+  if (fromSso || ssoError) {
+    urlParams.delete("sso");
+    urlParams.delete("sso_error");
+    const nextSearch = urlParams.toString();
+    const cleanUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : "") + window.location.hash;
+    window.history.replaceState({}, document.title, cleanUrl);
+  }
+
+  if (ssoError) {
+    openModal("modal-google-login");
+    showGoogleAuthError(ssoError);
+    showToast(ssoError);
+  }
+
   try {
     const res = await fetch("/api/auth/me", { credentials: "same-origin" });
     if (!res.ok) return;
@@ -810,7 +827,28 @@ async function hydrateSessionFromDjango() {
       if (data.needsOnboarding) {
         sessionStorage.setItem("sinfo_temp_email", data.user.email || "");
         sessionStorage.setItem("sinfo_temp_photo", data.user.photoUrl || "");
-        sessionStorage.setItem("sinfo_temp_provider", "google");
+        sessionStorage.setItem("sinfo_temp_provider", data.user.authProvider || "google");
+        const obName = document.getElementById("ob-name");
+        const obUniv = document.getElementById("ob-univ");
+        const obMajor = document.getElementById("ob-major");
+        const obBatch = document.getElementById("ob-batch");
+        if (obName && data.user.name) obName.value = data.user.name;
+        if (obUniv && data.user.univ) obUniv.value = data.user.univ;
+        if (obMajor && data.user.major && data.user.major !== "Mahasiswa") obMajor.value = data.user.major;
+        if (obBatch && data.user.batch) {
+          const hasOpt = Array.from(obBatch.options).some((opt) => opt.value === String(data.user.batch));
+          if (!hasOpt) {
+            const opt = document.createElement("option");
+            opt.value = String(data.user.batch);
+            opt.textContent = String(data.user.batch);
+            obBatch.insertBefore(opt, obBatch.firstChild);
+          }
+          obBatch.value = String(data.user.batch);
+        }
+        if (fromSso) {
+          openModal("modal-onboarding");
+          showToast("SSO UI terverifikasi! Lengkapi profil akademikmu dulu ya.");
+        }
         return;
       }
       state.user = normalizeUserSession(data.user);
@@ -824,10 +862,21 @@ async function hydrateSessionFromDjango() {
       loadInvitesFromApi();
       fetchNotifications();
       fetchChatUnread();
+      if (fromSso) {
+        enterDashboard("Semua", "explore");
+        showToast(`Selamat datang, ${state.user.name}! Masuk via SSO UI.`);
+      }
       if (state.activeTab === "profile") renderProfile();
       if (state.activeTab === "friends") renderFriendsPage();
       if (state.activeTab === "match") loadSmartMatchFromApi();
       if (state.activeTab === "rooms") renderRooms();
+    } else if (data.authenticated === false && state.user) {
+      state.user = null;
+      state.savedIds = new Set();
+      try {
+        localStorage.removeItem(USER_SESSION_KEY);
+      } catch (_err) {}
+      syncNavbarAuthUI();
     }
   } catch (_err) {
     // Fallback ke localStorage

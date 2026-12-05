@@ -52,7 +52,7 @@ def _serialize_student_profile(profile: StudentProfile) -> dict:
         "savedIds": profile.saved_ids if isinstance(profile.saved_ids, list) else ["opp-1"],
         "onboardingCompleted": bool(profile.onboarding_completed),
         "authProvider": profile.auth_provider or "google",
-        "verified": profile.auth_provider == "google",
+        "verified": profile.auth_provider in ("google", "sso_ui"),
     }
 
 
@@ -88,6 +88,8 @@ def auth_config(request):
             "googleAuthEnabled": bool(client_id),
             "googleAuthSdk": HAS_GOOGLE_AUTH_SDK,
             "allowedDomains": allowed_domains,
+            "ssoUiEnabled": True,
+            "ssoLoginUrl": "/api/auth/sso/login",
         },
         status=200,
     )

@@ -987,9 +987,13 @@
       <h3 class="modal-title">Masuk dengan Google</h3>
       <p id="login-modal-reason" class="modal-subtitle">Gunakan akun Google aktifmu untuk mengakses seluruh fitur kolaborasi.</p>
 
-      <!-- Google Identity Services (OAuth 2.0 Sign-In) -->
+      <!-- Google Identity Services (OAuth 2.0 Sign-In) & SSO UI -->
       <div id="google-signin-section" class="google-auth-box">
         <div id="google-signin-btn" class="google-signin-slot"></div>
+        <a href="/api/auth/sso/login" id="sso-ui-login-btn" class="sso-ui-btn">
+          <span class="sso-ui-badge">UI</span>
+          <span>Masuk dengan SSO UI</span>
+        </a>
         <div id="google-auth-setup-note" class="google-setup-note hidden">
           <strong>Google OAuth belum aktif:</strong> Isi <code>GOOGLE_CLIENT_ID</code> di file <code>.env</code> lalu restart server Django agar tombol Login Google resmi muncul di sini.
         </div>
