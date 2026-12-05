@@ -16,6 +16,10 @@ urlpatterns = [
     path("ClaudeHolic.html", views.claudeholic, name="claudeholic_html"),
     path("claudeholic.html", views.claudeholic, name="claudeholic_html_lower"),
     path("claudeholic/", views.claudeholic, name="claudeholic"),
+    path("privacy", extra_views.privacy_policy, name="privacy_policy"),
+    path("privacy/", extra_views.privacy_policy, name="privacy_policy_slash"),
+    path("terms", extra_views.terms_of_service, name="terms_of_service"),
+    path("terms/", extra_views.terms_of_service, name="terms_of_service_slash"),
     # Autentikasi (Django Auth + Session + Google OAuth)
     path("api/auth/config", views.auth_config, name="auth_config"),
     path("api/auth/register", views.auth_register, name="auth_register"),

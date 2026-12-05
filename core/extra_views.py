@@ -7,7 +7,7 @@ Endpoint backend tambahan & kompatibilitas API penuh dengan frontend SI INFO:
 """
 
 from django.db.models import Count, Q
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
@@ -214,3 +214,81 @@ def api_friends_dm_compat(request):
     notify(partner, "direct_message", f"Pesan baru dari {sender_name}", content[:140])
     serialized = _serialize_dm(msg)
     return JsonResponse({"ok": True, "message": serialized}, status=201)
+
+
+@require_http_methods(["GET"])
+def privacy_policy(request):
+    html = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy - SI INFO (TK-Claudeholic)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; line-height: 1.65; color: #1f2937; }
+    h1 { color: #111827; margin-bottom: 4px; }
+    .meta { color: #6b7280; font-size: 14px; margin-bottom: 28px; }
+    h2 { color: #111827; margin-top: 28px; font-size: 19px; }
+    a { color: #2563eb; }
+  </style>
+</head>
+<body>
+  <h1>Privacy Policy</h1>
+  <p class="meta">SI INFO (TK-Claudeholic) &middot; Last updated: December 2026</p>
+
+  <h2>1. Information We Collect</h2>
+  <p>When you sign in to SI INFO using Google Sign-In or email registration, we collect only basic account information needed to operate the platform: your name, email address, and profile photo (if provided by Google), along with profile details you voluntarily submit (university, major, cohort, interests, skills, achievements, rooms, and messages).</p>
+
+  <h2>2. How We Use Information</h2>
+  <ul>
+    <li>Authenticate your session and identify your student profile.</li>
+    <li>Display competition, scholarship, internship, and teammate matching features.</li>
+    <li>Enable team room collaboration, friend connections, and direct messaging.</li>
+  </ul>
+
+  <h2>3. Data Sharing &amp; Storage</h2>
+  <p>We do not sell, rent, or share your personal information or Google account data with third-party advertisers. Application data is stored securely in our managed PostgreSQL database solely to provide SI INFO services.</p>
+
+  <h2>4. Data Deletion &amp; Contact</h2>
+  <p>You may log out at any time or request deletion of your account data by contacting the project team via the developer contact email listed on the Google OAuth consent screen.</p>
+
+  <p><a href="/">&larr; Back to SI INFO</a></p>
+</body>
+</html>"""
+    return HttpResponse(html, content_type="text/html; charset=utf-8")
+
+
+@require_http_methods(["GET"])
+def terms_of_service(request):
+    html = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Terms of Service - SI INFO (TK-Claudeholic)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; line-height: 1.65; color: #1f2937; }
+    h1 { color: #111827; margin-bottom: 4px; }
+    .meta { color: #6b7280; font-size: 14px; margin-bottom: 28px; }
+    h2 { color: #111827; margin-top: 28px; font-size: 19px; }
+    a { color: #2563eb; }
+  </style>
+</head>
+<body>
+  <h1>Terms of Service</h1>
+  <p class="meta">SI INFO (TK-Claudeholic) &middot; Last updated: December 2026</p>
+
+  <h2>1. Use of Service</h2>
+  <p>SI INFO is a student academic collaboration platform for discovering competitions, scholarships, internships, and forming project teams. By using this service, you agree to provide accurate profile information and communicate respectfully with other users.</p>
+
+  <h2>2. User Content</h2>
+  <p>You are responsible for any opportunities, team rooms, messages, or files you submit. Do not upload unlawful, abusive, or misleading content.</p>
+
+  <h2>3. Availability</h2>
+  <p>This platform is developed as an academic project and is provided "as is" without warranties of uninterrupted availability.</p>
+
+  <p><a href="/">&larr; Back to SI INFO</a></p>
+</body>
+</html>"""
+    return HttpResponse(html, content_type="text/html; charset=utf-8")
+
