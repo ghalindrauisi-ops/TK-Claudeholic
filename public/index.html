@@ -882,6 +882,17 @@
           </div>
         </div>
 
+        <div id="friend-requests-incoming-section" class="invites-section-card hidden">
+          <div class="invites-section-head">
+            <div>
+              <h3 class="invites-section-title">Permintaan Pertemanan Masuk</h3>
+              <p class="invites-section-sub">Terima atau tolak permintaan koneksi dari mahasiswa lain.</p>
+            </div>
+            <span id="incoming-friend-requests-count" class="count-badge">0</span>
+          </div>
+          <div id="incoming-friend-requests-list" class="invites-list"></div>
+        </div>
+
         <div class="friends-two-col-grid">
           <div class="friends-panel-card">
             <div class="friends-panel-card-head">
@@ -919,6 +930,16 @@
             <h2 class="section-title" data-tab-heading>Smart Teammate Matching</h2>
             <p class="section-desc">Rekomendasi rekan tim berdasarkan kecocokan keahlian pelengkap dan minat kategori yang sama.</p>
           </div>
+        </div>
+        <div id="match-invites-incoming-section" class="invites-section-card hidden">
+          <div class="invites-section-head">
+            <div>
+              <h3 class="invites-section-title">Ajakan Kolaborasi Smart Match Masuk</h3>
+              <p class="invites-section-sub">Tanggapi ajakan kolaborasi dari mahasiswa yang cocok dengan profilmu.</p>
+            </div>
+            <span id="incoming-match-invites-count" class="count-badge">0</span>
+          </div>
+          <div id="incoming-match-invites-list" class="invites-list"></div>
         </div>
         <div id="match-grid" class="cards-grid"></div>
       </section>
@@ -976,20 +997,20 @@
       </div>
 
       <div class="auth-divider">
-        <span>atau mode demo cepat</span>
+        <span>atau masuk dengan email &amp; kata sandi</span>
       </div>
 
       <form id="form-google-login" class="modal-form">
         <label class="form-label">
-          <span>Email Google</span>
-          <input type="email" id="login-email" required placeholder="nama.mahasiswa@gmail.com" />
+          <span>Email Akun</span>
+          <input type="email" id="login-email" required placeholder="nama@kampus.ac.id atau @gmail.com" />
         </label>
         <label class="form-label">
           <span>Kata Sandi</span>
           <input type="password" id="login-password" required minlength="6" placeholder="Masukkan kata sandi" />
         </label>
         <p id="login-error-msg" class="error-text hidden"></p>
-        <button type="submit" class="btn-primary-indigo btn-full">Lanjutkan (Mode Demo)</button>
+        <button type="submit" class="btn-primary-indigo btn-full">Masuk / Daftar</button>
       </form>
     </div>
   </div>

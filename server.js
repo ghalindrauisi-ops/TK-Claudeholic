@@ -234,8 +234,101 @@ function createSeedStore() {
       'room-103': []
     },
     friendsByUser: {},
+    friendships: [],
+    matchInvites: [],
     dmMessages: {},
-    usersByEmail: {},
+    usersByEmail: {
+      'nadia.putri@ui.ac.id': {
+        id: 101,
+        email: 'nadia.putri@ui.ac.id',
+        name: 'Nadia Putri',
+        univ: 'Universitas Indonesia',
+        major: 'Sistem Informasi',
+        batch: '2023',
+        photoUrl: '',
+        interests: ['Lomba & Kompetisi', 'UI/UX Design'],
+        skills: ['UI/UX Design', 'User Research', 'Figma Prototyping'],
+        achievements: [{ id: 'ach-seed-1', title: 'Finalis GEMASTIK XVII', meta: 'UI • 2024' }],
+        savedIds: [],
+        authProvider: 'google',
+        onboardingCompleted: true
+      },
+      'dimas.arya@itb.ac.id': {
+        id: 102,
+        email: 'dimas.arya@itb.ac.id',
+        name: 'Dimas Arya',
+        univ: 'Institut Teknologi Bandung',
+        major: 'Teknik Informatika',
+        batch: '2023',
+        photoUrl: '',
+        interests: ['Lomba & Kompetisi', 'Software Engineering', 'AI & Data Science'],
+        skills: ['Fullstack React', 'Node.js', 'AI Integration'],
+        achievements: [{ id: 'ach-seed-2', title: 'Juara 1 Hackathon Nasional', meta: 'ITB • 2024' }],
+        savedIds: [],
+        authProvider: 'google',
+        onboardingCompleted: true
+      },
+      'alya.k@unair.ac.id': {
+        id: 103,
+        email: 'alya.k@unair.ac.id',
+        name: 'Alya Kartika',
+        univ: 'Universitas Airlangga',
+        major: 'Manajemen',
+        batch: '2024',
+        photoUrl: '',
+        interests: ['Workshop & Seminar', 'Lomba & Kompetisi', 'Business Case'],
+        skills: ['Business Model', 'Pitch Deck', 'Public Speaking'],
+        achievements: [{ id: 'ach-seed-3', title: 'Best Speaker Business Case', meta: 'Unair • 2025' }],
+        savedIds: [],
+        authProvider: 'google',
+        onboardingCompleted: true
+      },
+      'gilang.r@ui.ac.id': {
+        id: 104,
+        email: 'gilang.r@ui.ac.id',
+        name: 'Gilang Ramadhan',
+        univ: 'Universitas Indonesia',
+        major: 'Teknik Elektro',
+        batch: '2023',
+        photoUrl: '',
+        interests: ['Events', 'Product Management'],
+        skills: ['IoT Hardware', 'Product Management', 'Networking'],
+        achievements: [],
+        savedIds: [],
+        authProvider: 'google',
+        onboardingCompleted: true
+      },
+      'farhan.hakim@ui.ac.id': {
+        id: 105,
+        email: 'farhan.hakim@ui.ac.id',
+        name: 'Farhan Hakim',
+        univ: 'Universitas Indonesia',
+        major: 'Akuntansi',
+        batch: '2023',
+        photoUrl: '',
+        interests: ['Lomba & Kompetisi', 'Business Case'],
+        skills: ['Financial Modeler', 'ESG Strategy'],
+        achievements: [],
+        savedIds: [],
+        authProvider: 'google',
+        onboardingCompleted: true
+      },
+      'bima.sakti@itb.ac.id': {
+        id: 106,
+        email: 'bima.sakti@itb.ac.id',
+        name: 'Bima Sakti',
+        univ: 'ITB',
+        major: 'Teknik Informatika',
+        batch: '2024',
+        photoUrl: '',
+        interests: ['Workshop & Seminar', 'AI & Data Science'],
+        skills: ['ML Enthusiast', 'Python', 'LLM Engineering'],
+        achievements: [],
+        savedIds: [],
+        authProvider: 'google',
+        onboardingCompleted: true
+      }
+    },
     notifications: [],
     roomInvites: [],
     roomReadMarkers: {},
@@ -302,13 +395,16 @@ function loadStore() {
     const parsed = JSON.parse(raw);
     const seed = createSeedStore();
     const rawRooms = Array.isArray(parsed.rooms) ? parsed.rooms : seed.rooms;
+    const mergedUsers = { ...seed.usersByEmail, ...(parsed.usersByEmail && typeof parsed.usersByEmail === 'object' ? parsed.usersByEmail : {}) };
     return {
       opportunities: Array.isArray(parsed.opportunities) ? parsed.opportunities : seed.opportunities,
       rooms: rawRooms.map(normalizeRoomRecord),
       roomMessages: parsed.roomMessages && typeof parsed.roomMessages === 'object' ? parsed.roomMessages : seed.roomMessages,
       friendsByUser: parsed.friendsByUser && typeof parsed.friendsByUser === 'object' ? parsed.friendsByUser : {},
+      friendships: Array.isArray(parsed.friendships) ? parsed.friendships : [],
+      matchInvites: Array.isArray(parsed.matchInvites) ? parsed.matchInvites : [],
       dmMessages: parsed.dmMessages && typeof parsed.dmMessages === 'object' ? parsed.dmMessages : {},
-      usersByEmail: parsed.usersByEmail && typeof parsed.usersByEmail === 'object' ? parsed.usersByEmail : {},
+      usersByEmail: mergedUsers,
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
       roomInvites: Array.isArray(parsed.roomInvites) ? parsed.roomInvites : [],
       roomReadMarkers: parsed.roomReadMarkers && typeof parsed.roomReadMarkers === 'object' ? parsed.roomReadMarkers : {},
@@ -321,6 +417,79 @@ function loadStore() {
 }
 
 let store = loadStore();
+
+function ensureUserIds() {
+  let maxId = 100;
+  for (const u of Object.values(store.usersByEmail || {})) {
+    if (Number.isInteger(u?.id) && u.id > maxId) maxId = u.id;
+  }
+  for (const [email, u] of Object.entries(store.usersByEmail || {})) {
+    if (u && !Number.isInteger(u.id)) {
+      maxId += 1;
+      u.id = maxId;
+      u.email = String(u.email || email).toLowerCase().trim();
+    }
+  }
+}
+ensureUserIds();
+
+function nextUserId() {
+  let maxId = 100;
+  for (const u of Object.values(store.usersByEmail || {})) {
+    if (Number.isInteger(u?.id) && u.id > maxId) maxId = u.id;
+  }
+  return maxId + 1;
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPasswordHash(password, storedHash) {
+  if (!storedHash || typeof storedHash !== 'string' || !storedHash.includes(':')) return false;
+  const [salt, key] = storedHash.split(':');
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const keyBuf = Buffer.from(key, 'hex');
+  if (derived.length !== keyBuf.length) return false;
+  return crypto.timingSafeEqual(derived, keyBuf);
+}
+
+function sanitizePublicProfile(profile) {
+  if (!profile || typeof profile !== 'object') return null;
+  const { passwordHash: _pw, ...rest } = profile;
+  return rest;
+}
+
+function findUserByIdOrEmail({ userId, email }) {
+  if (userId != null && userId !== '') {
+    const numId = Number(userId);
+    for (const u of Object.values(store.usersByEmail || {})) {
+      if (Number(u?.id) === numId) return u;
+    }
+  }
+  const clean = String(email || '').toLowerCase().trim();
+  if (clean && store.usersByEmail[clean]) return store.usersByEmail[clean];
+  return null;
+}
+
+function serializeUserMini(u) {
+  if (!u) return null;
+  const email = String(u.email || '').toLowerCase().trim();
+  return {
+    id: u.id,
+    email,
+    friendKey: email,
+    name: u.name || email.split('@')[0],
+    univ: u.univ || 'Universitas Indonesia',
+    major: u.major || 'Mahasiswa',
+    batch: u.batch || '2024',
+    photoUrl: u.photoUrl || '',
+    initials: getInitials(u.name || email),
+    skills: Array.isArray(u.skills) ? u.skills : []
+  };
+}
 
 function persistStore() {
   try {
@@ -627,6 +796,7 @@ app.get('/api/auth/config', (_req, res) => {
     googleClientId: GOOGLE_CLIENT_ID,
     googleAuthEnabled: Boolean(GOOGLE_CLIENT_ID),
     googleAuthSdk: true,
+    realtimeWs: true,
     allowedDomains: ALLOWED_EMAIL_DOMAINS
   });
 });
@@ -639,7 +809,7 @@ app.get('/api/auth/me', (req, res) => {
   const needsOnboarding = !(profile.onboardingCompleted || (profile.univ && profile.major));
   res.json({
     authenticated: true,
-    user: profile,
+    user: sanitizePublicProfile(profile),
     needsOnboarding,
     savedIds: Array.isArray(profile.savedIds) ? profile.savedIds.map(String) : []
   });
@@ -665,6 +835,7 @@ app.post('/api/auth/google', async (req, res) => {
         : picture || existing?.photoUrl || '';
 
     const profile = {
+      id: existing?.id || nextUserId(),
       email,
       name: existing?.name || name,
       univ: existing?.univ || '',
@@ -676,6 +847,7 @@ app.post('/api/auth/google', async (req, res) => {
       achievements: Array.isArray(existing?.achievements) ? existing.achievements : [],
       savedIds: Array.isArray(existing?.savedIds) ? existing.savedIds.map(String) : [],
       googleSub,
+      passwordHash: existing?.passwordHash || null,
       authProvider: 'google',
       onboardingCompleted: Boolean(existing?.onboardingCompleted || (existing?.univ && existing?.major))
     };
@@ -686,7 +858,7 @@ app.post('/api/auth/google', async (req, res) => {
 
     res.json({
       ok: true,
-      user: profile,
+      user: sanitizePublicProfile(profile),
       needsOnboarding: !profile.onboardingCompleted,
       savedIds: profile.savedIds
     });
@@ -694,6 +866,91 @@ app.post('/api/auth/google', async (req, res) => {
     const message = err instanceof Error ? err.message : 'Verifikasi Google gagal.';
     res.status(401).json({ ok: false, error: message });
   }
+});
+
+app.post('/api/auth/register', (req, res) => {
+  const email = String(req.body?.email || '').toLowerCase().trim();
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const name = String(req.body?.name || '').trim().slice(0, 150);
+  const univ = String(req.body?.univ || '').trim().slice(0, 150);
+  const major = String(req.body?.major || '').trim().slice(0, 150);
+  const batch = String(req.body?.batch || '2024').trim().slice(0, 20) || '2024';
+
+  if (!email || !email.includes('@') || !email.split('@').pop().includes('.')) {
+    return res.status(400).json({ ok: false, error: 'Format email tidak valid.' });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ ok: false, error: 'Kata sandi minimal 6 karakter.' });
+  }
+  if (store.usersByEmail[email]) {
+    return res.status(409).json({ ok: false, error: 'Email sudah terdaftar. Silakan login.' });
+  }
+
+  const displayName = name || email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const interests = Array.isArray(req.body?.interests) && req.body.interests.length
+    ? req.body.interests.map((x) => String(x).trim()).filter(Boolean)
+    : ['Lomba & Kompetisi'];
+  const skills = Array.isArray(req.body?.skills) && req.body.skills.length
+    ? req.body.skills.map((x) => String(x).trim()).filter(Boolean)
+    : ['Kolaborasi Tim'];
+
+  const profile = {
+    id: nextUserId(),
+    email,
+    name: displayName,
+    univ,
+    major,
+    batch,
+    photoUrl: '',
+    interests,
+    skills,
+    achievements: [],
+    savedIds: [],
+    googleSub: null,
+    passwordHash: hashPassword(password),
+    authProvider: 'email',
+    onboardingCompleted: Boolean(univ && major)
+  };
+  store.usersByEmail[email] = profile;
+  persistStore();
+  setSessionCookie(res, email);
+
+  res.status(201).json({
+    ok: true,
+    user: sanitizePublicProfile(profile),
+    needsOnboarding: !profile.onboardingCompleted,
+    savedIds: profile.savedIds
+  });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const email = String(req.body?.email || '').toLowerCase().trim();
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!email || !password) {
+    return res.status(400).json({ ok: false, error: 'Email dan kata sandi wajib diisi.' });
+  }
+  const existing = store.usersByEmail[email];
+  if (!existing) {
+    return res.status(401).json({ ok: false, error: 'Email atau kata sandi salah.' });
+  }
+  if (existing.passwordHash) {
+    if (!verifyPasswordHash(password, existing.passwordHash)) {
+      return res.status(401).json({ ok: false, code: 'INVALID_CREDENTIALS', error: 'Kata sandi salah.' });
+    }
+  } else if (existing.authProvider === 'demo') {
+    existing.passwordHash = hashPassword(password);
+    persistStore();
+  } else {
+    return res.status(401).json({ ok: false, code: 'INVALID_CREDENTIALS', error: 'Akun ini terdaftar via Google. Silakan masuk dengan tombol Google atau atur kata sandi.' });
+  }
+  setSessionCookie(res, email);
+  const needsOnboarding = !(existing.onboardingCompleted || (existing.univ && existing.major));
+  res.json({
+    ok: true,
+    user: sanitizePublicProfile(existing),
+    needsOnboarding,
+    savedIds: Array.isArray(existing.savedIds) ? existing.savedIds.map(String) : []
+  });
 });
 
 app.post('/api/auth/logout', (_req, res) => {
@@ -704,11 +961,38 @@ app.post('/api/auth/logout', (_req, res) => {
 // -------------------------------------------------------------------
 // REST API ENDPOINTS
 // -------------------------------------------------------------------
+function getFriendsForEmail(email) {
+  const clean = String(email || '').toLowerCase().trim();
+  if (!clean) return [];
+  const map = new Map();
+  for (const f of store.friendsByUser[clean] || []) {
+    const key = String(f.friendKey || f.email || '').toLowerCase().trim();
+    if (key) {
+      const userObj = store.usersByEmail[key];
+      map.set(key, {
+        ...f,
+        id: f.id || userObj?.id || null,
+        email: f.email || userObj?.email || (key.includes('@') ? key : ''),
+        photoUrl: f.photoUrl || userObj?.photoUrl || ''
+      });
+    }
+  }
+  for (const row of store.friendships || []) {
+    if (row.status !== 'accepted') continue;
+    if (row.fromEmail !== clean && row.toEmail !== clean) continue;
+    const otherEmail = row.fromEmail === clean ? row.toEmail : row.fromEmail;
+    if (!otherEmail || map.has(otherEmail)) continue;
+    const otherUser = store.usersByEmail[otherEmail];
+    map.set(otherEmail, serializeUserMini(otherUser || { email: otherEmail, name: otherEmail.split('@')[0] }));
+  }
+  return Array.from(map.values());
+}
+
 app.get('/api/bootstrap', (req, res) => {
   closeExpiredOpportunities();
   const email = String(req.query.email || getActorEmail(req) || '').toLowerCase().trim();
-  const friends = email ? store.friendsByUser[email] || [] : [];
-  const savedProfile = email ? store.usersByEmail[email] || null : null;
+  const friends = email ? getFriendsForEmail(email) : [];
+  const savedProfile = email ? sanitizePublicProfile(store.usersByEmail[email] || null) : null;
 
   const opportunitiesForBootstrap = store.opportunities.map((o) => {
     const regUrl = sanitizeExternalUrl(o.registrationUrl || o.registration_url || '');
@@ -761,23 +1045,25 @@ app.post('/api/user/sync', (req, res) => {
   const major = String(user.major || existing.major || 'Mahasiswa').trim();
 
   store.usersByEmail[email] = {
+    id: existing.id || nextUserId(),
     email,
     name: String(user.name).trim(),
     univ,
     major,
     batch: String(user.batch || existing.batch || '2024').trim(),
-    photoUrl: safePhoto || existing.photoUrl || '',
+    photoUrl: safePhoto || (user.photoUrl === '' ? '' : existing.photoUrl || ''),
     interests: Array.isArray(user.interests) ? user.interests : existing.interests || ['Lomba & Kompetisi'],
     skills: Array.isArray(user.skills) ? user.skills : existing.skills || ['Kolaborasi Tim'],
     achievements: Array.isArray(user.achievements) ? user.achievements : existing.achievements || [],
     savedIds,
     googleSub: existing.googleSub || null,
+    passwordHash: existing.passwordHash || null,
     authProvider: String(user.authProvider || existing.authProvider || 'demo'),
     onboardingCompleted: Boolean(univ && major)
   };
   persistStore();
   setSessionCookie(res, email);
-  res.json({ ok: true, user: store.usersByEmail[email] });
+  res.json({ ok: true, user: sanitizePublicProfile(store.usersByEmail[email]) });
 });
 
 app.get('/api/opportunities', (req, res) => {
@@ -936,28 +1222,29 @@ app.get('/api/rooms/:roomId', (req, res) => {
 });
 
 app.post('/api/rooms', (req, res) => {
-  const { oppId, roomName, title, neededRoles, needed_roles, note, bio, description, slotsTotal, slots_total, chatOpen, leader } = req.body || {};
-  const opp = store.opportunities.find((o) => o.id === oppId);
+  const { oppId, opportunity_id, roomName, title, neededRoles, needed_roles, note, bio, description, slotsTotal, slots_total, chatOpen, leader } = req.body || {};
+  const targetOppId = oppId ?? opportunity_id;
+  const opp = targetOppId ? store.opportunities.find((o) => String(o.id) === String(targetOppId)) : null;
   const cleanName = String(roomName || title || '').trim();
   const actorEmail = getActorEmail(req) || String(leader?.email || '').toLowerCase().trim();
   const leaderName = String(leader?.name || store.usersByEmail[actorEmail]?.name || 'Ketua Tim').trim();
-  if (!opp || !cleanName) {
-    return res.status(400).json({ error: 'Data Team Room tidak lengkap.' });
+  if (!cleanName) {
+    return res.status(400).json({ error: 'Nama Team Room wajib diisi.' });
   }
 
   const rawRoles = Array.isArray(neededRoles) ? neededRoles : Array.isArray(needed_roles) ? needed_roles : [];
   const roles = rawRoles.map((r) => String(r).trim()).filter(Boolean);
   const bioText = String(bio || description || note || 'Mencari rekan tim yang berkomitmen hingga tahap final.').trim();
   const safeChatOpen = Boolean(chatOpen);
-  const safeSlotsTotal = Math.max(2, Math.min(20, Number(slotsTotal ?? slots_total ?? Math.max(2, roles.length + 1)) || 4));
+  const safeSlotsTotal = Math.max(2, Math.min(50, Number(slotsTotal ?? slots_total ?? Math.max(2, roles.length + 1)) || 4));
   const rawLeaderPhoto = typeof leader?.photoUrl === 'string' ? leader.photoUrl.trim() : '';
   const safeLeaderPhoto = sanitizePhotoUrl(rawLeaderPhoto);
 
   const room = normalizeRoomRecord({
     id: `room-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    oppId: opp.id,
-    oppTitle: opp.title,
-    category: opp.category,
+    oppId: opp ? opp.id : '',
+    oppTitle: opp ? opp.title : 'Kolaborasi Umum Mahasiswa',
+    category: opp ? opp.category : 'Lomba & Kompetisi',
     roomName: cleanName,
     leaderName,
     leaderUniv: String(leader?.univ || store.usersByEmail[actorEmail]?.univ || 'Universitas Indonesia').trim(),
@@ -977,15 +1264,17 @@ app.post('/api/rooms', (req, res) => {
   });
 
   store.rooms.unshift(room);
-  if (!Array.isArray(opp.roomOpeners)) opp.roomOpeners = [];
-  opp.roomOpeners.unshift({
-    name: room.leaderName,
-    univ: room.leaderUniv,
-    role: leader?.role || 'Team Leader',
-    initials: getInitials(room.leaderName),
-    color: '#4f46e5',
-    email: room.leaderEmail
-  });
+  if (opp) {
+    if (!Array.isArray(opp.roomOpeners)) opp.roomOpeners = [];
+    opp.roomOpeners.unshift({
+      name: room.leaderName,
+      univ: room.leaderUniv,
+      role: leader?.role || 'Team Leader',
+      initials: getInitials(room.leaderName),
+      color: '#4f46e5',
+      email: room.leaderEmail
+    });
+  }
 
   if (!store.roomMessages[room.id]) {
     store.roomMessages[room.id] = [
@@ -1384,6 +1673,31 @@ function handleJoinDecision(req, res, explicitRoomId = null) {
   res.json({ ok: true, room: sRoom, messages: store.roomMessages[room.id] });
 }
 
+app.get('/api/rooms/:roomId/requests', (req, res) => {
+  const { roomId } = req.params;
+  const room = store.rooms.find((r) => String(r.id) === String(roomId));
+  if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
+  const actorEmail = getActorEmail(req) || String(req.query.email || '').toLowerCase().trim();
+  const cleanLeader = String(room.leaderEmail || '').toLowerCase().trim();
+  if (!actorEmail || (cleanLeader && actorEmail !== cleanLeader)) {
+    return res.status(403).json({ error: 'Hanya ketua room atau admin yang boleh melihat permintaan bergabung.' });
+  }
+  const statusParam = String(req.query.status || '').trim().toLowerCase();
+  let list = Array.isArray(room.joinRequests) ? room.joinRequests : [];
+  if (statusParam) {
+    list = list.filter((rq) => String(rq.status || 'pending').toLowerCase() === statusParam);
+  }
+  const results = list.map((rq) => ({
+    ...rq,
+    room_id: room.id,
+    room_title: room.roomName,
+    requester_email: rq.email,
+    requester_name: rq.name,
+    desired_role: rq.role
+  }));
+  res.json({ count: results.length, results });
+});
+
 app.post('/api/rooms/:roomId/requests/:reqId/decide', (req, res) => {
   handleJoinDecision(req, res, req.params.roomId);
 });
@@ -1394,17 +1708,18 @@ app.post('/api/join-requests/:reqId/respond', (req, res) => {
 
 app.post('/api/rooms/:roomId/chat-toggle', (req, res) => {
   const { roomId } = req.params;
-  const { userEmail, chatOpen } = req.body || {};
+  const { userEmail, leaderEmail, chatOpen, chat_open } = req.body || {};
   const room = store.rooms.find((r) => r.id === roomId);
   if (!room) return res.status(404).json({ error: 'Room tidak ditemukan.' });
 
-  const cleanRequester = String(userEmail || getActorEmail(req) || '').toLowerCase().trim();
+  const cleanRequester = String(leaderEmail || userEmail || getActorEmail(req) || '').toLowerCase().trim();
   const cleanLeader = String(room.leaderEmail || '').toLowerCase().trim();
   if (!cleanRequester || (cleanLeader && cleanRequester !== cleanLeader)) {
     return res.status(403).json({ error: 'Hanya Ketua Room yang dapat membuka atau mengunci fitur chat tim.' });
   }
 
-  room.chatOpen = typeof chatOpen === 'boolean' ? chatOpen : !room.chatOpen;
+  const nextChatOpen = typeof chatOpen === 'boolean' ? chatOpen : typeof chat_open === 'boolean' ? chat_open : !room.chatOpen;
+  room.chatOpen = nextChatOpen;
 
   if (!Array.isArray(store.roomMessages[roomId])) store.roomMessages[roomId] = [];
   store.roomMessages[roomId].push({
@@ -1827,38 +2142,94 @@ app.post('/api/rooms/:roomId/messages', (req, res) => {
   res.status(201).json({ message: msg, ...msg });
 });
 
-app.get('/api/users/search', (req, res) => {
+function getFriendshipStatusMap(actorEmail) {
+  const map = new Map();
+  if (!actorEmail) return map;
+  const legacyFriends = new Set((store.friendsByUser?.[actorEmail] || []).map((f) => String(f.friendKey || f.email || '').toLowerCase()));
+  for (const key of legacyFriends) {
+    if (key) map.set(key, { status: 'accepted', request_id: null });
+  }
+  for (const row of store.friendships || []) {
+    if (row.fromEmail !== actorEmail && row.toEmail !== actorEmail) continue;
+    const isSender = row.fromEmail === actorEmail;
+    const other = isSender ? row.toEmail : row.fromEmail;
+    const prev = map.get(other);
+    if (prev && prev.status === 'accepted') continue;
+    let status = 'rejected';
+    if (row.status === 'accepted') status = 'accepted';
+    else if (row.status === 'pending') status = isSender ? 'pending_sent' : 'pending_received';
+    map.set(other, { status, request_id: row.id });
+  }
+  return map;
+}
+
+function getSentMatchInviteMap(actorEmail) {
+  const map = new Map();
+  if (!actorEmail) return map;
+  for (const inv of store.matchInvites || []) {
+    if (inv.fromEmail === actorEmail && !map.has(inv.toEmail)) {
+      map.set(inv.toEmail, { status: inv.status, invite_id: inv.id });
+    }
+  }
+  return map;
+}
+
+function handleUsersDiscover(req, res) {
   const actorEmail = getActorEmail(req) || String(req.query.email || req.query.exclude || '').toLowerCase().trim();
   const q = String(req.query.q || '').trim().toLowerCase();
+  const friendshipMap = getFriendshipStatusMap(actorEmail);
+  const matchInviteMap = getSentMatchInviteMap(actorEmail);
   const map = new Map();
 
   for (const [email, user] of Object.entries(store.usersByEmail || {})) {
     const cleanEmail = email.toLowerCase().trim();
     if (!cleanEmail || cleanEmail === actorEmail) continue;
+    const fInfo = friendshipMap.get(cleanEmail) || { status: 'none', request_id: null };
+    const iInfo = matchInviteMap.get(cleanEmail) || { status: 'none', invite_id: null };
     map.set(cleanEmail, {
+      user_id: user.id || null,
       friendKey: cleanEmail,
       email: cleanEmail,
       name: user.name || cleanEmail.split('@')[0],
       univ: user.univ || 'Universitas Indonesia',
-      major: `${user.major || 'Mahasiswa'}${user.batch ? ' • ' + user.batch : ''}`,
+      major: user.major || 'Mahasiswa',
+      batch: user.batch || '2024',
+      interests: Array.isArray(user.interests) ? user.interests : [],
       skills: Array.isArray(user.skills) ? user.skills : [],
+      achievements_count: Array.isArray(user.achievements) ? user.achievements.length : 0,
+      verified: user.authProvider === 'google',
       photoUrl: user.photoUrl || '',
-      initials: getInitials(user.name || cleanEmail)
+      initials: getInitials(user.name || cleanEmail),
+      friend_status: fInfo.status,
+      friend_request_id: fInfo.request_id,
+      match_invite_status: iInfo.status,
+      match_invite_id: iInfo.invite_id
     });
   }
 
   for (const room of store.rooms) {
     const key = String(room.leaderEmail || room.leaderName || '').toLowerCase().trim();
     if (!key || key === actorEmail || map.has(key)) continue;
+    const fInfo = friendshipMap.get(key) || { status: 'none', request_id: null };
+    const iInfo = matchInviteMap.get(key) || { status: 'none', invite_id: null };
     map.set(key, {
+      user_id: null,
       friendKey: key,
       email: room.leaderEmail || '',
       name: room.leaderName,
       univ: room.leaderUniv || 'Kampus',
       major: `Ketua Room: ${room.roomName}`,
+      batch: '2024',
+      interests: [room.category || 'Lomba & Kompetisi'],
       skills: room.neededRoles || [],
+      achievements_count: 0,
+      verified: false,
       photoUrl: room.leaderPhotoUrl || '',
-      initials: getInitials(room.leaderName)
+      initials: getInitials(room.leaderName),
+      friend_status: fInfo.status,
+      friend_request_id: fInfo.request_id,
+      match_invite_status: iInfo.status,
+      match_invite_id: iInfo.invite_id
     });
   }
 
@@ -1866,15 +2237,26 @@ app.get('/api/users/search', (req, res) => {
     for (const op of opp.roomOpeners || []) {
       const key = String(op.email || op.name || '').toLowerCase().trim();
       if (!key || key === actorEmail || map.has(key)) continue;
+      const fInfo = friendshipMap.get(key) || { status: 'none', request_id: null };
+      const iInfo = matchInviteMap.get(key) || { status: 'none', invite_id: null };
       map.set(key, {
+        user_id: null,
         friendKey: key,
         email: op.email || '',
         name: op.name,
         univ: op.univ || 'Kampus',
         major: op.role || 'Mahasiswa',
+        batch: '2024',
+        interests: [opp.category || 'Lomba & Kompetisi'],
         skills: op.role ? [op.role] : [],
+        achievements_count: 0,
+        verified: false,
         photoUrl: '',
-        initials: op.initials || getInitials(op.name)
+        initials: op.initials || getInitials(op.name),
+        friend_status: fInfo.status,
+        friend_request_id: fInfo.request_id,
+        match_invite_status: iInfo.status,
+        match_invite_id: iInfo.invite_id
       });
     }
   }
@@ -1882,26 +2264,369 @@ app.get('/api/users/search', (req, res) => {
   let users = Array.from(map.values());
   if (q) {
     users = users.filter((u) => {
-      const hay = `${u.name} ${u.univ} ${u.major} ${(u.skills || []).join(' ')} ${u.email}`.toLowerCase();
+      const hay = `${u.name} ${u.univ} ${u.major} ${(u.skills || []).join(' ')} ${(u.interests || []).join(' ')} ${u.email}`.toLowerCase();
       return hay.includes(q);
     });
   }
 
   res.json({ count: users.length, results: users, users });
+}
+
+app.get('/api/users/search', handleUsersDiscover);
+app.get('/api/users/discover', handleUsersDiscover);
+
+// Smart Teammate Matching
+app.get('/api/match', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.query.email || '').toLowerCase().trim();
+  const me = store.usersByEmail[actorEmail] || { interests: ['Lomba & Kompetisi'], skills: [], univ: '', major: '' };
+  const friendshipMap = getFriendshipStatusMap(actorEmail);
+  const matchInviteMap = getSentMatchInviteMap(actorEmail);
+  const myInterests = new Set((me.interests || []).map((x) => String(x).toLowerCase().trim()).filter(Boolean));
+  const mySkills = new Set((me.skills || []).map((x) => String(x).toLowerCase().trim()).filter(Boolean));
+  const q = String(req.query.q || '').toLowerCase().trim();
+  const catFilter = String(req.query.category || '').toLowerCase().trim();
+
+  const results = [];
+  for (const [email, cand] of Object.entries(store.usersByEmail || {})) {
+    const cleanEmail = email.toLowerCase().trim();
+    if (!cleanEmail || cleanEmail === actorEmail) continue;
+    const candInterests = Array.isArray(cand.interests) ? cand.interests : [];
+    const candSkills = Array.isArray(cand.skills) ? cand.skills : [];
+    if (catFilter && catFilter !== 'semua') {
+      if (!candInterests.some((i) => String(i).toLowerCase().includes(catFilter))) continue;
+    }
+    if (q) {
+      const hay = `${cand.name} ${cand.univ} ${cand.major} ${candSkills.join(' ')} ${candInterests.join(' ')}`.toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+
+    const commonInterests = candInterests.filter((i) => myInterests.has(String(i).toLowerCase().trim()));
+    const complementarySkills = candSkills.filter((s) => !mySkills.has(String(s).toLowerCase().trim()));
+    const sharedSkills = candSkills.filter((s) => mySkills.has(String(s).toLowerCase().trim()));
+    let score = 50;
+    const reasons = [];
+    if (commonInterests.length) {
+      score += Math.min(30, commonInterests.length * 12);
+      reasons.push(`${commonInterests.length} minat sama (${commonInterests.slice(0, 2).join(', ')})`);
+    }
+    if (complementarySkills.length) {
+      score += Math.min(21, complementarySkills.length * 7);
+      reasons.push(`${complementarySkills.length} skill pelengkap (${complementarySkills.slice(0, 3).join(', ')})`);
+    } else if (sharedSkills.length) {
+      score -= 4;
+    }
+    if (me.major && cand.major && me.major.toLowerCase() !== cand.major.toLowerCase()) {
+      score += 5;
+      reasons.push('Kolaborasi lintas jurusan');
+    }
+    if (me.univ && cand.univ && me.univ.toLowerCase() !== cand.univ.toLowerCase()) {
+      score += 4;
+      reasons.push('Kolaborasi lintas kampus');
+    }
+    if (Array.isArray(cand.achievements) && cand.achievements.length > 0) score += 2;
+    const finalScore = Math.max(45, Math.min(99, score));
+    const fInfo = friendshipMap.get(cleanEmail) || { status: 'none', request_id: null };
+    const iInfo = matchInviteMap.get(cleanEmail) || { status: 'none', invite_id: null };
+
+    results.push({
+      user_id: cand.id || null,
+      email: cleanEmail,
+      name: cand.name,
+      univ: cand.univ || 'Universitas Indonesia',
+      major: cand.major || 'Mahasiswa',
+      batch: cand.batch || '2024',
+      photoUrl: cand.photoUrl || '',
+      interests: candInterests,
+      skills: candSkills,
+      achievements_count: Array.isArray(cand.achievements) ? cand.achievements.length : 0,
+      verified: cand.authProvider === 'google',
+      friend_status: fInfo.status,
+      friend_request_id: fInfo.request_id,
+      match_invite_status: iInfo.status,
+      match_invite_id: iInfo.invite_id,
+      match_score: finalScore,
+      match_label: `${finalScore}% Cocok`,
+      common_interests: commonInterests,
+      complementary_skills: complementarySkills,
+      shared_skills: sharedSkills,
+      match_reasons: reasons
+    });
+  }
+  results.sort((a, b) => b.match_score - a.match_score || a.name.localeCompare(b.name));
+  res.json({ count: results.length, results });
 });
 
-// Friends & Direct Chat
+app.post('/api/match/invite', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.body?.userEmail || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Login terlebih dahulu untuk mengirim ajakan kolaborasi.' });
+  const target = findUserByIdOrEmail({ userId: req.body?.user_id, email: req.body?.email });
+  if (!target) return res.status(404).json({ error: 'Kandidat tujuan tidak ditemukan.' });
+  const targetEmail = String(target.email || '').toLowerCase().trim();
+  if (targetEmail === actorEmail) return res.status(400).json({ error: 'Tidak bisa mengundang diri sendiri.' });
+  if (!Array.isArray(store.matchInvites)) store.matchInvites = [];
+  const existing = store.matchInvites.find(
+    (i) => i.fromEmail === actorEmail && i.toEmail === targetEmail && i.status === 'pending'
+  );
+  const sender = store.usersByEmail[actorEmail] || { email: actorEmail, name: actorEmail.split('@')[0] };
+  const serializeMatchInv = (inv) => ({
+    id: inv.id,
+    from_user: serializeUserMini(store.usersByEmail[inv.fromEmail] || { email: inv.fromEmail }),
+    to_user: serializeUserMini(store.usersByEmail[inv.toEmail] || { email: inv.toEmail }),
+    category: inv.category,
+    message: inv.message,
+    status: inv.status,
+    created_at: inv.createdAt,
+    responded_at: inv.respondedAt || null
+  });
+  if (existing) {
+    return res.json({ ok: true, created: false, invite: serializeMatchInv(existing) });
+  }
+  const inv = {
+    id: Date.now() + Math.floor(Math.random() * 1000),
+    fromEmail: actorEmail,
+    toEmail: targetEmail,
+    category: String(req.body?.category || '').trim().slice(0, 100),
+    message: String(req.body?.message || 'Yuk kolaborasi bareng di kompetisi / kegiatan kampus!').trim().slice(0, 500),
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+    respondedAt: null
+  };
+  store.matchInvites.unshift(inv);
+  createNotification(targetEmail, 'match_invite', `Ajakan Kolaborasi dari ${sender.name || actorEmail}`, inv.message);
+  persistStore();
+  res.status(201).json({ ok: true, created: true, invite: serializeMatchInv(inv) });
+});
+
+app.get('/api/match/invites', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.query.email || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Login terlebih dahulu.' });
+  const statusFilter = String(req.query.status || '').trim().toLowerCase();
+  const serializeMatchInv = (inv) => ({
+    id: inv.id,
+    from_user: serializeUserMini(store.usersByEmail[inv.fromEmail] || { email: inv.fromEmail }),
+    to_user: serializeUserMini(store.usersByEmail[inv.toEmail] || { email: inv.toEmail }),
+    category: inv.category,
+    message: inv.message,
+    status: inv.status,
+    created_at: inv.createdAt,
+    responded_at: inv.respondedAt || null
+  });
+  const filterStatus = (list) => (statusFilter ? list.filter((i) => i.status === statusFilter) : list);
+  const received = filterStatus((store.matchInvites || []).filter((i) => i.toEmail === actorEmail)).map(serializeMatchInv);
+  const sent = filterStatus((store.matchInvites || []).filter((i) => i.fromEmail === actorEmail)).map(serializeMatchInv);
+  res.json({ received, incoming: received, sent });
+});
+
+app.post('/api/match/invites/:inviteId/respond', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.body?.userEmail || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Login terlebih dahulu.' });
+  const action = String(req.body?.action || '').trim().toLowerCase();
+  if (action !== 'accept' && action !== 'decline') {
+    return res.status(400).json({ error: "Field 'action' harus 'accept' atau 'decline'." });
+  }
+  const inv = (store.matchInvites || []).find((i) => String(i.id) === String(req.params.inviteId) && i.toEmail === actorEmail);
+  if (!inv) return res.status(404).json({ error: 'Ajakan kolaborasi tidak ditemukan.' });
+  if (inv.status !== 'pending') return res.status(409).json({ error: 'Ajakan kolaborasi sudah direspons sebelumnya.' });
+  inv.status = action === 'accept' ? 'accepted' : 'declined';
+  inv.respondedAt = new Date().toISOString();
+  const responder = store.usersByEmail[actorEmail] || { name: actorEmail };
+  createNotification(
+    inv.fromEmail,
+    action === 'accept' ? 'request_accepted' : 'request_rejected',
+    action === 'accept' ? `${responder.name} menerima ajakan kolaborasi!` : `${responder.name} menolak ajakan kolaborasi`,
+    inv.message
+  );
+  persistStore();
+  res.json({
+    ok: true,
+    status: inv.status,
+    invite: {
+      id: inv.id,
+      from_user: serializeUserMini(store.usersByEmail[inv.fromEmail] || { email: inv.fromEmail }),
+      to_user: serializeUserMini(store.usersByEmail[inv.toEmail] || { email: inv.toEmail }),
+      category: inv.category,
+      message: inv.message,
+      status: inv.status,
+      created_at: inv.createdAt,
+      responded_at: inv.respondedAt
+    }
+  });
+});
+
+// Friends & Direct Chat (2-Way Friendship + Compat)
 app.get('/api/friends', (req, res) => {
   const email = String(req.query.email || getActorEmail(req) || '').toLowerCase().trim();
-  if (!email) return res.json({ friends: [], messagesByFriend: {} });
-  const friends = store.friendsByUser[email] || [];
+  if (!email) return res.json({ friends: [], pending_requests: [], sent_requests: [], messagesByFriend: {} });
+  const friends = getFriendsForEmail(email);
+  const pending_requests = (store.friendships || [])
+    .filter((f) => f.toEmail === email && f.status === 'pending')
+    .map((f) => ({
+      request_id: f.id,
+      from_user: serializeUserMini(store.usersByEmail[f.fromEmail] || { email: f.fromEmail }),
+      created_at: f.createdAt
+    }));
+  const sent_requests = (store.friendships || [])
+    .filter((f) => f.fromEmail === email && f.status === 'pending')
+    .map((f) => ({
+      request_id: f.id,
+      to_user: serializeUserMini(store.usersByEmail[f.toEmail] || { email: f.toEmail }),
+      created_at: f.createdAt
+    }));
   const messagesByFriend = {};
   friends.forEach((f) => {
-    const key = getDmThreadKey(email, f.friendKey);
-    messagesByFriend[f.friendKey] = store.dmMessages[key] || [];
+    const key = getDmThreadKey(email, f.friendKey || f.email);
+    messagesByFriend[f.friendKey || f.email] = store.dmMessages[key] || [];
   });
-  res.json({ friends, messagesByFriend });
+  res.json({ friends, pending_requests, sent_requests, messagesByFriend });
 });
+
+app.post('/api/friends/request', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.body?.userEmail || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Harus punya akun dan login dulu.' });
+  const targetUser = findUserByIdOrEmail({ userId: req.body?.user_id, email: req.body?.email || req.body?.friendKey });
+  const targetEmail = String(targetUser?.email || req.body?.email || req.body?.friendKey || '').toLowerCase().trim();
+  if (!targetEmail) return res.status(400).json({ error: 'Pilih user target (user_id / email).' });
+  if (targetEmail === actorEmail) return res.status(400).json({ error: 'Tidak bisa add diri sendiri.' });
+
+  if (!Array.isArray(store.friendships)) store.friendships = [];
+  const alreadyAccepted = store.friendships.find(
+    (f) => f.status === 'accepted' && ((f.fromEmail === actorEmail && f.toEmail === targetEmail) || (f.fromEmail === targetEmail && f.toEmail === actorEmail))
+  );
+  if (alreadyAccepted) {
+    return res.json({
+      request_id: alreadyAccepted.id,
+      status: 'accepted',
+      created: false,
+      friend: serializeUserMini(targetUser || { email: targetEmail })
+    });
+  }
+
+  const senderUser = store.usersByEmail[actorEmail] || { email: actorEmail, name: actorEmail.split('@')[0] };
+  const reversePending = store.friendships.find(
+    (f) => f.fromEmail === targetEmail && f.toEmail === actorEmail && f.status === 'pending'
+  );
+  if (reversePending) {
+    reversePending.status = 'accepted';
+    createNotification(
+      targetEmail,
+      'request_accepted',
+      'Permintaan Pertemanan Diterima',
+      `${senderUser.name || actorEmail} menerima permintaan pertemananmu.`
+    );
+    persistStore();
+    return res.json({
+      request_id: reversePending.id,
+      status: 'accepted',
+      friend: serializeUserMini(targetUser || { email: targetEmail })
+    });
+  }
+
+  let row = store.friendships.find((f) => f.fromEmail === actorEmail && f.toEmail === targetEmail);
+  let created = false;
+  if (!row) {
+    row = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      fromEmail: actorEmail,
+      toEmail: targetEmail,
+      status: 'pending',
+      createdAt: new Date().toISOString()
+    };
+    store.friendships.unshift(row);
+    created = true;
+  } else if (row.status === 'rejected') {
+    row.status = 'pending';
+    created = true;
+  }
+
+  if (created && targetEmail.includes('@')) {
+    createNotification(
+      targetEmail,
+      'friend_request',
+      'Permintaan Pertemanan Baru',
+      `${senderUser.name || actorEmail} mengirimkan permintaan pertemanan.`
+    );
+  }
+  persistStore();
+  res.status(created ? 201 : 200).json({
+    request_id: row.id,
+    status: row.status,
+    created,
+    target: serializeUserMini(targetUser || { email: targetEmail })
+  });
+});
+
+app.post('/api/friends/:requestId/accept', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.body?.userEmail || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Harus login dulu.' });
+  const row = (store.friendships || []).find((f) => String(f.id) === String(req.params.requestId) && f.toEmail === actorEmail);
+  if (!row) return res.status(404).json({ error: 'Permintaan pertemanan tidak ditemukan.' });
+  if (row.status !== 'pending') {
+    return res.status(409).json({ error: `Permintaan pertemanan sudah berstatus '${row.status}'.` });
+  }
+  row.status = 'accepted';
+  const accepter = store.usersByEmail[actorEmail] || { name: actorEmail };
+  createNotification(
+    row.fromEmail,
+    'request_accepted',
+    'Permintaan Pertemanan Diterima',
+    `${accepter.name || actorEmail} menerima permintaan pertemananmu.`
+  );
+  persistStore();
+  res.json({
+    request_id: row.id,
+    status: 'accepted',
+    friend: serializeUserMini(store.usersByEmail[row.fromEmail] || { email: row.fromEmail })
+  });
+});
+
+app.post('/api/friends/:requestId/reject', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.body?.userEmail || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Harus login dulu.' });
+  const row = (store.friendships || []).find((f) => String(f.id) === String(req.params.requestId) && f.toEmail === actorEmail);
+  if (!row) return res.status(404).json({ error: 'Permintaan pertemanan tidak ditemukan.' });
+  if (row.status !== 'pending') {
+    return res.status(409).json({ error: `Permintaan pertemanan sudah berstatus '${row.status}'.` });
+  }
+  row.status = 'rejected';
+  const rejecter = store.usersByEmail[actorEmail] || { name: actorEmail };
+  createNotification(
+    row.fromEmail,
+    'request_rejected',
+    'Permintaan Pertemanan Ditolak',
+    `${rejecter.name || actorEmail} menolak permintaan pertemananmu.`
+  );
+  persistStore();
+  res.json({
+    request_id: row.id,
+    status: 'rejected',
+    from_user: serializeUserMini(store.usersByEmail[row.fromEmail] || { email: row.fromEmail })
+  });
+});
+
+function handleRemoveFriendshipByParam(req, res) {
+  const actorEmail = getActorEmail(req) || String(req.body?.userEmail || '').toLowerCase().trim();
+  if (!actorEmail) return res.status(401).json({ error: 'Harus login dulu.' });
+  const rawParam = decodeURIComponent(String(req.params.userId || '')).trim();
+  const targetUser = findUserByIdOrEmail({ userId: /^\d+$/.test(rawParam) ? Number(rawParam) : null, email: rawParam });
+  const targetEmail = String(targetUser?.email || rawParam).toLowerCase().trim();
+
+  const beforeLen = (store.friendships || []).length;
+  store.friendships = (store.friendships || []).filter(
+    (f) => !((f.fromEmail === actorEmail && f.toEmail === targetEmail) || (f.fromEmail === targetEmail && f.toEmail === actorEmail))
+  );
+  const legacyList = store.friendsByUser[actorEmail] || [];
+  const nextLegacy = legacyList.filter((f) => String(f.friendKey || f.email || '').toLowerCase() !== targetEmail);
+  const removedLegacy = legacyList.length !== nextLegacy.length;
+  store.friendsByUser[actorEmail] = nextLegacy;
+
+  if (store.friendships.length === beforeLen && !removedLegacy) {
+    return res.status(404).json({ error: 'Relasi pertemanan tidak ditemukan.' });
+  }
+  persistStore();
+  res.json({ ok: true, removed_user_id: rawParam });
+}
+app.post('/api/friends/:userId/remove', handleRemoveFriendshipByParam);
+app.delete('/api/friends/:userId/remove', handleRemoveFriendshipByParam);
 
 app.post('/api/friends/add', (req, res) => {
   const { userEmail, friend } = req.body || {};
@@ -1929,7 +2654,7 @@ app.post('/api/friends/add', (req, res) => {
     persistStore();
   }
 
-  res.json({ friends: store.friendsByUser[cleanEmail], added: !exists });
+  res.json({ friends: getFriendsForEmail(cleanEmail), added: !exists });
 });
 
 app.post('/api/friends/remove', (req, res) => {
@@ -1939,8 +2664,11 @@ app.post('/api/friends/remove', (req, res) => {
   if (!cleanEmail || !cleanKey) return res.status(400).json({ error: 'Parameter tidak valid.' });
 
   store.friendsByUser[cleanEmail] = (store.friendsByUser[cleanEmail] || []).filter((f) => f.friendKey !== cleanKey);
+  store.friendships = (store.friendships || []).filter(
+    (f) => !((f.fromEmail === cleanEmail && f.toEmail === cleanKey) || (f.fromEmail === cleanKey && f.toEmail === cleanEmail))
+  );
   persistStore();
-  res.json({ friends: store.friendsByUser[cleanEmail] });
+  res.json({ friends: getFriendsForEmail(cleanEmail) });
 });
 
 function handleGetDm(req, res, actorEmail, partnerKey) {

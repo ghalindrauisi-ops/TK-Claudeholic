@@ -295,8 +295,70 @@ function fromApiOpportunity(api) {
   };
 }
 
+function normalizeChatMessage(m) {
+  if (!m || typeof m !== "object") return null;
+  const senderEmail = String(m.senderEmail || m.sender_email || "").toLowerCase().trim();
+  const fallbackName = senderEmail ? senderEmail.split("@")[0] : "Mahasiswa";
+  const senderName = String(m.senderName || m.sender_name || fallbackName);
+  const text = m.text ?? m.content ?? "";
+  const createdAt = m.createdAt || m.created_at || new Date().toISOString();
+  const isSystem = Boolean(m.isSystem || senderEmail === "system");
+  const rawRoomId = m.roomId ?? m.room_id;
+  return {
+    ...m,
+    id: m.id != null ? String(m.id) : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    roomId: rawRoomId != null ? String(rawRoomId) : undefined,
+    senderEmail,
+    senderName,
+    senderInitials: m.senderInitials || getInitials(senderName),
+    text: String(text),
+    createdAt,
+    isSystem
+  };
+}
+
+function normalizeFriendItem(f) {
+  if (!f || typeof f !== "object") return null;
+  const email = String(f.email || (String(f.friendKey || "").includes("@") ? f.friendKey : "")).toLowerCase().trim();
+  const rawId = f.user_id ?? f.id ?? null;
+  const friendKey = String(f.friendKey || email || (rawId != null ? rawId : "") || f.name || "")
+    .toLowerCase()
+    .trim();
+  const name = String(f.name || (email ? email.split("@")[0] : "Mahasiswa"));
+  return {
+    ...f,
+    id: rawId,
+    userId: rawId,
+    email,
+    friendKey,
+    name,
+    univ: f.univ || "Universitas Indonesia",
+    major: f.major || "Mahasiswa",
+    batch: f.batch || "",
+    skills: Array.isArray(f.skills) ? f.skills : [],
+    interests: Array.isArray(f.interests) ? f.interests : [],
+    initials: f.initials || getInitials(name),
+    photoUrl: typeof f.photoUrl === "string" ? f.photoUrl : ""
+  };
+}
+
+function findCachedProfileByEmail(email) {
+  const target = String(email || "").toLowerCase().trim();
+  if (!target) return null;
+  if (state?.user?.email && state.user.email.toLowerCase().trim() === target) {
+    return state.user;
+  }
+  const sources = [
+    ...(state?.friends || []),
+    ...(state?.discoveredApiUsers || []),
+    ...(state?.matchCandidates || [])
+  ];
+  return sources.find((u) => String(u?.email || u?.friendKey || "").toLowerCase().trim() === target) || null;
+}
+
 function normalizeClientRoom(r) {
   if (!r || typeof r !== "object") return null;
+  const existing = Array.isArray(state?.rooms) ? state.rooms.find((x) => x.id === String(r.id)) : null;
   const joinedEmails = Array.isArray(r.joinedEmails)
     ? r.joinedEmails
     : Array.isArray(r.member_emails)
@@ -319,19 +381,34 @@ function normalizeClientRoom(r) {
       : typeof r.slotsTotal === "number"
       ? r.slotsTotal
       : Math.max(slotsFilled, neededRoles.length + 1);
+  const rawOppId = r.oppId ?? r.opportunity_id;
+  const oppId = rawOppId != null && rawOppId !== "" ? String(rawOppId) : "";
+  const oppPool = [...(state?.allOpportunities || []), ...(state?.opportunities || [])];
+  const matchedOpp = oppId
+    ? oppPool.find((o) => String(o.id) === oppId || String(o.apiId ?? "") === oppId)
+    : null;
+  const leaderEmail = String(r.leaderEmail || r.leader_email || "").toLowerCase().trim();
+  const leaderProfile = findCachedProfileByEmail(leaderEmail);
+  const derivedLeaderName = leaderEmail
+    ? leaderEmail
+        .split("@")[0]
+        .replace(/[._-]+/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+    : "Ketua Tim";
   const roomName = r.roomName || r.title || "Team Room";
   const bio = r.bio || r.note || r.description || "";
   return {
     ...r,
     id: String(r.id),
-    oppId: r.oppId != null ? String(r.oppId) : "",
-    oppTitle: r.oppTitle || "",
-    category: r.category || "Lomba & Kompetisi",
+    oppId,
+    oppTitle: r.oppTitle || matchedOpp?.title || (oppId ? "" : "Kolaborasi Tim Umum"),
+    category: r.category || matchedOpp?.category || "Lomba & Kompetisi",
     roomName,
     title: roomName,
-    leaderName: r.leaderName || "Ketua Tim",
-    leaderUniv: r.leaderUniv || "Universitas",
-    leaderEmail: String(r.leaderEmail || r.leader_email || "").toLowerCase(),
+    leaderName: r.leaderName || leaderProfile?.name || derivedLeaderName,
+    leaderUniv: r.leaderUniv || leaderProfile?.univ || "Kampus",
+    leaderPhotoUrl: r.leaderPhotoUrl || leaderProfile?.photoUrl || "",
+    leaderEmail,
     neededRoles,
     needed_roles: neededRoles,
     slotsFilled,
@@ -342,12 +419,12 @@ function normalizeClientRoom(r) {
     note: bio,
     bio,
     description: bio,
-    chatOpen: Boolean(r.chatOpen),
+    chatOpen: Boolean(r.chatOpen ?? r.chat_open),
     joinedEmails,
     member_emails: joinedEmails,
-    joinRequests: Array.isArray(r.joinRequests) ? r.joinRequests : [],
-    invitedKeys: Array.isArray(r.invitedKeys) ? r.invitedKeys : [],
-    invitedList: Array.isArray(r.invitedList) ? r.invitedList : []
+    joinRequests: Array.isArray(r.joinRequests) ? r.joinRequests : existing?.joinRequests || [],
+    invitedKeys: Array.isArray(r.invitedKeys) ? r.invitedKeys : existing?.invitedKeys || [],
+    invitedList: Array.isArray(r.invitedList) ? r.invitedList : existing?.invitedList || []
   };
 }
 
@@ -609,6 +686,7 @@ function normalizeUserSession(raw) {
     : [];
 
   return {
+    id: raw.id ?? raw.user_id ?? null,
     email: String(raw.email),
     name: String(raw.name),
     univ: String(raw.univ || "Universitas Indonesia"),
@@ -652,7 +730,8 @@ function syncUserToServer() {
 const googleAuthState = {
   clientId: "",
   enabled: false,
-  initialized: false
+  initialized: false,
+  realtimeWs: false
 };
 
 function showGoogleAuthError(msg) {
@@ -715,9 +794,10 @@ async function initGoogleAuth() {
     const cfg = await res.json();
     googleAuthState.clientId = cfg.googleClientId || "";
     googleAuthState.enabled = Boolean(cfg.googleAuthEnabled);
+    googleAuthState.realtimeWs = Boolean(cfg.realtimeWs);
     renderGoogleSignInButton();
   } catch (_err) {
-    // Abaikan jika backend Django belum aktif
+    // Abaikan jika backend belum merespons
   }
 }
 
@@ -735,19 +815,19 @@ async function hydrateSessionFromDjango() {
       }
       state.user = normalizeUserSession(data.user);
       state.savedIds = new Set(Array.isArray(data.savedIds) ? data.savedIds.map(String) : []);
-    try {
-      localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
-    } catch (_err) {}
-    syncNavbarAuthUI();
-    bootstrapFromServer();
-    fetchNotifications();
-    fetchChatUnread();
-    if (state.activeTab === "profile") renderProfile();
-    if (state.activeTab === "friends") renderFriendsPage();
-    if (state.activeTab === "rooms") {
+      try {
+        localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
+      } catch (_err) {}
+      syncNavbarAuthUI();
+      await bootstrapFromServer();
+      loadFriendsFromApi();
       loadInvitesFromApi();
-      renderRooms();
-    }
+      fetchNotifications();
+      fetchChatUnread();
+      if (state.activeTab === "profile") renderProfile();
+      if (state.activeTab === "friends") renderFriendsPage();
+      if (state.activeTab === "match") loadSmartMatchFromApi();
+      if (state.activeTab === "rooms") renderRooms();
     }
   } catch (_err) {
     // Fallback ke localStorage
@@ -796,8 +876,12 @@ async function handleGoogleCredentialResponse(response) {
 
     closeModal("modal-google-login");
     await bootstrapFromServer();
-    await fetchNotifications();
-    await fetchChatUnread();
+    await Promise.allSettled([
+      loadFriendsFromApi(),
+      loadInvitesFromApi(),
+      fetchNotifications(),
+      fetchChatUnread()
+    ]);
     syncNavbarAuthUI();
     showToast(`Selamat datang, ${state.user.name}! Masuk via Google.`);
 
@@ -861,10 +945,16 @@ const state = {
   roomsLoadedFromApi: false,
   roomMessages: {},
   friends: [],
+  pendingFriendRequests: [],
+  sentFriendRequests: [],
   dmMessages: {},
   notifications: [],
   unreadNotificationsCount: 0,
   pendingInvites: [],
+  matchCandidates: [],
+  matchLoadedFromApi: false,
+  incomingMatchInvites: [],
+  sentMatchInvites: [],
   unreadRooms: {},
   unreadDms: {},
   discoveredApiUsers: [],
@@ -1090,6 +1180,7 @@ function isSafeAvatarSrc(src) {
   const trimmed = src.trim();
   return (
     trimmed.startsWith("data:image/") ||
+    trimmed.startsWith("/media/") ||
     trimmed.startsWith("https://") ||
     trimmed.startsWith("http://")
   );
@@ -1259,13 +1350,18 @@ function switchTab(tabName, withLoader = true) {
     if (tabName === "explore") renderOpportunities();
     if (tabName === "rooms") {
       loadInvitesFromApi();
+      loadLeaderRoomRequestsFromApi();
       renderRooms();
     }
     if (tabName === "friends") {
+      loadFriendsFromApi();
       loadDiscoverableUsersFromApi(document.getElementById("friends-page-find-search")?.value || "");
       renderFriendsPage();
     }
-    if (tabName === "match") renderSmartMatch();
+    if (tabName === "match") {
+      loadSmartMatchFromApi();
+      renderSmartMatch();
+    }
     if (tabName === "save") renderSaved();
     if (tabName === "profile") renderProfile();
     if (tabName !== "opp-detail" && window.SinfoMotion) {
@@ -1435,7 +1531,16 @@ function renderOpportunities() {
   });
 
   if (filtered.length === 0) {
-    grid.innerHTML = `<div class="section-header-glass"><p class="empty-state-text">Tidak ada kegiatan yang cocok dengan filter pencarianmu.</p></div>`;
+    const isUnfilteredEmptyDb =
+      state.opportunitiesLoadedFromApi &&
+      state.opportunities.length === 0 &&
+      !q &&
+      state.selectedCategory === "Semua";
+    grid.innerHTML = `<div class="section-header-glass"><p class="empty-state-text">${
+      isUnfilteredEmptyDb
+        ? "Belum ada informasi kegiatan yang dipublikasikan. Klik tombol <strong>+ Posting Info</strong> untuk membagikan lomba, workshop, atau event pertama!"
+        : "Tidak ada kegiatan yang cocok dengan filter pencarianmu."
+    }</p></div>`;
     return;
   }
 
@@ -1555,9 +1660,81 @@ function getFriendKey(person) {
     .trim();
 }
 
-function isFriend(personOrKey) {
+function getFriendRelationship(personOrKey) {
   const key = typeof personOrKey === "string" ? personOrKey.toLowerCase().trim() : getFriendKey(personOrKey);
-  return state.friends.some((f) => f.friendKey === key);
+  if (!key) return { status: "none", requestId: null, userId: null, email: "", friend: null };
+
+  const existingFriend = state.friends.find(
+    (f) => f.friendKey === key || (f.email && f.email === key) || (f.id != null && String(f.id) === key)
+  );
+  if (existingFriend) {
+    return {
+      status: "accepted",
+      requestId: null,
+      userId: existingFriend.userId ?? existingFriend.id ?? null,
+      email: existingFriend.email || "",
+      friend: existingFriend
+    };
+  }
+
+  const incoming = (state.pendingFriendRequests || []).find((req) => {
+    const from = req.from_user || {};
+    const fEmail = String(from.email || "").toLowerCase().trim();
+    const fId = from.id != null ? String(from.id) : "";
+    return fEmail === key || fId === key;
+  });
+  if (incoming) {
+    return {
+      status: "pending_received",
+      requestId: incoming.request_id ?? incoming.id ?? null,
+      userId: incoming.from_user?.id ?? null,
+      email: String(incoming.from_user?.email || "").toLowerCase().trim(),
+      friend: null
+    };
+  }
+
+  const sent = (state.sentFriendRequests || []).find((req) => {
+    const to = req.to_user || {};
+    const tEmail = String(to.email || "").toLowerCase().trim();
+    const tId = to.id != null ? String(to.id) : "";
+    return tEmail === key || tId === key;
+  });
+  if (sent) {
+    return {
+      status: "pending_sent",
+      requestId: sent.request_id ?? sent.id ?? null,
+      userId: sent.to_user?.id ?? null,
+      email: String(sent.to_user?.email || "").toLowerCase().trim(),
+      friend: null
+    };
+  }
+
+  const cached = [...(state.discoveredApiUsers || []), ...(state.matchCandidates || [])].find((u) => {
+    const uEmail = String(u?.email || u?.friendKey || "").toLowerCase().trim();
+    const uId = u?.user_id != null ? String(u.user_id) : u?.id != null ? String(u.id) : "";
+    return uEmail === key || (uId && uId === key);
+  });
+  if (cached && cached.friend_status && cached.friend_status !== "none") {
+    return {
+      status: cached.friend_status,
+      requestId: cached.friend_request_id ?? null,
+      userId: cached.user_id ?? cached.id ?? null,
+      email: String(cached.email || "").toLowerCase().trim(),
+      friend: null
+    };
+  }
+
+  return {
+    status: "none",
+    requestId: null,
+    userId: typeof personOrKey === "object" ? personOrKey?.user_id ?? personOrKey?.userId ?? personOrKey?.id ?? null : null,
+    email: typeof personOrKey === "object" ? String(personOrKey?.email || "").toLowerCase().trim() : "",
+    friend: null
+  };
+}
+
+function isFriend(personOrKey) {
+  return getFriendRelationship(personOrKey).status === "accepted";
 }
 
 function getDmThreadKey(idA, idB) {
@@ -1574,12 +1751,16 @@ function getDiscoverablePeers() {
     if (!map.has(key)) {
       map.set(key, {
         friendKey: key,
+        userId: peer.userId ?? peer.user_id ?? (typeof peer.id === "number" ? peer.id : null),
+        email: peer.email || (key.includes("@") ? key : ""),
         name: peer.name,
         univ: peer.univ || "Universitas Indonesia",
         major: peer.major || peer.role || "Mahasiswa",
         skills: Array.isArray(peer.skills) ? peer.skills : peer.role ? [peer.role] : [],
         initials: peer.initials || getInitials(peer.name || "MH"),
-        photoUrl: peer.photoUrl || ""
+        photoUrl: peer.photoUrl || "",
+        friend_status: peer.friend_status || "none",
+        friend_request_id: peer.friend_request_id ?? null
       });
     }
   };
@@ -1587,28 +1768,50 @@ function getDiscoverablePeers() {
   (state.discoveredApiUsers || []).forEach((u) =>
     register({
       friendKey: u.friendKey || u.email,
+      userId: u.user_id ?? u.id ?? null,
+      email: u.email,
       name: u.name,
       univ: u.univ,
       major: u.major,
       skills: u.skills || [],
       initials: u.initials,
-      photoUrl: u.photoUrl
+      photoUrl: u.photoUrl,
+      friend_status: u.friend_status,
+      friend_request_id: u.friend_request_id
     })
   );
 
-  SMART_MATCH_CANDIDATES.forEach((c) =>
+  (state.matchCandidates || []).forEach((c) =>
     register({
-      friendKey: c.id,
+      friendKey: c.email || c.user_id || c.id,
+      userId: c.user_id ?? c.id ?? null,
+      email: c.email,
       name: c.name,
       univ: c.univ,
       major: c.major,
-      skills: c.skills
+      skills: c.skills || [],
+      photoUrl: c.photoUrl || "",
+      friend_status: c.friend_status,
+      friend_request_id: c.friend_request_id
     })
   );
+
+  if (!state.discoveredApiUsers.length && !state.user) {
+    SMART_MATCH_CANDIDATES.forEach((c) =>
+      register({
+        friendKey: c.id,
+        name: c.name,
+        univ: c.univ,
+        major: c.major,
+        skills: c.skills
+      })
+    );
+  }
 
   state.rooms.forEach((r) =>
     register({
       friendKey: r.leaderEmail || r.leaderName,
+      email: r.leaderEmail,
       name: r.leaderName,
       univ: r.leaderUniv,
       major: `Ketua Room: ${r.roomName}`,
@@ -1620,6 +1823,7 @@ function getDiscoverablePeers() {
     (opp.roomOpeners || []).forEach((op) =>
       register({
         friendKey: op.email || op.name,
+        email: op.email,
         name: op.name,
         univ: op.univ,
         major: op.role,
@@ -1632,13 +1836,48 @@ function getDiscoverablePeers() {
   return Array.from(map.values());
 }
 
+async function loadFriendsFromApi() {
+  if (!ENABLE_BACKEND_SYNC || !state.user?.email) {
+    state.friends = [];
+    state.pendingFriendRequests = [];
+    state.sentFriendRequests = [];
+    renderIncomingFriendRequests();
+    return;
+  }
+  try {
+    const res = await fetch(`/api/friends/?email=${encodeURIComponent(state.user.email)}`, {
+      credentials: "same-origin"
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Array.isArray(data.friends)) {
+      state.friends = data.friends.map(normalizeFriendItem).filter(Boolean);
+    }
+    state.pendingFriendRequests = Array.isArray(data.pending_requests) ? data.pending_requests : [];
+    state.sentFriendRequests = Array.isArray(data.sent_requests) ? data.sent_requests : [];
+    if (data.messagesByFriend && typeof data.messagesByFriend === "object") {
+      Object.entries(data.messagesByFriend).forEach(([k, arr]) => {
+        if (!Array.isArray(arr)) return;
+        const threadKey = getDmThreadKey(state.user.email, k);
+        state.dmMessages[threadKey] = mergeChatMessagesUnique(
+          arr.map(normalizeChatMessage).filter(Boolean),
+          []
+        );
+      });
+    }
+    syncNavbarAuthUI();
+    renderIncomingFriendRequests();
+    refreshFriendAwareViews();
+  } catch (_err) {}
+}
+
 async function loadDiscoverableUsersFromApi(query = "") {
   if (!ENABLE_BACKEND_SYNC) return;
   try {
     const params = new URLSearchParams();
     if (query && query.trim()) params.set("q", query.trim());
     if (state.user?.email) params.set("exclude", state.user.email);
-    const res = await fetch(`/api/users/search?${params.toString()}`);
+    const res = await fetch(`/api/users/search?${params.toString()}`, { credentials: "same-origin" });
     if (!res.ok) return;
     const data = await res.json();
     state.discoveredApiUsers = Array.isArray(data.results) ? data.results : [];
@@ -1793,6 +2032,12 @@ function renderNotificationsUI() {
         } else {
           switchTab("friends", false);
         }
+      } else if (ntype === "friend_request") {
+        loadFriendsFromApi();
+        switchTab("friends", false);
+      } else if (ntype === "match_invite") {
+        loadSmartMatchFromApi();
+        switchTab("match", false);
       } else if (
         ["room_invite", "request_accepted", "request_rejected", "join_request", "room_joined", "room_left", "room_kicked"].includes(
           ntype
@@ -1807,13 +2052,17 @@ function renderNotificationsUI() {
 async function markNotificationsRead({ all = false, ids = [] } = {}) {
   if (!state.user?.email) return;
   try {
+    const coercedIds = (Array.isArray(ids) ? ids : []).map((x) =>
+      /^\d+$/.test(String(x)) ? Number(x) : x
+    );
     const res = await fetch("/api/notifications/read", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         userEmail: state.user.email,
         all,
-        ids
+        ids: coercedIds
       })
     });
     if (res.ok) {
@@ -1833,30 +2082,122 @@ async function markNotificationsRead({ all = false, ids = [] } = {}) {
   } catch (_err) {}
 }
 
+function renderIncomingFriendRequests() {
+  const sec = document.getElementById("friend-requests-incoming-section");
+  const listEl = document.getElementById("incoming-friend-requests-list");
+  const countEl = document.getElementById("incoming-friend-requests-count");
+  if (!sec || !listEl) return;
+
+  const pending = Array.isArray(state.pendingFriendRequests) ? state.pendingFriendRequests : [];
+  if (!state.user || !pending.length) {
+    sec.classList.add("hidden");
+    listEl.innerHTML = "";
+    if (countEl) countEl.textContent = "0";
+    return;
+  }
+
+  sec.classList.remove("hidden");
+  if (countEl) countEl.textContent = String(pending.length);
+
+  listEl.innerHTML = pending
+    .map((req) => {
+      const from = req.from_user || {};
+      const reqId = req.request_id ?? req.id ?? "";
+      return `
+      <div class="invite-row" data-friend-req-id="${escapeHTML(reqId)}">
+        <div class="invite-row-info">
+          <p class="invite-row-title">${escapeHTML(from.name || from.email || "Mahasiswa")}</p>
+          <p class="invite-row-meta">${escapeHTML(from.univ || "Kampus")} • ${escapeHTML(from.major || "Mahasiswa")}</p>
+        </div>
+        <div class="invite-row-actions">
+          <button type="button" class="btn-letter-accept ui-ico-row" data-respond-friend-req="accept" data-friend-req-id="${escapeHTML(reqId)}">${svgIcon("check", 13)}<span>Terima</span></button>
+          <button type="button" class="btn-letter-reject ui-ico-row" data-respond-friend-req="reject" data-friend-req-id="${escapeHTML(reqId)}">${svgIcon("close", 13)}<span>Tolak</span></button>
+        </div>
+      </div>
+    `;
+    })
+    .join("");
+
+  listEl.querySelectorAll("[data-respond-friend-req]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      respondFriendRequest(btn.dataset.friendReqId, btn.dataset.respondFriendReq);
+    });
+  });
+}
+
+async function respondFriendRequest(requestId, action) {
+  if (!state.user || !requestId) return;
+  const endpointAction = action === "accept" ? "accept" : "reject";
+  try {
+    const res = await fetch(
+      `/api/friends/${encodeURIComponent(requestId)}/${endpointAction}/`,
+      {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userEmail: state.user.email })
+      }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || "Gagal memproses permintaan pertemanan.");
+      return;
+    }
+    await loadFriendsFromApi();
+    await loadDiscoverableUsersFromApi(document.getElementById("friends-page-find-search")?.value || "");
+    fetchNotifications();
+    showToast(
+      endpointAction === "accept"
+        ? "Permintaan pertemanan diterima!"
+        : "Permintaan pertemanan ditolak."
+    );
+  } catch (_err) {
+    showToast("Gagal terhubung ke server.");
+  }
+}
+
 async function addFriendPerson(person) {
   requireAuth("Masuk dengan Google untuk menambahkan teman kampus ke jaringanmu.", async () => {
     const friendKey = getFriendKey(person);
     if (!friendKey) return;
+    const rel = getFriendRelationship(person);
+    if (rel.status === "pending_received" && rel.requestId != null) {
+      await respondFriendRequest(rel.requestId, "accept");
+      return;
+    }
+    const targetEmail = String(person.email || (friendKey.includes("@") ? friendKey : "")).toLowerCase().trim();
+    const targetUserId = person.user_id ?? person.userId ?? (typeof person.id === "number" ? person.id : null);
     try {
-      const res = await fetch("/api/friends/add", {
+      const payload = {
+        userEmail: state.user.email,
+        ...(targetUserId != null ? { user_id: targetUserId } : {}),
+        ...(targetEmail ? { email: targetEmail } : {}),
+        friend: {
+          friendKey,
+          name: person.name,
+          univ: person.univ || "Universitas Indonesia",
+          major: person.major || person.role || "Mahasiswa",
+          skills: person.skills || []
+        }
+      };
+      const res = await fetch("/api/friends/request/", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userEmail: state.user.email,
-          friend: {
-            friendKey,
-            name: person.name,
-            univ: person.univ || "Universitas Indonesia",
-            major: person.major || person.role || "Mahasiswa",
-            skills: person.skills || []
-          }
-        })
+        body: JSON.stringify(payload)
       });
-      if (!res.ok) throw new Error("Failed");
-      const data = await res.json();
-      state.friends = Array.isArray(data.friends) ? data.friends : state.friends;
-      syncNavbarAuthUI();
-      showToast(data.added ? `${person.name} berhasil ditambahkan sebagai teman!` : `${person.name} sudah ada di daftar temanmu.`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "Gagal mengirim permintaan pertemanan.");
+        return;
+      }
+      await loadFriendsFromApi();
+      await loadDiscoverableUsersFromApi(document.getElementById("friends-page-find-search")?.value || "");
+      if (data.status === "accepted") {
+        showToast(`${person.name} sekarang berteman denganmu!`);
+      } else {
+        showToast(`Permintaan pertemanan terkirim ke ${person.name}!`);
+      }
       refreshFriendAwareViews();
     } catch (_err) {
       showToast("Gagal menambahkan teman. Coba lagi.");
@@ -1866,15 +2207,28 @@ async function addFriendPerson(person) {
 
 async function removeFriendByKey(friendKey) {
   if (!state.user) return;
+  const target = state.friends.find((f) => f.friendKey === friendKey);
+  const targetUserId = target?.userId ?? target?.id;
   try {
-    const res = await fetch("/api/friends/remove", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userEmail: state.user.email, friendKey })
-    });
+    let res;
+    if (targetUserId != null && /^\d+$/.test(String(targetUserId))) {
+      res = await fetch(`/api/friends/${encodeURIComponent(targetUserId)}/remove/`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userEmail: state.user.email, friendKey })
+      });
+    } else {
+      res = await fetch("/api/friends/remove", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userEmail: state.user.email, friendKey })
+      });
+    }
     if (!res.ok) throw new Error("Failed");
-    const data = await res.json();
-    state.friends = Array.isArray(data.friends) ? data.friends : [];
+    await loadFriendsFromApi();
+    await loadDiscoverableUsersFromApi(document.getElementById("friends-page-find-search")?.value || "");
     syncNavbarAuthUI();
     showToast("Dihapus dari daftar teman.");
     refreshFriendAwareViews();
@@ -1884,6 +2238,7 @@ async function removeFriendByKey(friendKey) {
 }
 
 function refreshFriendAwareViews() {
+  renderIncomingFriendRequests();
   if (state.activeTab === "friends") renderFriendsPage();
   if (state.activeTab === "match") renderSmartMatch();
   if (state.activeTab === "rooms") renderRooms();
@@ -2013,13 +2368,16 @@ async function loadOlderChatMessages() {
       )}&limit=${state.chatPagination.limit}&offset=${nextOffset}`;
     }
 
-    const res = await fetch(url);
+    const res = await fetch(url, { credentials: "same-origin" });
     if (res.ok) {
       const data = await res.json();
-      const olderMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+      const rawOlder = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+      const olderMsgs = rawOlder.map(normalizeChatMessage).filter(Boolean);
       state.chatPagination.offset = nextOffset;
-      state.chatPagination.hasMore = Boolean(data.has_more);
       state.chatPagination.total = Number(data.count || 0);
+      state.chatPagination.hasMore = Boolean(
+        data.has_more ?? (nextOffset + olderMsgs.length < Number(data.count || 0))
+      );
 
       if (state.activeChat.type === "room") {
         state.roomMessages[state.activeChat.targetId] = mergeChatMessagesUnique(
@@ -2126,10 +2484,12 @@ async function toggleRoomChatAccess(roomId) {
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/chat-toggle`, {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userEmail: state.user.email,
-          chatOpen: !room.chatOpen
+          chatOpen: !room.chatOpen,
+          chat_open: !room.chatOpen
         })
       });
       const data = await res.json();
@@ -2141,9 +2501,14 @@ async function toggleRoomChatAccess(roomId) {
         const normalized = normalizeClientRoom(data.room);
         const idx = state.rooms.findIndex((r) => r.id === normalized.id);
         if (idx >= 0) state.rooms[idx] = normalized;
+      } else {
+        room.chatOpen = Boolean(data.chatOpen ?? data.chat_open ?? !room.chatOpen);
       }
       if (Array.isArray(data.messages)) {
-        state.roomMessages[roomId] = data.messages;
+        state.roomMessages[roomId] = mergeChatMessagesUnique(
+          data.messages.map(normalizeChatMessage).filter(Boolean),
+          []
+        );
       }
       const updatedRoom = state.rooms.find((r) => r.id === roomId) || room;
       if (state.activeChat?.type === "room" && state.activeChat.targetId === roomId) {
@@ -2192,14 +2557,18 @@ async function openRoomChatModal(roomId) {
       const res = await fetch(
         `/api/rooms/${encodeURIComponent(room.id)}/messages?email=${encodeURIComponent(
           state.user.email
-        )}&limit=${state.chatPagination.limit}&offset=0`
+        )}&limit=${state.chatPagination.limit}&offset=0`,
+        { credentials: "same-origin" }
       );
       if (res.ok) {
         const data = await res.json();
-        const msgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+        const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+        const msgs = mergeChatMessagesUnique(rawMsgs.map(normalizeChatMessage).filter(Boolean), []);
         state.roomMessages[room.id] = msgs;
-        state.chatPagination.hasMore = Boolean(data.has_more);
         state.chatPagination.total = Number(data.count || msgs.length);
+        state.chatPagination.hasMore = Boolean(
+          data.has_more ?? (msgs.length < Number(data.count || 0))
+        );
         renderActiveChatMessages();
         refreshUnreadAwareViews();
       } else {
@@ -2244,14 +2613,18 @@ async function openFriendChatModal(friend) {
       const res = await fetch(
         `/api/friends/dm?userEmail=${encodeURIComponent(state.user.email)}&friendKey=${encodeURIComponent(
           friendKey
-        )}&limit=${state.chatPagination.limit}&offset=0`
+        )}&limit=${state.chatPagination.limit}&offset=0`,
+        { credentials: "same-origin" }
       );
       if (res.ok) {
         const data = await res.json();
-        const msgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+        const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+        const msgs = mergeChatMessagesUnique(rawMsgs.map(normalizeChatMessage).filter(Boolean), []);
         state.dmMessages[threadKey] = msgs;
-        state.chatPagination.hasMore = Boolean(data.has_more);
         state.chatPagination.total = Number(data.count || msgs.length);
+        state.chatPagination.hasMore = Boolean(
+          data.has_more ?? (msgs.length < Number(data.count || 0))
+        );
         renderActiveChatMessages();
         refreshUnreadAwareViews();
       } else {
@@ -2265,11 +2638,70 @@ async function openFriendChatModal(friend) {
 // =====================================================================
 // 7. TEAM ROOMS, SMART MATCH & PROFILE VIEWS
 // =====================================================================
+function getFriendActionHtmlAndClass(personOrKey, { friendLabel = "Chat Teman", showUnread = true } = {}) {
+  const rel = getFriendRelationship(personOrKey);
+  const key = rel.email || (typeof personOrKey === "string" ? personOrKey.toLowerCase().trim() : getFriendKey(personOrKey));
+  const unreadDm = showUnread && rel.status === "accepted" ? getDmUnreadCount(key) : 0;
+  if (rel.status === "accepted") {
+    return {
+      rel,
+      extraClass: "is-friend ui-ico-row",
+      disabledAttr: "",
+      html: `${svgIcon("chat", 13)}<span>${escapeHTML(friendLabel)}</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}`
+    };
+  }
+  if (rel.status === "pending_sent") {
+    return {
+      rel,
+      extraClass: "requested",
+      disabledAttr: "disabled",
+      html: `<span class="ui-ico-row">${svgIcon("clock", 13)}<span>Menunggu</span></span>`
+    };
+  }
+  if (rel.status === "pending_received") {
+    return {
+      rel,
+      extraClass: "is-pending-received ui-ico-row",
+      disabledAttr: "",
+      html: `${svgIcon("check", 13)}<span>Terima Teman</span>`
+    };
+  }
+  return {
+    rel,
+    extraClass: "",
+    disabledAttr: "",
+    html: "+ Add Friend"
+  };
+}
+
+function handleFriendActionClick(person) {
+  const rel = getFriendRelationship(person);
+  if (rel.status === "accepted") {
+    openFriendChatModal(rel.friend || person);
+    return Promise.resolve();
+  }
+  if (rel.status === "pending_sent") {
+    showToast("Permintaan pertemanan sedang menunggu konfirmasi.");
+    return Promise.resolve();
+  }
+  if (rel.status === "pending_received" && rel.requestId != null) {
+    return respondFriendRequest(rel.requestId, "accept");
+  }
+  return addFriendPerson(person);
+}
+
 function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) {
   const joined = isRoomJoinedByUser(room);
   const pending = isRoomPendingByUser(room);
-  const leaderKey = getFriendKey({ email: room.leaderEmail, name: room.leaderName });
-  const leaderAdded = isFriend(leaderKey);
+  const leaderPerson = {
+    email: room.leaderEmail,
+    friendKey: room.leaderEmail || room.leaderName,
+    name: room.leaderName
+  };
+  const leaderBtnState = getFriendActionHtmlAndClass(leaderPerson, {
+    friendLabel: "Chat Teman",
+    showUnread: false
+  });
   const isSelfLeader = Boolean(
     state.user && room.leaderEmail && room.leaderEmail.toLowerCase() === state.user.email.toLowerCase()
   );
@@ -2437,8 +2869,8 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
               <button type="button" class="btn-room-role-action is-danger ui-ico-row" data-room-delete-btn="${escapeHTML(room.id)}">${svgIcon("trash", 13)}<span>Hapus</span></button>
             `
             : `
-              <button type="button" class="btn-friend-mini ${leaderAdded ? "is-friend" : ""}" data-room-friend-btn="${escapeHTML(room.id)}">
-                ${leaderAdded ? `<span class="ui-ico-row">${svgIcon("chat", 13)}<span>Chat Teman</span></span>` : "+ Add Friend"}
+              <button type="button" class="btn-friend-mini ${leaderBtnState.extraClass}" data-room-friend-btn="${escapeHTML(room.id)}" ${leaderBtnState.disabledAttr}>
+                ${leaderBtnState.html}
               </button>
               ${
                 joined
@@ -2488,6 +2920,7 @@ async function deleteRoom(roomId) {
       `/api/rooms/${encodeURIComponent(roomId)}?email=${encodeURIComponent(state.user.email)}`,
       {
         method: "DELETE",
+        credentials: "same-origin",
         headers: { "X-User-Email": state.user.email }
       }
     );
@@ -2528,6 +2961,7 @@ async function kickRoomMember(roomId, memberEmail, onUpdated) {
   try {
     const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/kick`, {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         leaderEmail: state.user.email,
@@ -2540,13 +2974,19 @@ async function kickRoomMember(roomId, memberEmail, onUpdated) {
       showToast(data.error || "Gagal mengeluarkan anggota.");
       return;
     }
-    if (data.room) {
-      const normalized = normalizeClientRoom(data.room);
+    const rawRoom = data.room || (data.id && data.title ? data : null);
+    if (rawRoom) {
+      const normalized = normalizeClientRoom(rawRoom);
       const idx = state.rooms.findIndex((r) => r.id === normalized.id);
       if (idx >= 0) state.rooms[idx] = normalized;
+    } else {
+      await bootstrapFromServer();
     }
     if (Array.isArray(data.messages)) {
-      state.roomMessages[roomId] = data.messages;
+      state.roomMessages[roomId] = mergeChatMessagesUnique(
+        data.messages.map(normalizeChatMessage).filter(Boolean),
+        []
+      );
     }
     showToast("Anggota telah dikeluarkan dan jumlah slot diperbarui.");
     fetchNotifications();
@@ -2574,6 +3014,7 @@ async function leaveRoom(roomId, onUpdated) {
   try {
     const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/leave`, {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userEmail: state.user.email })
     });
@@ -2584,13 +3025,19 @@ async function leaveRoom(roomId, onUpdated) {
     }
     state.joinedRoomIds.delete(roomId);
     state.pendingRoomIds.delete(roomId);
-    if (data.room) {
-      const normalized = normalizeClientRoom(data.room);
+    const rawRoom = data.room || (data.id && data.title ? data : null);
+    if (rawRoom) {
+      const normalized = normalizeClientRoom(rawRoom);
       const idx = state.rooms.findIndex((r) => r.id === normalized.id);
       if (idx >= 0) state.rooms[idx] = normalized;
+    } else {
+      await bootstrapFromServer();
     }
     if (Array.isArray(data.messages)) {
-      state.roomMessages[roomId] = data.messages;
+      state.roomMessages[roomId] = mergeChatMessagesUnique(
+        data.messages.map(normalizeChatMessage).filter(Boolean),
+        []
+      );
     }
     if (state.activeChat?.type === "room" && state.activeChat.targetId === roomId) {
       closeModal("modal-team-chat");
@@ -2608,6 +3055,48 @@ async function leaveRoom(roomId, onUpdated) {
   }
 }
 
+async function loadLeaderRoomRequestsFromApi() {
+  if (!ENABLE_BACKEND_SYNC || !state.user?.email) return;
+  const myEmail = state.user.email.toLowerCase().trim();
+  const leaderRooms = state.rooms.filter(
+    (r) => String(r.leaderEmail || "").toLowerCase().trim() === myEmail
+  );
+  if (!leaderRooms.length) return;
+  try {
+    let updated = false;
+    await Promise.all(
+      leaderRooms.map(async (room) => {
+        try {
+          const res = await fetch(
+            `/api/rooms/${encodeURIComponent(room.id)}/requests?email=${encodeURIComponent(state.user.email)}`,
+            { credentials: "same-origin" }
+          );
+          if (!res.ok) return;
+          const data = await res.json();
+          const reqs = Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : [];
+          room.joinRequests = reqs.map((rq) => ({
+            id: rq.id != null ? String(rq.id) : "",
+            email: String(rq.applicant_email || rq.email || "").toLowerCase().trim(),
+            name: rq.applicant_name || rq.name || String(rq.applicant_email || "Mahasiswa").split("@")[0],
+            univ: rq.applicant_univ || rq.univ || "Kampus",
+            role: rq.desired_role || rq.role || "Anggota",
+            letter: rq.cover_letter || rq.letter || "",
+            status: rq.status || "pending"
+          }));
+          updated = true;
+        } catch (_err) {}
+      })
+    );
+    if (updated) {
+      if (state.activeTab === "rooms") renderRooms();
+      if (state.activeTab === "opp-detail" && state.selectedOppId) {
+        const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+        if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
+      }
+    }
+  } catch (_err) {}
+}
+
 async function loadInvitesFromApi() {
   if (!ENABLE_BACKEND_SYNC || !state.user?.email) {
     state.pendingInvites = [];
@@ -2616,11 +3105,12 @@ async function loadInvitesFromApi() {
   }
   try {
     const res = await fetch(
-      `/api/invites?email=${encodeURIComponent(state.user.email)}&status=pending`
+      `/api/invites?email=${encodeURIComponent(state.user.email)}&status=pending`,
+      { credentials: "same-origin" }
     );
     if (!res.ok) return;
     const data = await res.json();
-    state.pendingInvites = Array.isArray(data.results) ? data.results : [];
+    state.pendingInvites = Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : [];
     renderIncomingInvites();
   } catch (_err) {}
 }
@@ -2655,7 +3145,7 @@ function renderIncomingInvites() {
         </div>
         <div class="invite-row-actions">
           <button type="button" class="btn-letter-accept ui-ico-row" data-respond-invite="accept" data-invite-id="${escapeHTML(inv.id)}">${svgIcon("check", 13)}<span>Terima</span></button>
-          <button type="button" class="btn-letter-reject ui-ico-row" data-respond-invite="reject" data-invite-id="${escapeHTML(inv.id)}">${svgIcon("close", 13)}<span>Tolak</span></button>
+          <button type="button" class="btn-letter-reject ui-ico-row" data-respond-invite="decline" data-invite-id="${escapeHTML(inv.id)}">${svgIcon("close", 13)}<span>Tolak</span></button>
         </div>
       </div>
     `
@@ -2671,13 +3161,15 @@ function renderIncomingInvites() {
 
 async function respondToInvite(inviteId, action) {
   if (!state.user || !inviteId) return;
+  const normalizedAction = action === "accept" ? "accept" : "decline";
   try {
     const res = await fetch(`/api/invites/${encodeURIComponent(inviteId)}/respond`, {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         userEmail: state.user.email,
-        action
+        action: normalizedAction
       })
     });
     const data = await res.json().catch(() => ({}));
@@ -2691,10 +3183,16 @@ async function respondToInvite(inviteId, action) {
       const idx = state.rooms.findIndex((r) => r.id === normalized.id);
       if (idx >= 0) state.rooms[idx] = normalized;
       else state.rooms.unshift(normalized);
-      if (action === "accept") {
+      if (normalizedAction === "accept") {
         state.joinedRoomIds.add(normalized.id);
         state.pendingRoomIds.delete(normalized.id);
       }
+    } else if (normalizedAction === "accept") {
+      if (data.room_id != null) {
+        state.joinedRoomIds.add(String(data.room_id));
+        state.pendingRoomIds.delete(String(data.room_id));
+      }
+      await bootstrapFromServer();
     }
     renderIncomingInvites();
     renderRooms();
@@ -2703,7 +3201,7 @@ async function respondToInvite(inviteId, action) {
       const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
       if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
     }
-    showToast(action === "accept" ? "Undangan diterima! Kamu telah bergabung ke Team Room." : "Undangan ditolak.");
+    showToast(normalizedAction === "accept" ? "Undangan diterima! Kamu telah bergabung ke Team Room." : "Undangan ditolak.");
   } catch (_err) {
     showToast("Gagal terhubung ke server.");
   }
@@ -2714,9 +3212,11 @@ async function decideRoomJoinRequest(roomId, reqId, decision, onUpdated) {
   try {
     const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/requests/${encodeURIComponent(reqId)}/decide`, {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         leaderEmail: state.user.email,
+        action: decision,
         decision
       })
     });
@@ -2729,9 +3229,15 @@ async function decideRoomJoinRequest(roomId, reqId, decision, onUpdated) {
       const normalized = normalizeClientRoom(data.room);
       const idx = state.rooms.findIndex((r) => r.id === normalized.id);
       if (idx >= 0) state.rooms[idx] = normalized;
+    } else {
+      await bootstrapFromServer();
+      await loadLeaderRoomRequestsFromApi();
     }
     if (Array.isArray(data.messages)) {
-      state.roomMessages[roomId] = data.messages;
+      state.roomMessages[roomId] = mergeChatMessagesUnique(
+        data.messages.map(normalizeChatMessage).filter(Boolean),
+        []
+      );
     }
     showToast(decision === "accepted" ? "Anggota disetujui & masuk ke Team Room!" : "Permintaan bergabung ditolak.");
     fetchNotifications();
@@ -2817,17 +3323,14 @@ function bindElongatedRoomCardEvents(container, onUpdated) {
       const room = state.rooms.find((r) => r.id === btn.dataset.roomFriendBtn);
       if (!room) return;
       const leaderPerson = {
+        email: room.leaderEmail,
         friendKey: room.leaderEmail || room.leaderName,
         name: room.leaderName,
         univ: room.leaderUniv,
         major: `Ketua Room: ${room.roomName}`,
         skills: room.neededRoles || []
       };
-      if (isFriend(leaderPerson)) {
-        openFriendChatModal(leaderPerson);
-      } else {
-        addFriendPerson(leaderPerson);
-      }
+      handleFriendActionClick(leaderPerson);
     });
   });
 }
@@ -2933,8 +3436,7 @@ function renderFriendsPage() {
     findList.innerHTML = peers.length
       ? peers
           .map((p) => {
-            const added = isFriend(p.friendKey);
-            const unreadDm = added ? getDmUnreadCount(p.friendKey) : 0;
+            const btnState = getFriendActionHtmlAndClass(p, { friendLabel: "Chat", showUnread: true });
             return `
               <div class="friend-row-card">
                 <div class="friend-row-info">
@@ -2944,12 +3446,8 @@ function renderFriendsPage() {
                     <p class="friend-row-sub">${escapeHTML(p.univ)} • ${escapeHTML(p.major)}</p>
                   </div>
                 </div>
-                <button type="button" class="btn-friend-mini ${added ? "is-friend ui-ico-row" : ""}" data-page-add-peer="${escapeHTML(p.friendKey)}">
-                  ${
-                    added
-                      ? `${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}`
-                      : "+ Add Friend"
-                  }
+                <button type="button" class="btn-friend-mini ${btnState.extraClass}" data-page-add-peer="${escapeHTML(p.friendKey)}" ${btnState.disabledAttr}>
+                  ${btnState.html}
                 </button>
               </div>
             `;
@@ -2961,22 +3459,220 @@ function renderFriendsPage() {
       btn.addEventListener("click", () => {
         const peer = peers.find((p) => p.friendKey === btn.dataset.pageAddPeer);
         if (!peer) return;
-        if (isFriend(peer.friendKey)) {
-          openFriendChatModal(peer);
-        } else {
-          addFriendPerson(peer);
-        }
+        handleFriendActionClick(peer);
       });
     });
   }
 }
 
+async function loadSmartMatchFromApi() {
+  if (!ENABLE_BACKEND_SYNC || !state.user?.email) {
+    state.matchLoadedFromApi = false;
+    state.matchCandidates = [];
+    state.incomingMatchInvites = [];
+    state.sentMatchInvites = [];
+    renderIncomingMatchInvites();
+    return;
+  }
+  try {
+    const [matchRes, invitesRes] = await Promise.all([
+      fetch(`/api/match?email=${encodeURIComponent(state.user.email)}`, { credentials: "same-origin" }),
+      fetch(`/api/match/invites?email=${encodeURIComponent(state.user.email)}`, { credentials: "same-origin" })
+    ]);
+    if (matchRes.ok) {
+      const mData = await matchRes.json();
+      state.matchCandidates = Array.isArray(mData.results) ? mData.results : [];
+      state.matchLoadedFromApi = true;
+    }
+    if (invitesRes.ok) {
+      const iData = await invitesRes.json();
+      const incomingList = Array.isArray(iData.received)
+        ? iData.received
+        : Array.isArray(iData.incoming)
+        ? iData.incoming
+        : [];
+      state.incomingMatchInvites = incomingList;
+      state.sentMatchInvites = Array.isArray(iData.sent) ? iData.sent : [];
+      state.sentMatchInvites.forEach((inv) => {
+        const toEmail = String(inv.to_email || inv.to_user?.email || "").toLowerCase().trim();
+        const toId = inv.to_user?.id != null ? String(inv.to_user.id) : "";
+        if (toEmail) state.connectedCandidateIds.add(toEmail);
+        if (toId) state.connectedCandidateIds.add(toId);
+      });
+    }
+    renderIncomingMatchInvites();
+    if (state.activeTab === "match") renderSmartMatch();
+  } catch (_err) {}
+}
+
+function renderIncomingMatchInvites() {
+  const sec = document.getElementById("match-invites-incoming-section");
+  const listEl = document.getElementById("incoming-match-invites-list");
+  const countEl = document.getElementById("incoming-match-invites-count");
+  if (!sec || !listEl) return;
+
+  const pending = (Array.isArray(state.incomingMatchInvites) ? state.incomingMatchInvites : []).filter(
+    (inv) => (inv.status || "pending") === "pending"
+  );
+  if (!state.user || !pending.length) {
+    sec.classList.add("hidden");
+    listEl.innerHTML = "";
+    if (countEl) countEl.textContent = "0";
+    return;
+  }
+
+  sec.classList.remove("hidden");
+  if (countEl) countEl.textContent = String(pending.length);
+
+  listEl.innerHTML = pending
+    .map((inv) => {
+      const from = inv.from_user || {};
+      const fromName = from.name || inv.from_email || "Mahasiswa";
+      const fromMeta = [from.univ || "", from.major || ""].filter(Boolean).join(" • ") || "Kolaborasi Tim";
+      const oppTitle = inv.opp_title ? ` • ${inv.opp_title}` : "";
+      const noteText = inv.message ? `"${inv.message}"` : "Mengajak kamu berkolaborasi di tim lomba/kegiatan.";
+      return `
+      <div class="invite-row" data-match-invite-id="${escapeHTML(inv.id)}">
+        <div class="invite-row-info">
+          <p class="invite-row-title">${escapeHTML(fromName)}${escapeHTML(oppTitle)}</p>
+          <p class="invite-row-meta">${escapeHTML(fromMeta)} — ${escapeHTML(noteText)}</p>
+        </div>
+        <div class="invite-row-actions">
+          <button type="button" class="btn-letter-accept ui-ico-row" data-respond-match-invite="accept" data-match-invite-id="${escapeHTML(inv.id)}">${svgIcon("check", 13)}<span>Terima</span></button>
+          <button type="button" class="btn-letter-reject ui-ico-row" data-respond-match-invite="decline" data-match-invite-id="${escapeHTML(inv.id)}">${svgIcon("close", 13)}<span>Tolak</span></button>
+        </div>
+      </div>
+    `;
+    })
+    .join("");
+
+  listEl.querySelectorAll("[data-respond-match-invite]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      respondMatchInvite(btn.dataset.matchInviteId, btn.dataset.respondMatchInvite);
+    });
+  });
+}
+
+async function respondMatchInvite(inviteId, action) {
+  if (!state.user || !inviteId) return;
+  const normalizedAction = action === "accept" ? "accept" : "decline";
+  try {
+    const res = await fetch(`/api/match/invites/${encodeURIComponent(inviteId)}/respond`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userEmail: state.user.email,
+        action: normalizedAction
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || "Gagal memproses ajakan kolaborasi.");
+      return;
+    }
+    state.incomingMatchInvites = state.incomingMatchInvites.filter((i) => String(i.id) !== String(inviteId));
+    renderIncomingMatchInvites();
+    await loadSmartMatchFromApi();
+    fetchNotifications();
+    showToast(
+      normalizedAction === "accept"
+        ? "Ajakan kolaborasi diterima!"
+        : "Ajakan kolaborasi ditolak."
+    );
+  } catch (_err) {
+    showToast("Gagal terhubung ke server.");
+  }
+}
+
+async function sendMatchCollaborationInvite(cand) {
+  requireAuth("Masuk dengan Google untuk mengajak rekan tim berkolaborasi.", async () => {
+    const candKey = String(cand.email || cand.user_id || cand.id || "").toLowerCase().trim();
+    if (!candKey) return;
+    try {
+      const targetUserId = cand.user_id ?? (typeof cand.id === "number" ? cand.id : null);
+      const res = await fetch("/api/match/invite", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userEmail: state.user.email,
+          ...(targetUserId != null ? { user_id: targetUserId } : {}),
+          ...(cand.email ? { email: cand.email } : {}),
+          message: `Halo ${cand.name}, yuk kolaborasi tim bersama!`
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "Gagal mengirim ajakan kolaborasi.");
+        return;
+      }
+      state.connectedCandidateIds.add(candKey);
+      if (cand.id != null) state.connectedCandidateIds.add(String(cand.id));
+      showToast(`Undangan kolaborasi tim terkirim ke ${cand.name}!`);
+      await loadSmartMatchFromApi();
+      renderSmartMatch();
+    } catch (_err) {
+      showToast("Gagal terhubung ke server.");
+    }
+  });
+}
+
 function renderSmartMatch() {
+  renderIncomingMatchInvites();
   const grid = document.getElementById("match-grid");
-  grid.innerHTML = SMART_MATCH_CANDIDATES.map((cand) => {
-    const connected = state.connectedCandidateIds.has(cand.id);
-    const friendAdded = isFriend(cand.id);
-    return `
+  if (!grid) return;
+
+  const usingApi = Boolean(state.user && state.matchLoadedFromApi);
+  const candidates = usingApi
+    ? state.matchCandidates.map((c) => {
+        const uid = c.user_id ?? c.id;
+        const emailKey = String(c.email || "").toLowerCase().trim();
+        const reasons = Array.isArray(c.match_reasons) ? c.match_reasons.filter(Boolean) : [];
+        return {
+          id: emailKey || String(uid || c.name),
+          user_id: uid,
+          email: emailKey,
+          name: c.name || "Mahasiswa",
+          univ: c.univ || "Kampus",
+          major: [c.major, c.batch].filter(Boolean).join(" • ") || "Mahasiswa",
+          category: c.match_label || (c.interests && c.interests[0]) || "Smart Match",
+          matchScore: `${c.match_score ?? 75}% Cocok`,
+          skills: Array.isArray(c.skills) ? c.skills : [],
+          goal: reasons.length ? reasons.join(" · ") : "Siap berkolaborasi lintas kampus untuk lomba dan event.",
+          photoUrl: c.photoUrl || "",
+          friend_status: c.friend_status || "none",
+          friend_request_id: c.friend_request_id ?? null,
+          invited: Boolean(c.invited)
+        };
+      })
+    : SMART_MATCH_CANDIDATES;
+
+  if (usingApi && !candidates.length) {
+    grid.innerHTML = `<p class="empty-state-text">Belum ada kandidat mahasiswa lain yang terdaftar untuk dicocokkan saat ini.</p>`;
+    return;
+  }
+
+  grid.innerHTML = candidates
+    .map((cand) => {
+      const candKey = String(cand.email || cand.id || "").toLowerCase().trim();
+      const connected =
+        Boolean(cand.invited) ||
+        state.connectedCandidateIds.has(candKey) ||
+        state.connectedCandidateIds.has(String(cand.id));
+      const friendBtn = getFriendActionHtmlAndClass(
+        {
+          email: cand.email,
+          user_id: cand.user_id,
+          id: cand.user_id ?? cand.id,
+          friendKey: cand.email || cand.id,
+          name: cand.name,
+          friend_status: cand.friend_status,
+          friend_request_id: cand.friend_request_id
+        },
+        { friendLabel: "Chat Teman", showUnread: false }
+      );
+      return `
       <article class="match-card motion-card">
         <div>
           <div class="card-meta-line">
@@ -2987,43 +3683,46 @@ function renderSmartMatch() {
           <p class="opp-organizer">${escapeHTML(cand.univ)} • ${escapeHTML(cand.major)}</p>
           <p class="card-note-text">${escapeHTML(cand.goal)}</p>
           <div class="skills-wrap">
-            ${cand.skills.map((s) => `<span class="skill-tag">${escapeHTML(s)}</span>`).join("")}
+            ${(cand.skills || []).map((s) => `<span class="skill-tag">${escapeHTML(s)}</span>`).join("")}
           </div>
         </div>
         <div class="match-card-actions">
-          <button type="button" class="btn-add-friend ${friendAdded ? "is-friend" : ""}" data-friend-cand="${escapeHTML(cand.id)}">
-            ${friendAdded ? `<span class="ui-ico-row">${svgIcon("chat", 13)}<span>Chat Teman</span></span>` : "+ Add Friend"}
+          <button type="button" class="btn-add-friend ${friendBtn.extraClass}" data-friend-cand="${escapeHTML(String(cand.id))}" ${friendBtn.disabledAttr}>
+            ${friendBtn.html}
           </button>
-          <button type="button" class="btn-primary-indigo" data-connect-cand="${escapeHTML(cand.id)}">
+          <button type="button" class="btn-primary-indigo" data-connect-cand="${escapeHTML(String(cand.id))}" ${connected ? "disabled" : ""}>
             ${connected ? `<span class="ui-ico-row">${svgIcon("check", 13)}<span>Undangan Terkirim</span></span>` : "Ajak Kolaborasi"}
           </button>
         </div>
       </article>
     `;
-  }).join("");
+    })
+    .join("");
 
   if (window.SinfoMotion) window.SinfoMotion.animateCards(grid, ".motion-card", true);
 
   grid.querySelectorAll("[data-friend-cand]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const cand = SMART_MATCH_CANDIDATES.find((c) => c.id === btn.dataset.friendCand);
+      const cand = candidates.find((c) => String(c.id) === btn.dataset.friendCand);
       if (!cand) return;
-      if (isFriend(cand.id)) {
-        openFriendChatModal({ friendKey: cand.id, name: cand.name, univ: cand.univ, major: cand.major, skills: cand.skills });
-      } else {
-        addFriendPerson({ friendKey: cand.id, name: cand.name, univ: cand.univ, major: cand.major, skills: cand.skills });
-      }
+      handleFriendActionClick({
+        friendKey: cand.email || cand.id,
+        email: cand.email,
+        user_id: cand.user_id,
+        name: cand.name,
+        univ: cand.univ,
+        major: cand.major,
+        skills: cand.skills,
+        friend_status: cand.friend_status,
+        friend_request_id: cand.friend_request_id
+      });
     });
   });
 
   grid.querySelectorAll("[data-connect-cand]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const id = btn.dataset.connectCand;
-      requireAuth("Masuk dengan Google untuk mengajak rekan tim berkolaborasi.", () => {
-        state.connectedCandidateIds.add(id);
-        showToast("Undangan kolaborasi tim terkirim!");
-        renderSmartMatch();
-      });
+      const cand = candidates.find((c) => String(c.id) === btn.dataset.connectCand);
+      if (cand) sendMatchCollaborationInvite(cand);
     });
   });
 }
@@ -3271,6 +3970,15 @@ function renderProfile() {
     sessionStorage.removeItem("sinfo_temp_provider");
     state.user = null;
     state.friends = [];
+    state.pendingFriendRequests = [];
+    state.sentFriendRequests = [];
+    state.matchCandidates = [];
+    state.matchLoadedFromApi = false;
+    state.incomingMatchInvites = [];
+    state.sentMatchInvites = [];
+    state.connectedCandidateIds = new Set();
+    state.joinedRoomIds = new Set();
+    state.pendingRoomIds = new Set();
     state.savedIds = new Set();
     state.notifications = [];
     state.unreadNotificationsCount = 0;
@@ -3297,9 +4005,30 @@ function isSafeCertSrc(src) {
   return (
     trimmed.startsWith("https://") ||
     trimmed.startsWith("http://") ||
+    trimmed.startsWith("/media/") ||
     trimmed.startsWith("data:image/") ||
     trimmed.startsWith("data:application/pdf")
   );
+}
+
+async function uploadMediaFile(endpoint, file, extraFields = {}) {
+  if (!ENABLE_BACKEND_SYNC || !file || !state.user) return null;
+  try {
+    const fd = new FormData();
+    fd.append("file", file);
+    Object.entries(extraFields || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") fd.append(k, String(v));
+    });
+    const res = await fetch(endpoint, {
+      method: "POST",
+      credentials: "same-origin",
+      body: fd
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    if (data && data.url) return data;
+  } catch (_err) {}
+  return null;
 }
 
 function compressCertFile(file) {
@@ -3495,21 +4224,33 @@ function openAchIntModal(defaultTab = "achievement") {
   });
 }
 
-function addAchievementItem(title, meta = "", certFileObj = null, certUrlRaw = "") {
+async function addAchievementItem(title, meta = "", certFileObj = null, certUrlRaw = "") {
   if (!state.user || !title.trim()) return;
   if (!Array.isArray(state.user.achievements)) state.user.achievements = [];
 
+  const achId = `ach-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const entry = {
-    id: `ach-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: achId,
     title: title.trim(),
     meta: meta.trim()
   };
 
-  if (certFileObj && isSafeCertSrc(certFileObj.data)) {
+  if (certFileObj?.rawFile) {
+    const uploaded = await uploadMediaFile("/api/upload/certificate", certFileObj.rawFile, {
+      achievement_id: achId
+    });
+    if (uploaded && uploaded.url && isSafeCertSrc(uploaded.url)) {
+      entry.certType = uploaded.certType || certFileObj.type || "image";
+      entry.certUrl = uploaded.url;
+      entry.certName = uploaded.original_name || certFileObj.name || "Sertifikat";
+    }
+  }
+
+  if (!entry.certUrl && !entry.certData && certFileObj && isSafeCertSrc(certFileObj.data)) {
     entry.certType = certFileObj.type;
     entry.certData = certFileObj.data;
     entry.certName = certFileObj.name;
-  } else if (certUrlRaw && isSafeCertSrc(certUrlRaw)) {
+  } else if (!entry.certUrl && certUrlRaw && isSafeCertSrc(certUrlRaw)) {
     entry.certType = /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(certUrlRaw) ? "image" : "url";
     entry.certUrl = certUrlRaw.trim();
     entry.certName = "Tautan Sertifikat";
@@ -3746,6 +4487,7 @@ async function submitPendingJoinWithLetter() {
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/join`, {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userEmail: state.user.email,
@@ -3763,14 +4505,17 @@ async function submitPendingJoinWithLetter() {
         }
         return;
       }
-      alreadyJoined = Boolean(data.alreadyJoined);
+      alreadyJoined = Boolean(data.alreadyJoined || data.status === "accepted");
       if (data.room) {
         const normalized = normalizeClientRoom(data.room);
         const idx = state.rooms.findIndex((r) => r.id === normalized.id);
         if (idx >= 0) state.rooms[idx] = normalized;
       }
       if (Array.isArray(data.messages)) {
-        state.roomMessages[roomId] = data.messages;
+        state.roomMessages[roomId] = mergeChatMessagesUnique(
+          data.messages.map(normalizeChatMessage).filter(Boolean),
+          []
+        );
       }
     } catch (_err) {}
 
@@ -3806,12 +4551,15 @@ async function submitPendingJoinWithLetter() {
     try {
       const res = await fetch("/api/friends/dm", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userEmail: state.user.email,
           senderName: state.user.name,
+          sender_name: state.user.name,
           senderUniv: state.user.univ,
           friendKey,
+          content: requestText,
           text: requestText
         })
       });
@@ -3819,8 +4567,9 @@ async function submitPendingJoinWithLetter() {
         const data = await res.json();
         const threadKey = getDmThreadKey(state.user.email, friendKey);
         if (!Array.isArray(state.dmMessages[threadKey])) state.dmMessages[threadKey] = [];
-        if (data.message && !state.dmMessages[threadKey].some((m) => m.id === data.message.id)) {
-          state.dmMessages[threadKey].push(data.message);
+        const normMsg = normalizeChatMessage(data.message || (data.id ? data : null));
+        if (normMsg && !state.dmMessages[threadKey].some((m) => m.id === normMsg.id)) {
+          state.dmMessages[threadKey].push(normMsg);
         }
         fetchNotifications();
       }
@@ -3866,14 +4615,19 @@ function sendJoinOpenerRequest(opp, opener, onDone) {
 async function inviteFriendToRoom(roomId, friend) {
   const room = state.rooms.find((r) => r.id === roomId);
   if (!room || !state.user) return;
+  const fKey = getFriendKey(friend);
+  const fEmail = String(friend.email || (fKey.includes("@") ? fKey : "")).toLowerCase().trim();
   try {
     const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/invite`, {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         leaderEmail: state.user.email,
+        email: fEmail || fKey,
         friend: {
-          friendKey: getFriendKey(friend),
+          friendKey: fKey,
+          email: fEmail || fKey,
           name: friend.name,
           univ: friend.univ || "Kampus",
           major: friend.major || "Mahasiswa"
@@ -3889,9 +4643,19 @@ async function inviteFriendToRoom(roomId, friend) {
       const normalized = normalizeClientRoom(data.room);
       const idx = state.rooms.findIndex((r) => r.id === normalized.id);
       if (idx >= 0) state.rooms[idx] = normalized;
+    } else {
+      if (!Array.isArray(room.invitedKeys)) room.invitedKeys = [];
+      if (!room.invitedKeys.includes(fKey)) room.invitedKeys.push(fKey);
+      if (!Array.isArray(room.invitedList)) room.invitedList = [];
+      if (!room.invitedList.some((x) => x.friendKey === fKey)) {
+        room.invitedList.push({ friendKey: fKey, name: friend.name });
+      }
     }
     if (Array.isArray(data.messages)) {
-      state.roomMessages[roomId] = data.messages;
+      state.roomMessages[roomId] = mergeChatMessagesUnique(
+        data.messages.map(normalizeChatMessage).filter(Boolean),
+        []
+      );
     }
     fetchNotifications();
     renderInviteFriendsList();
@@ -3982,8 +4746,9 @@ function renderInviteFriendsList() {
         <p class="invite-section-label">Cari Connections Baru &amp; Undang (${nonFriendPeers.length})</p>
         ${nonFriendPeers
           .slice(0, 6)
-          .map(
-            (p) => `
+          .map((p) => {
+            const btnState = getFriendActionHtmlAndClass(p, { friendLabel: "Chat", showUnread: false });
+            return `
           <div class="friend-row-card">
             <div class="friend-row-info">
               <span class="opener-avatar" style="margin-left:0;background:#7c3aed;">${escapeHTML(p.initials)}</span>
@@ -3992,10 +4757,12 @@ function renderInviteFriendsList() {
                 <p class="friend-row-sub">${escapeHTML(p.univ)} • ${escapeHTML(p.major)}</p>
               </div>
             </div>
-            <button type="button" class="btn-friend-mini" data-invite-add-peer="${escapeHTML(p.friendKey)}">+ Add Friend</button>
+            <button type="button" class="btn-friend-mini ${btnState.extraClass}" data-invite-add-peer="${escapeHTML(p.friendKey)}" ${btnState.disabledAttr}>
+              ${btnState.html}
+            </button>
           </div>
-        `
-          )
+        `;
+          })
           .join("")}
       </div>
     `
@@ -4013,7 +4780,7 @@ function renderInviteFriendsList() {
   listEl.querySelectorAll("[data-invite-add-peer]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const p = nonFriendPeers.find((x) => x.friendKey === btn.dataset.inviteAddPeer);
-      if (p) addFriendPerson(p);
+      if (p) handleFriendActionClick(p);
     });
   });
 }
@@ -4149,7 +4916,8 @@ function buildOppRoomsHTML(opp) {
       const reqKey = getOpenerRequestKey(opp.id, op);
       const requested = state.requestedOpenerKeys.has(reqKey);
       const isSelf = state.user && op.email && op.email.toLowerCase() === state.user.email.toLowerCase();
-      const added = isFriend({ email: op.email, name: op.name });
+      const opPerson = { email: op.email, friendKey: op.email || op.name, name: op.name };
+      const opFriendBtn = getFriendActionHtmlAndClass(opPerson, { friendLabel: "Chat Teman", showUnread: false });
       const shortName = formatShortLeaderName(op.name);
       const shortUniv = formatShortUniv(op.univ);
       const opPhoto = resolveLeaderPhoto(op.email, op.photoUrl);
@@ -4189,8 +4957,8 @@ function buildOppRoomsHTML(opp) {
             ${
               !isSelf
                 ? `
-                  <button type="button" class="btn-friend-mini ${added ? "is-friend" : ""}" data-detail-friend-opener="${idx}">
-                    ${added ? `<span class="ui-ico-row">${svgIcon("chat", 13)}<span>Chat Teman</span></span>` : "+ Add Friend"}
+                  <button type="button" class="btn-friend-mini ${opFriendBtn.extraClass}" data-detail-friend-opener="${idx}" ${opFriendBtn.disabledAttr}>
+                    ${opFriendBtn.html}
                   </button>
                   <button type="button" class="btn-request-join ${requested ? "requested" : ""}" data-detail-request-opener="${idx}">
                     ${requested ? `<span class="ui-ico-row">${svgIcon("check", 13)}<span>Sudah Request</span></span>` : "Request to Join"}
@@ -4254,19 +5022,16 @@ function bindOppRoomsSectionEvents(opp, extraOpeners) {
       const op = extraOpeners[Number(btn.dataset.detailFriendOpener)];
       if (!op) return;
       const person = {
+        email: op.email,
         friendKey: op.email || op.name,
         name: op.name,
         univ: op.univ,
         major: op.role,
         skills: [op.role]
       };
-      if (isFriend(person)) {
-        openFriendChatModal(person);
-      } else {
-        addFriendPerson(person).then(() => {
-          if (state.user) refreshOppRoomsSectionOnly(opp);
-        });
-      }
+      handleFriendActionClick(person).then(() => {
+        if (state.user) refreshOppRoomsSectionOnly(opp);
+      });
     });
   });
 }
@@ -4544,20 +5309,44 @@ function openRoomOpenersModal(opp) {
   openOpportunityDetailPage(opp, { scrollToRooms: true });
 }
 
-function openCreateRoomModal(opp) {
+function openCreateRoomModal(opp = null) {
   const body = document.getElementById("room-modal-body");
+  const allOpps = state.allOpportunities.length ? state.allOpportunities : state.opportunities;
+  const defaultOppId = opp && opp.id != null ? String(opp.id) : "";
+  const oppOptionsHTML = [
+    `<option value="" ${!defaultOppId ? "selected" : ""}>Kolaborasi Tim Umum (Tanpa Lomba)</option>`,
+    ...allOpps.map(
+      (o) =>
+        `<option value="${escapeHTML(String(o.id))}" ${String(o.id) === defaultOppId ? "selected" : ""}>${escapeHTML(
+          o.title
+        )}</option>`
+    )
+  ].join("");
+
   body.innerHTML = `
     <h3 class="modal-title">Buka Team Room Baru</h3>
-    <p class="modal-subtitle">Kegiatan: <strong>${escapeHTML(opp.title)}</strong></p>
+    <p class="modal-subtitle">${
+      opp ? `Kegiatan: <strong>${escapeHTML(opp.title)}</strong>` : "Pilih kegiatan lomba/event atau buat tim kolaborasi umum."
+    }</p>
     <form id="form-create-room" class="modal-form">
+      <label class="form-label">
+        <span>Target Kegiatan / Lomba</span>
+        <select id="new-room-opp-id">${oppOptionsHTML}</select>
+      </label>
       <label class="form-label">
         <span>Nama Tim / Room</span>
         <input type="text" id="new-room-name" required placeholder="Contoh: Tim Nusantara Innovators" />
       </label>
-      <label class="form-label">
-        <span>Role-Role yang Dibutuhkan (pisahkan koma)</span>
-        <input type="text" id="new-room-roles" required value="UI/UX Designer, Backend Developer" />
-      </label>
+      <div class="form-row-2">
+        <label class="form-label">
+          <span>Role yang Dibutuhkan (pisahkan koma)</span>
+          <input type="text" id="new-room-roles" required value="UI/UX Designer, Backend Developer" />
+        </label>
+        <label class="form-label">
+          <span>Total Slot Tim</span>
+          <input type="number" id="new-room-slots" min="2" max="50" value="4" required />
+        </label>
+      </div>
       <label class="form-label">
         <span>Bio / Deskripsi Singkat Tim</span>
         <textarea id="new-room-note" rows="3" required>Mencari rekan tim yang berkomitmen hingga tahap final dan siap sprint bareng!</textarea>
@@ -4576,42 +5365,76 @@ function openCreateRoomModal(opp) {
 
   document.getElementById("form-create-room").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const selectedOppId = (document.getElementById("new-room-opp-id")?.value || "").trim();
+    const selectedOpp = allOpps.find((o) => String(o.id) === selectedOppId) || opp || null;
     const roomName = document.getElementById("new-room-name").value.trim();
     const roles = document
       .getElementById("new-room-roles")
       .value.split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    const slotsTotal = Math.max(2, Math.min(50, Number(document.getElementById("new-room-slots")?.value) || roles.length + 1 || 4));
     const note = document.getElementById("new-room-note").value.trim();
     const chatOpen = Boolean(document.getElementById("new-room-chat-open")?.checked);
+    const numericOppId = /^\d+$/.test(selectedOppId) ? Number(selectedOppId) : null;
 
     let createdRoomId = null;
 
     try {
+      const payload = {
+        ...(selectedOppId ? { oppId: selectedOppId } : {}),
+        ...(numericOppId !== null ? { opportunity_id: numericOppId } : {}),
+        title: roomName,
+        roomName,
+        needed_roles: roles,
+        neededRoles: roles,
+        description: note,
+        note,
+        bio: note,
+        slots_total: slotsTotal,
+        slotsTotal,
+        chatOpen,
+        leader: {
+          name: state.user.name,
+          univ: state.user.univ,
+          email: state.user.email,
+          photoUrl: state.user.photoUrl || "",
+          role: state.user.skills[0] || "Team Leader"
+        }
+      };
       const res = await fetch("/api/rooms", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          oppId: opp.id,
-          roomName,
-          neededRoles: roles,
-          note,
-          bio: note,
-          chatOpen,
-          leader: {
-            name: state.user.name,
-            univ: state.user.univ,
-            email: state.user.email,
-            photoUrl: state.user.photoUrl || "",
-            role: state.user.skills[0] || "Team Leader"
-          }
-        })
+        body: JSON.stringify(payload)
       });
-      if (!res.ok) throw new Error("Failed");
-      const data = await res.json();
-      if (data.room) {
-        const normalized = normalizeClientRoom(data.room);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "Gagal membuat Team Room di server.");
+        return;
+      }
+      const rawRoom = data.room || (data.id ? data : null);
+      if (rawRoom) {
+        let normalized = normalizeClientRoom(rawRoom);
+        if (chatOpen && !normalized.chatOpen) {
+          try {
+            const toggleRes = await fetch(`/api/rooms/${encodeURIComponent(normalized.id)}/chat-toggle`, {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                leaderEmail: state.user.email,
+                chat_open: true,
+                chatOpen: true
+              })
+            });
+            if (toggleRes.ok) {
+              normalized.chatOpen = true;
+            }
+          } catch (_err) {}
+        }
         createdRoomId = normalized.id;
+        state.joinedRoomIds.add(normalized.id);
         if (!state.rooms.some((r) => r.id === normalized.id)) {
           state.rooms.unshift(normalized);
         }
@@ -4622,41 +5445,14 @@ function openCreateRoomModal(opp) {
         if (idx >= 0) state.opportunities[idx] = mappedOpp;
       }
       if (createdRoomId && Array.isArray(data.messages)) {
-        state.roomMessages[createdRoomId] = data.messages;
+        state.roomMessages[createdRoomId] = mergeChatMessagesUnique(
+          data.messages.map(normalizeChatMessage).filter(Boolean),
+          []
+        );
       }
     } catch (_err) {
-      const fallbackId = "room-" + Date.now();
-      createdRoomId = fallbackId;
-      const fallbackRoom = normalizeClientRoom({
-        id: fallbackId,
-        oppId: opp.id,
-        oppTitle: opp.title,
-        category: opp.category,
-        roomName,
-        leaderName: state.user.name,
-        leaderUniv: state.user.univ,
-        leaderEmail: state.user.email,
-        leaderPhotoUrl: state.user.photoUrl || "",
-        neededRoles: roles,
-        slotsFilled: 1,
-        slotsTotal: roles.length + 1,
-        note,
-        bio: note,
-        chatOpen,
-        joinedEmails: [state.user.email.toLowerCase()],
-        joinRequests: [],
-        invitedKeys: [],
-        invitedList: []
-      });
-      state.rooms.unshift(fallbackRoom);
-      opp.roomOpeners.unshift({
-        name: state.user.name,
-        univ: state.user.univ,
-        role: state.user.skills[0] || "Team Leader",
-        initials: getInitials(state.user.name),
-        color: "#4f46e5",
-        email: state.user.email
-      });
+      showToast("Gagal terhubung ke server untuk membuat Team Room.");
+      return;
     }
 
     closeModal("modal-room-detail");
@@ -4664,8 +5460,8 @@ function openCreateRoomModal(opp) {
     fetchNotifications();
     renderOpportunities();
     renderRooms();
-    if (state.activeTab === "opp-detail" && state.selectedOppId === opp.id) {
-      const currentOpp = state.opportunities.find((o) => o.id === opp.id) || opp;
+    if (selectedOpp && state.activeTab === "opp-detail" && state.selectedOppId === selectedOpp.id) {
+      const currentOpp = state.opportunities.find((o) => o.id === selectedOpp.id) || selectedOpp;
       refreshOppRoomsSectionOnly(currentOpp);
     }
     if (createdRoomId && state.friends.length) {
@@ -4760,8 +5556,7 @@ function renderFriendsModalContent() {
     findList.innerHTML = peers.length
       ? peers
           .map((p) => {
-            const added = isFriend(p.friendKey);
-            const unreadDm = added ? getDmUnreadCount(p.friendKey) : 0;
+            const btnState = getFriendActionHtmlAndClass(p, { friendLabel: "Chat", showUnread: true });
             return `
               <div class="friend-row-card">
                 <div class="friend-row-info">
@@ -4771,12 +5566,8 @@ function renderFriendsModalContent() {
                     <p class="friend-row-sub">${escapeHTML(p.univ)} • ${escapeHTML(p.major)}</p>
                   </div>
                 </div>
-                <button type="button" class="btn-friend-mini ${added ? "is-friend ui-ico-row" : ""}" data-modal-add-peer="${escapeHTML(p.friendKey)}">
-                  ${
-                    added
-                      ? `${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}`
-                      : "+ Add Friend"
-                  }
+                <button type="button" class="btn-friend-mini ${btnState.extraClass}" data-modal-add-peer="${escapeHTML(p.friendKey)}" ${btnState.disabledAttr}>
+                  ${btnState.html}
                 </button>
               </div>
             `;
@@ -4788,11 +5579,12 @@ function renderFriendsModalContent() {
       btn.addEventListener("click", () => {
         const peer = peers.find((p) => p.friendKey === btn.dataset.modalAddPeer);
         if (!peer) return;
-        if (isFriend(peer.friendKey)) {
+        const rel = getFriendRelationship(peer);
+        if (rel.status === "accepted") {
           closeModal("modal-friends");
-          openFriendChatModal(peer);
+          openFriendChatModal(rel.friend || peer);
         } else {
-          addFriendPerson(peer);
+          handleFriendActionClick(peer);
         }
       });
     });
@@ -4802,6 +5594,8 @@ function renderFriendsModalContent() {
 function openFriendsModal(defaultTab = "my-friends") {
   requireAuth("Masuk dengan Google untuk melihat daftar teman dan menambahkan rekan kampus.", () => {
     switchFriendsModalTab(defaultTab);
+    loadFriendsFromApi();
+    loadDiscoverableUsersFromApi(document.getElementById("find-friends-search")?.value || "");
     renderFriendsModalContent();
     openModal("modal-friends");
   });
@@ -4814,7 +5608,7 @@ async function bootstrapFromServer() {
   if (!ENABLE_BACKEND_SYNC) return;
   try {
     const emailParam = state.user?.email ? `?email=${encodeURIComponent(state.user.email)}` : "";
-    const res = await fetch(`/api/bootstrap${emailParam}`);
+    const res = await fetch(`/api/bootstrap${emailParam}`, { credentials: "same-origin" });
     if (!res.ok) return;
     const data = await res.json();
 
@@ -4830,10 +5624,18 @@ async function bootstrapFromServer() {
       state.roomsLoadedFromApi = true;
     }
     if (data.roomMessages && typeof data.roomMessages === "object") {
-      state.roomMessages = data.roomMessages;
+      const normalizedMap = {};
+      Object.entries(data.roomMessages).forEach(([rid, arr]) => {
+        if (!Array.isArray(arr)) return;
+        normalizedMap[rid] = mergeChatMessagesUnique(
+          arr.map(normalizeChatMessage).filter(Boolean),
+          []
+        );
+      });
+      state.roomMessages = normalizedMap;
     }
     if (Array.isArray(data.friends)) {
-      state.friends = data.friends;
+      state.friends = data.friends.map(normalizeFriendItem).filter(Boolean);
     }
     if (!state.user) {
       state.savedIds = new Set();
@@ -4855,6 +5657,7 @@ async function bootstrapFromServer() {
 
     if (state.user?.email) {
       fetchChatUnread();
+      loadLeaderRoomRequestsFromApi();
     }
 
     syncNavbarAuthUI();
@@ -4875,10 +5678,61 @@ async function bootstrapFromServer() {
 let wsReconnectTimer = null;
 let wsEverConnected = false;
 let wsUnsupported = false;
+let realtimePollTimer = null;
+
+function startRealtimePolling() {
+  if (realtimePollTimer) return;
+  realtimePollTimer = setInterval(async () => {
+    if (document.visibilityState !== "visible" || !state.user?.email) return;
+    fetchNotifications();
+    fetchChatUnread();
+    if (state.activeTab === "friends") loadFriendsFromApi();
+    if (state.activeTab === "rooms") {
+      loadInvitesFromApi();
+      loadLeaderRoomRequestsFromApi();
+    }
+    if (state.activeChat?.type === "room") {
+      try {
+        const roomId = state.activeChat.targetId;
+        const res = await fetch(
+          `/api/rooms/${encodeURIComponent(roomId)}/messages?email=${encodeURIComponent(state.user.email)}&limit=30&offset=0`,
+          { credentials: "same-origin" }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+          const incoming = rawMsgs.map(normalizeChatMessage).filter(Boolean);
+          state.roomMessages[roomId] = mergeChatMessagesUnique(state.roomMessages[roomId] || [], incoming);
+          renderActiveChatMessages({ preserveScroll: true });
+        }
+      } catch (_err) {}
+    } else if (state.activeChat?.type === "dm") {
+      try {
+        const friendKey = state.activeChat.targetId;
+        const threadKey = getDmThreadKey(state.user.email, friendKey);
+        const res = await fetch(
+          `/api/friends/dm?userEmail=${encodeURIComponent(state.user.email)}&friendKey=${encodeURIComponent(friendKey)}&limit=30&offset=0`,
+          { credentials: "same-origin" }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+          const incoming = rawMsgs.map(normalizeChatMessage).filter(Boolean);
+          state.dmMessages[threadKey] = mergeChatMessagesUnique(state.dmMessages[threadKey] || [], incoming);
+          renderActiveChatMessages({ preserveScroll: true });
+        }
+      } catch (_err) {}
+    }
+  }, 14000);
+}
 
 function connectRealtimeSocket() {
-  if (!ENABLE_BACKEND_SYNC || wsUnsupported) return;
-  if (wsUnsupported) return;
+  if (!ENABLE_BACKEND_SYNC) return;
+  if (!googleAuthState.realtimeWs || wsUnsupported) {
+    wsUnsupported = true;
+    startRealtimePolling();
+    return;
+  }
   if (wsReconnectTimer) {
     clearTimeout(wsReconnectTimer);
     wsReconnectTimer = null;
@@ -4999,47 +5853,53 @@ function connectRealtimeSocket() {
             if (opp) refreshOppRoomsSectionOnly(opp);
           }
         } else if (type === "room:message" && payload?.roomId) {
-          if (!Array.isArray(state.roomMessages[payload.roomId])) {
-            state.roomMessages[payload.roomId] = [];
-          }
-          if (!state.roomMessages[payload.roomId].some((m) => m.id === payload.id)) {
-            state.roomMessages[payload.roomId].push(payload);
-            const isViewingThisRoom =
-              state.activeChat?.type === "room" && state.activeChat.targetId === payload.roomId;
-            const myEmail = state.user?.email?.toLowerCase().trim() || "";
-            const isFromSelf = myEmail && String(payload.senderEmail || "").toLowerCase() === myEmail;
-            const targetRoom = state.rooms.find((r) => r.id === payload.roomId);
-            const isMember = Boolean(targetRoom && isRoomJoinedByUser(targetRoom));
-            if (!isViewingThisRoom && isMember && !isFromSelf && !payload.isSystem) {
-              state.unreadRooms[payload.roomId] = getRoomUnreadCount(payload.roomId) + 1;
+          const normMsg = normalizeChatMessage(payload);
+          if (normMsg) {
+            if (!Array.isArray(state.roomMessages[payload.roomId])) {
+              state.roomMessages[payload.roomId] = [];
             }
-            if (state.activeTab === "rooms") renderRooms();
-            if (state.activeTab === "opp-detail" && state.selectedOppId) {
-              const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
-              if (opp) refreshOppRoomsSectionOnly(opp);
-            }
-            if (isViewingThisRoom) {
-              renderActiveChatMessages();
+            if (!state.roomMessages[payload.roomId].some((m) => m.id === normMsg.id)) {
+              state.roomMessages[payload.roomId].push(normMsg);
+              const isViewingThisRoom =
+                state.activeChat?.type === "room" && state.activeChat.targetId === payload.roomId;
+              const myEmail = state.user?.email?.toLowerCase().trim() || "";
+              const isFromSelf = myEmail && String(normMsg.senderEmail || "").toLowerCase() === myEmail;
+              const targetRoom = state.rooms.find((r) => r.id === payload.roomId);
+              const isMember = Boolean(targetRoom && isRoomJoinedByUser(targetRoom));
+              if (!isViewingThisRoom && isMember && !isFromSelf && !normMsg.isSystem) {
+                state.unreadRooms[payload.roomId] = getRoomUnreadCount(payload.roomId) + 1;
+              }
+              if (state.activeTab === "rooms") renderRooms();
+              if (state.activeTab === "opp-detail" && state.selectedOppId) {
+                const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+                if (opp) refreshOppRoomsSectionOnly(opp);
+              }
+              if (isViewingThisRoom) {
+                renderActiveChatMessages();
+              }
             }
           }
         } else if (type === "dm:message" && payload?.threadKey) {
-          if (!Array.isArray(state.dmMessages[payload.threadKey])) {
-            state.dmMessages[payload.threadKey] = [];
-          }
-          if (!state.dmMessages[payload.threadKey].some((m) => m.id === payload.id)) {
-            state.dmMessages[payload.threadKey].push(payload);
-            const myEmail = state.user?.email?.toLowerCase().trim() || "";
-            const currentThread =
-              state.activeChat?.type === "dm" && state.user
-                ? getDmThreadKey(state.user.email, state.activeChat.targetId)
-                : "";
-            if (currentThread === payload.threadKey) {
-              renderActiveChatMessages();
-            } else if (myEmail && String(payload.senderEmail || "").toLowerCase() !== myEmail) {
-              const partnerKey = String(payload.senderEmail || "").toLowerCase();
-              if (partnerKey) {
-                state.unreadDms[partnerKey] = getDmUnreadCount(partnerKey) + 1;
-                refreshUnreadAwareViews();
+          const normMsg = normalizeChatMessage(payload);
+          if (normMsg) {
+            if (!Array.isArray(state.dmMessages[payload.threadKey])) {
+              state.dmMessages[payload.threadKey] = [];
+            }
+            if (!state.dmMessages[payload.threadKey].some((m) => m.id === normMsg.id)) {
+              state.dmMessages[payload.threadKey].push(normMsg);
+              const myEmail = state.user?.email?.toLowerCase().trim() || "";
+              const currentThread =
+                state.activeChat?.type === "dm" && state.user
+                  ? getDmThreadKey(state.user.email, state.activeChat.targetId)
+                  : "";
+              if (currentThread === payload.threadKey) {
+                renderActiveChatMessages();
+              } else if (myEmail && String(normMsg.senderEmail || "").toLowerCase() !== myEmail) {
+                const partnerKey = String(normMsg.senderEmail || "").toLowerCase();
+                if (partnerKey) {
+                  state.unreadDms[partnerKey] = getDmUnreadCount(partnerKey) + 1;
+                  refreshUnreadAwareViews();
+                }
               }
             }
           }
@@ -5070,15 +5930,20 @@ function connectRealtimeSocket() {
     ws.addEventListener("error", () => {
       if (!wsEverConnected) {
         wsUnsupported = true;
+        startRealtimePolling();
       }
     });
 
     ws.addEventListener("close", () => {
-      if (wsUnsupported || !wsEverConnected) return;
+      if (wsUnsupported || !wsEverConnected) {
+        startRealtimePolling();
+        return;
+      }
       wsReconnectTimer = setTimeout(connectRealtimeSocket, 4000);
     });
   } catch (_err) {
     wsUnsupported = true;
+    startRealtimePolling();
   }
 }
 
@@ -5094,7 +5959,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.body.classList.add("dashboard-active");
   }
   syncNavbarAuthUI();
-  initGoogleAuth();
+  await initGoogleAuth();
   await hydrateSessionFromDjango();
   await bootstrapFromServer();
   await loadOpportunitiesFromApi();
@@ -5285,8 +6150,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const file = e.target.files?.[0];
     if (!file || !state.user) return;
     try {
-      const dataUrl = await compressAvatarFile(file);
-      state.user.photoUrl = dataUrl;
+      const uploaded = await uploadMediaFile("/api/upload/avatar", file);
+      if (uploaded && uploaded.url && isSafeAvatarSrc(uploaded.url)) {
+        state.user.photoUrl = uploaded.url;
+      } else {
+        const dataUrl = await compressAvatarFile(file);
+        state.user.photoUrl = dataUrl;
+      }
       saveUserSession();
       syncNavbarAuthUI();
       if (state.activeTab === "profile") renderProfile();
@@ -5390,13 +6260,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}`, {
         method: "PATCH",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           leaderEmail: state.user.email,
+          title: roomName,
           roomName,
+          needed_roles: roles,
           neededRoles: roles,
+          slots_total: slotsTotal,
           slotsTotal,
           status,
+          description: bio,
           bio
         })
       });
@@ -5408,13 +6283,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         return;
       }
-      if (data.room) {
-        const normalized = normalizeClientRoom(data.room);
+      const rawRoom = data.room || (data.id && data.title ? data : null);
+      if (rawRoom) {
+        const normalized = normalizeClientRoom(rawRoom);
         const idx = state.rooms.findIndex((r) => r.id === normalized.id);
         if (idx >= 0) state.rooms[idx] = normalized;
         if (state.activeChat?.type === "room" && state.activeChat.targetId === normalized.id) {
           syncRoomChatLockUI(normalized);
         }
+      } else {
+        await bootstrapFromServer();
       }
       closeModal("modal-edit-room");
       showToast("Perubahan Team Room berhasil disimpan!");
@@ -5483,11 +6361,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       try {
         const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/messages`, {
           method: "POST",
+          credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             senderName: state.user.name,
+            sender_name: state.user.name,
             senderEmail: state.user.email,
             senderUniv: state.user.univ,
+            content: text,
             text
           })
         });
@@ -5502,8 +6383,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (inputEl) inputEl.value = "";
         if (!Array.isArray(state.roomMessages[roomId])) state.roomMessages[roomId] = [];
-        if (data.message && !state.roomMessages[roomId].some((m) => m.id === data.message.id)) {
-          state.roomMessages[roomId].push(data.message);
+        const normMsg = normalizeChatMessage(data.message || (data.id ? data : null));
+        if (normMsg && !state.roomMessages[roomId].some((m) => m.id === normMsg.id)) {
+          state.roomMessages[roomId].push(normMsg);
         }
         renderActiveChatMessages();
         if (state.activeTab === "rooms") renderRooms();
@@ -5520,12 +6402,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       try {
         const res = await fetch("/api/friends/dm", {
           method: "POST",
+          credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             userEmail: state.user.email,
             senderName: state.user.name,
+            sender_name: state.user.name,
             senderUniv: state.user.univ,
             friendKey,
+            content: text,
             text
           })
         });
@@ -5536,8 +6421,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (inputEl) inputEl.value = "";
         if (!Array.isArray(state.dmMessages[threadKey])) state.dmMessages[threadKey] = [];
-        if (data.message && !state.dmMessages[threadKey].some((m) => m.id === data.message.id)) {
-          state.dmMessages[threadKey].push(data.message);
+        const normMsg = normalizeChatMessage(data.message || (data.id ? data : null));
+        if (normMsg && !state.dmMessages[threadKey].some((m) => m.id === normMsg.id)) {
+          state.dmMessages[threadKey].push(normMsg);
         }
         renderActiveChatMessages();
         fetchNotifications();
@@ -5572,6 +6458,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!file) return;
     try {
       pendingAchCert = await compressCertFile(file);
+      if (pendingAchCert) pendingAchCert.rawFile = file;
       if (achCertName) achCertName.textContent = pendingAchCert.name;
       achCertChip?.classList.remove("hidden");
     } catch (err) {
@@ -5591,16 +6478,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     const file = e.target.files?.[0];
     if (!file || !pendingAttachAchId || !state.user) return;
     try {
-      const certObj = await compressCertFile(file);
       const target = (state.user.achievements || []).find((a) => a.id === pendingAttachAchId);
-      if (target && certObj && isSafeCertSrc(certObj.data)) {
-        target.certType = certObj.type;
-        target.certData = certObj.data;
-        target.certName = certObj.name;
+      const uploaded = await uploadMediaFile("/api/upload/certificate", file, {
+        achievement_id: pendingAttachAchId
+      });
+      if (target && uploaded && uploaded.url && isSafeCertSrc(uploaded.url)) {
+        target.certType =
+          uploaded.certType || (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf") ? "pdf" : "image");
+        target.certUrl = uploaded.url;
+        delete target.certData;
+        target.certName = uploaded.original_name || file.name;
         saveUserSession();
         renderAchIntModalLists();
         if (state.activeTab === "profile") renderProfile();
         showToast("Sertifikat berhasil ditambahkan ke profilmu!");
+      } else {
+        const certObj = await compressCertFile(file);
+        if (target && certObj && isSafeCertSrc(certObj.data)) {
+          target.certType = certObj.type;
+          target.certData = certObj.data;
+          target.certName = certObj.name;
+          saveUserSession();
+          renderAchIntModalLists();
+          if (state.activeTab === "profile") renderProfile();
+          showToast("Sertifikat berhasil ditambahkan ke profilmu!");
+        }
       }
     } catch (err) {
       showToast(err.message || "Gagal melampirkan sertifikat.");
@@ -5667,7 +6569,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // + Buat Team Room Top Button
   document.getElementById("btn-create-room-top").addEventListener("click", () => {
     requireAuth("Masuk dengan Google untuk membuat Team Room baru.", () => {
-      openCreateRoomModal(state.opportunities[0]);
+      openCreateRoomModal(state.opportunities[0] || null);
     });
   });
 
@@ -5692,15 +6594,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }, 220);
   });
 
-  // Google Login Form Submit (Email & Password -> Restore saved profile or Onboarding)
+  // Email & Password Login/Register Form Submit
   document.getElementById("form-google-login").addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = document.getElementById("login-email").value.trim().toLowerCase();
     const password = document.getElementById("login-password").value;
     const errEl = document.getElementById("login-error-msg");
 
-    if (!email.endsWith("@gmail.com")) {
-      errEl.textContent = "Gunakan alamat email Google (@gmail.com) yang valid.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errEl.textContent = "Masukkan alamat email yang valid.";
       errEl.classList.remove("hidden");
       return;
     }
@@ -5713,49 +6615,89 @@ document.addEventListener("DOMContentLoaded", async () => {
     errEl.classList.add("hidden");
     sessionStorage.setItem("sinfo_temp_email", email);
     sessionStorage.removeItem("sinfo_temp_photo");
-    sessionStorage.setItem("sinfo_temp_provider", "demo");
+    sessionStorage.setItem("sinfo_temp_provider", "email");
+
+    const openOnboardingNow = (prefillName = "") => {
+      const derivedName =
+        prefillName ||
+        email
+          .split("@")[0]
+          .replace(/[._-]+/g, " ")
+          .replace(/(^|\s)\w/g, (c) => c.toUpperCase());
+      const obName = document.getElementById("ob-name");
+      if (obName) obName.value = derivedName;
+      closeModal("modal-google-login");
+      openModal("modal-onboarding");
+    };
 
     try {
-      const res = await fetch(`/api/bootstrap?email=${encodeURIComponent(email)}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.savedProfile && data.savedProfile.name) {
-          state.user = normalizeUserSession(data.savedProfile);
-          state.friends = Array.isArray(data.friends) ? data.friends : [];
-          state.savedIds = new Set(
-            Array.isArray(data.savedProfile.savedIds) ? data.savedProfile.savedIds.map(String) : []
-          );
-          if (Array.isArray(data.rooms)) state.rooms = data.rooms.map(normalizeClientRoom).filter(Boolean);
-          if (Array.isArray(data.notifications)) {
-            state.notifications = data.notifications;
-            state.unreadNotificationsCount =
-              typeof data.unreadNotificationsCount === "number"
-                ? data.unreadNotificationsCount
-                : data.notifications.filter((n) => !n.is_read).length;
+      let res = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+      });
+      let data = await res.json().catch(() => ({}));
+
+      if (!res.ok && (res.status === 401 || res.status === 404)) {
+        const errMsg = String(data.error || "");
+        const looksLikeWrongPassword =
+          data.code === "INVALID_CREDENTIALS" ||
+          /kata sandi|password salah|incorrect|invalid password/i.test(errMsg);
+        if (!looksLikeWrongPassword) {
+          const regRes = await fetch("/api/auth/register", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password })
+          });
+          const regData = await regRes.json().catch(() => ({}));
+          if (regRes.ok && regData.ok) {
+            openOnboardingNow(regData.user?.name || "");
+            return;
           }
-          if (Array.isArray(data.pendingInvites)) state.pendingInvites = data.pendingInvites;
-          saveUserSession();
-          closeModal("modal-google-login");
-          syncNavbarAuthUI();
-          fetchChatUnread();
-          showToast(`Selamat datang kembali, ${state.user.name}!`);
-          const nextAction = state.pendingPostLoginAction;
-          state.pendingPostLoginAction = null;
-          if (typeof nextAction === "function") nextAction();
-          else renderOpportunities();
+          errEl.textContent = regData.error || errMsg || "Email atau kata sandi salah.";
+          errEl.classList.remove("hidden");
           return;
         }
       }
-    } catch (_err) {}
 
-    const derivedName = email
-      .split("@")[0]
-      .replace(/[._-]+/g, " ")
-      .replace(/ \w/g, (c) => c.toUpperCase());
+      if (!res.ok || !data.ok) {
+        errEl.textContent = data.error || "Gagal masuk. Periksa email dan kata sandimu.";
+        errEl.classList.remove("hidden");
+        return;
+      }
 
-    document.getElementById("ob-name").value = derivedName;
-    closeModal("modal-google-login");
-    openModal("modal-onboarding");
+      if (data.needsOnboarding) {
+        openOnboardingNow(data.user?.name || "");
+        return;
+      }
+
+      state.user = normalizeUserSession(data.user);
+      state.savedIds = new Set(Array.isArray(data.savedIds) ? data.savedIds.map(String) : []);
+      try {
+        localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
+      } catch (_err) {}
+
+      closeModal("modal-google-login");
+      await bootstrapFromServer();
+      await Promise.allSettled([
+        loadFriendsFromApi(),
+        loadInvitesFromApi(),
+        fetchNotifications(),
+        fetchChatUnread()
+      ]);
+      syncNavbarAuthUI();
+      showToast(`Selamat datang kembali, ${state.user.name}!`);
+      const nextAction = state.pendingPostLoginAction;
+      state.pendingPostLoginAction = null;
+      if (typeof nextAction === "function") nextAction();
+      else renderOpportunities();
+      return;
+    } catch (_err) {
+      errEl.textContent = "Gagal terhubung ke server.";
+      errEl.classList.remove("hidden");
+    }
   });
 
   // Onboarding Form Submit
@@ -5803,7 +6745,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     sessionStorage.removeItem("sinfo_temp_provider");
     await saveUserSession();
     await bootstrapFromServer();
-    await loadOpportunitiesFromApi();
+    await Promise.allSettled([
+      loadOpportunitiesFromApi(),
+      loadFriendsFromApi(),
+      loadInvitesFromApi()
+    ]);
     closeModal("modal-onboarding");
     syncNavbarAuthUI();
     showToast(`Selamat datang di SI INFO, ${name}!`);
@@ -5848,6 +6794,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       try {
         const res = await fetch(`/api/opportunities/${encodeURIComponent(patchId)}`, {
           method: "PATCH",
+          credentials: "same-origin",
           headers: { "Content-Type": "application/json", "X-User-Email": state.user.email },
           body: JSON.stringify({
             title,
@@ -5890,6 +6837,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const res = await fetch("/api/opportunities", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
           ...(state.user ? { "X-User-Email": state.user.email } : {})
@@ -5905,36 +6853,19 @@ document.addEventListener("DOMContentLoaded", async () => {
           deadline: new Date(Date.now() + days * DAY_MS).toISOString()
         })
       });
-      if (!res.ok) throw new Error("Failed");
-      const opp = fromApiOpportunity(await res.json());
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "Gagal mempublikasikan informasi kegiatan.");
+        return;
+      }
+      const opp = fromApiOpportunity(data);
       if (!state.opportunities.some((o) => o.id === opp.id || (opp.apiId && o.apiId === opp.apiId))) {
         state.opportunities.unshift(opp);
       }
       await loadOpportunitiesFromApi();
     } catch (_err) {
-      state.opportunities.unshift({
-        id: "opp-" + Date.now(),
-        title,
-        category,
-        organizer,
-        format,
-        deadline: Date.now() + days * DAY_MS,
-        benefits,
-        registrationUrl,
-        createdBy: state.user?.email?.toLowerCase() || "",
-        roomOpeners: state.user
-          ? [
-              {
-                name: state.user.name,
-                univ: state.user.univ,
-                role: "Inisiator Info",
-                initials: getInitials(state.user.name),
-                color: "#4f46e5",
-                email: state.user.email
-              }
-            ]
-          : []
-      });
+      showToast("Gagal terhubung ke server.");
+      return;
     }
 
     e.target.reset();

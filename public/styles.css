@@ -3164,6 +3164,22 @@ html.light .footer-link:hover {
   color: #6ee7b7;
 }
 
+.btn-add-friend.requested,
+.btn-friend-mini.requested {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+  cursor: default;
+  opacity: 0.88;
+}
+
+.btn-add-friend.is-pending-received,
+.btn-friend-mini.is-pending-received {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fcd34d;
+}
+
 .chat-messages-box {
   display: flex;
   flex-direction: column;
@@ -3374,6 +3390,20 @@ html.light .btn-friend-mini.is-friend {
   background: rgba(16, 185, 129, 0.14);
   border-color: rgba(5, 150, 105, 0.35);
   color: #047857;
+}
+
+html.light .btn-add-friend.requested,
+html.light .btn-friend-mini.requested {
+  background: rgba(100, 116, 139, 0.1);
+  border-color: rgba(100, 116, 139, 0.25);
+  color: #475569;
+}
+
+html.light .btn-add-friend.is-pending-received,
+html.light .btn-friend-mini.is-pending-received {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(217, 119, 6, 0.38);
+  color: #b45309;
 }
 
 html.light .chat-messages-box {
