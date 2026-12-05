@@ -1145,7 +1145,7 @@ function renderProfileModalContent(u, { loading = false } = {}) {
 
   body.querySelectorAll("[data-view-profile-cert]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      openCertificatePreviewModal({
+      openCertPreview({
         title: btn.dataset.certTitle || "Sertifikat Achievement",
         meta: btn.dataset.certMeta || "",
         certData: btn.dataset.viewProfileCert
@@ -1603,7 +1603,7 @@ function createOpportunityCardHTML(opp) {
       email: r.leaderEmail || "",
       univ: r.leaderUniv || "Universitas Indonesia",
       initials: getInitials(r.leaderName || "KT"),
-      photoUrl: r.leaderPhotoUrl || getEffectiveLeaderPhoto(r),
+      photoUrl: resolveLeaderPhoto(r.leaderEmail, r.leaderPhotoUrl),
       color: palette[idx % palette.length]
     })),
     ...extraOpeners
@@ -2741,7 +2741,7 @@ async function openRoomChatModal(roomId) {
     if (titleEl) titleEl.textContent = room.roomName;
     if (subEl) subEl.textContent = `${room.oppTitle} • Ketua: ${formatShortLeaderName(room.leaderName)}`;
     if (avatarWrap) {
-      avatarWrap.innerHTML = renderSmallAvatarHTML(room.leaderName || room.roomName, room.leaderPhotoUrl || getEffectiveLeaderPhoto(room), {
+      avatarWrap.innerHTML = renderSmallAvatarHTML(room.leaderName || room.roomName, resolveLeaderPhoto(room.leaderEmail, room.leaderPhotoUrl), {
         bgColor: "#4f46e5",
         className: "opener-avatar",
         email: room.leaderEmail || "",
