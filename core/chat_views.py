@@ -1,0 +1,165 @@
+from django.db.models import Q
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_http_methods
+
+from .models import DirectMessage, Room, RoomMessage
+from .notification_views import _int_param, notify
+from .room_views import _email, _err, _is_leader, _members
+from .views import _get_actor_email, _parse_json_body, _s
+
+MAX_MESSAGE_LEN = 10000
+
+
+def _validate_message_content(data):
+    if "content" not in data or not isinstance(data["content"], str):
+        return None, "Field 'content' wajib diisi berupa teks."
+    text = data["content"].strip()
+    if not text:
+        return None, "Pesan tidak boleh kosong."
+    if len(text) > MAX_MESSAGE_LEN:
+        return None, f"Pesan maksimal {MAX_MESSAGE_LEN} karakter."
+    return text, None
+
+
+def _serialize_dm(msg: DirectMessage) -> dict:
+    return {
+        "id": msg.id,
+        "sender_email": msg.sender_email,
+        "sender_name": msg.sender_name,
+        "recipient_email": msg.recipient_email,
+        "content": msg.content,
+        "is_read": msg.is_read,
+        "created_at": msg.created_at.isoformat() if msg.created_at else None,
+    }
+
+
+def _serialize_room_message(msg: RoomMessage) -> dict:
+    return {
+        "id": msg.id,
+        "room_id": msg.room_id,
+        "sender_email": msg.sender_email,
+        "sender_name": msg.sender_name,
+        "content": msg.content,
+        "created_at": msg.created_at.isoformat() if msg.created_at else None,
+    }
+
+
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
+def direct_messages(request, partner_email: str):
+    actor = _get_actor_email(request)
+    if not actor:
+        return _err("Kamu harus login.", 401)
+
+    partner = _email(partner_email)
+    if not partner or "@" not in partner:
+        return _err("Email partner DM tidak valid.", 400)
+
+    if request.method == "GET":
+        qs = DirectMessage.objects.filter(
+            Q(sender_email=actor, recipient_email=partner)
+            | Q(sender_email=partner, recipient_email=actor)
+        )
+        # Tandai pesan masuk dari partner sebagai sudah dibaca saat riwayat dibuka
+        DirectMessage.objects.filter(
+            sender_email=partner, recipient_email=actor, is_read=False
+        ).update(is_read=True)
+
+        limit = _int_param(request, "limit", 30, 1, 100)
+        offset = _int_param(request, "offset", 0, 0, 10**9)
+        total = qs.count()
+        items = [_serialize_dm(m) for m in qs.order_by("-created_at", "-id")[offset : offset + limit]]
+        return JsonResponse(
+            {
+                "partner_email": partner,
+                "count": total,
+                "limit": limit,
+                "offset": offset,
+                "results": items,
+            },
+            status=200,
+        )
+
+    # POST /api/dm/<partner_email>
+    if actor == partner:
+        return _err("Tidak bisa mengirim DM ke diri sendiri.", 400)
+
+    data, err = _parse_json_body(request)
+    if err:
+        return _err(err, 400)
+
+    content, err = _validate_message_content(data)
+    if err:
+        return _err(err, 400)
+
+    sender_name = _s(data.get("sender_name"))[:120] or actor.split("@")[0]
+    msg = DirectMessage.objects.create(
+        sender_email=actor,
+        sender_name=sender_name,
+        recipient_email=partner,
+        content=content,
+    )
+
+    notify(
+        partner,
+        "direct_message",
+        f"Pesan baru dari {sender_name}",
+        content[:140],
+    )
+    return JsonResponse(_serialize_dm(msg), status=201)
+
+
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
+def room_messages(request, room_id: int):
+    actor = _get_actor_email(request)
+    if not actor:
+        return _err("Kamu harus login.", 401)
+
+    room = Room.objects.filter(pk=room_id).first()
+    if not room:
+        return _err("Room tidak ditemukan.", 404)
+    if actor not in _members(room):
+        return _err("Kamu bukan anggota room ini.", 403)
+
+    if request.method == "GET":
+        qs = RoomMessage.objects.filter(room=room)
+        limit = _int_param(request, "limit", 30, 1, 100)
+        offset = _int_param(request, "offset", 0, 0, 10**9)
+        total = qs.count()
+        items = [
+            _serialize_room_message(m)
+            for m in qs.order_by("-created_at", "-id")[offset : offset + limit]
+        ]
+        return JsonResponse(
+            {
+                "room_id": room.id,
+                "count": total,
+                "limit": limit,
+                "offset": offset,
+                "results": items,
+            },
+            status=200,
+        )
+
+    # POST /api/rooms/<room_id>/messages
+    if not room.chat_open and not _is_leader(request, room):
+        return _err("Fitur chat tim sedang dikunci oleh Ketua Tim.", 403)
+
+    data, err = _parse_json_body(request)
+    if err:
+        return _err(err, 400)
+
+    content, err = _validate_message_content(data)
+    if err:
+        return _err(err, 400)
+
+    sender_name = _s(data.get("sender_name"))[:120] or actor.split("@")[0]
+    msg = RoomMessage.objects.create(
+        room=room,
+        sender_email=actor,
+        sender_name=sender_name,
+        content=content,
+    )
+    return JsonResponse(_serialize_room_message(msg), status=201)

@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SI INFO — Student Information & Collaboration Hub | by Claude Holic</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wght@0,200..900;1,200..900&family=Yuyu&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/vendor/lenis/lenis.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Pixel Starry Celestial Background -->
+  <div id="starfield-layer" class="starfield-layer" aria-hidden="true"></div>
+  <div class="celestial-grid-overlay" aria-hidden="true"></div>
+  <div class="aurora-glow-top" aria-hidden="true"></div>
+  <div class="aurora-glow-pink" aria-hidden="true"></div>
+
+  <!-- God-Tier Multi-Mode Pixel Art Panda Transition (Cardless + Speech Bubble) -->
+  <div id="panda-loader" class="panda-loader hidden" role="status" aria-live="polite">
+    <div id="panda-loader-card" class="panda-loader-card">
+      <div id="panda-loader-bubble" class="panda-speech-bubble panda-loader-bubble">
+        <p id="panda-loader-label" class="panda-bubble-title">Nyam nyam~ Memuat ruang</p>
+        <p id="panda-loader-sub" class="panda-bubble-sub">Lagi makan sate sambil siapin info terbaru...</p>
+      </div>
+
+      <div class="panda-stage">
+        <div id="panda-aura-ring" class="panda-aura-ring" aria-hidden="true"></div>
+        <div id="satay-steam" class="satay-steam" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+
+        <!-- Multi-Part Articulated Pixel Art Panda SVG (Tabs + Bedroom Sleep/Wake) -->
+        <svg id="panda-satay-svg" class="panda-pixel-svg" viewBox="-4 -3 44 35" width="214" height="170" shape-rendering="crispEdges">
+          <!-- Soft Ground Shadow (Tabs) -->
+          <rect id="panda-tab-ground" x="4" y="27" width="28" height="2" fill="#1e1b4b" opacity="0.65"/>
+
+          <!-- BEDROOM BACK LAYER (Headboard, Pillow, Mattress, Frame - behind Panda) -->
+          <g id="panda-bed-back" opacity="0">
+            <!-- Bedroom Floor Shadow -->
+            <rect x="0" y="29" width="36" height="2" fill="#090D26" opacity="0.55"/>
+            <!-- Wooden Headboard & Finial -->
+            <rect x="0" y="7" width="3" height="2" fill="#B45309"/>
+            <rect x="0" y="9" width="4" height="18" fill="#78350F"/>
+            <rect x="1" y="10" width="2" height="14" fill="#92400E"/>
+            <rect x="3" y="12" width="2" height="12" fill="#78350F"/>
+            <!-- Wooden Footboard & Finial -->
+            <rect x="31" y="17" width="3" height="2" fill="#B45309"/>
+            <rect x="30" y="19" width="4" height="8" fill="#78350F"/>
+            <rect x="31" y="20" width="2" height="5" fill="#92400E"/>
+            <!-- Fluffy Pixel Pillow (behind Panda head) -->
+            <rect x="3" y="10" width="19" height="9" fill="#C7D2FE"/>
+            <rect x="4" y="11" width="17" height="7" fill="#E0E7FF"/>
+            <rect x="5" y="12" width="15" height="5" fill="#F8FAFC"/>
+            <rect x="3" y="18" width="19" height="1" fill="#A5B4FC"/>
+            <!-- Mattress & Wooden Bed Rail + Legs -->
+            <rect x="4" y="22" width="27" height="4" fill="#E2E8F0"/>
+            <rect x="4" y="22" width="27" height="1" fill="#F8FAFC"/>
+            <rect x="0" y="25" width="34" height="3" fill="#78350F"/>
+            <rect x="1" y="26" width="32" height="1" fill="#92400E"/>
+            <rect x="1" y="28" width="3" height="2" fill="#451A03"/>
+            <rect x="30" y="28" width="3" height="2" fill="#451A03"/>
+          </g>
+
+          <!-- ARTICULATED PANDA CHARACTER ROOT (moves independently into/out of bed!) -->
+          <g id="panda-char-root">
+            <g id="panda-head-group">
+            <!-- Ears (exact stepped pixel shape) -->
+            <g id="panda-ear-l">
+              <rect x="6" y="2" width="3" height="1" fill="#09090B"/>
+              <rect x="5" y="3" width="4" height="3" fill="#09090B"/>
+            </g>
+            <g id="panda-ear-r">
+              <rect x="20" y="2" width="3" height="1" fill="#09090B"/>
+              <rect x="20" y="3" width="4" height="3" fill="#09090B"/>
+            </g>
+
+            <!-- Head 1px Black Outline & White Face -->
+            <rect x="9" y="3" width="11" height="1" fill="#09090B"/>
+            <rect x="6" y="4" width="17" height="11" fill="#FFFFFF"/>
+            <rect x="5" y="6" width="1" height="6" fill="#09090B"/>
+            <rect x="23" y="6" width="1" height="6" fill="#09090B"/>
+            <rect x="6" y="5" width="1" height="1" fill="#09090B"/>
+            <rect x="22" y="5" width="1" height="1" fill="#09090B"/>
+            <rect x="6" y="12" width="1" height="1" fill="#09090B"/>
+            <rect x="22" y="12" width="1" height="1" fill="#09090B"/>
+            <rect x="7" y="13" width="2" height="1" fill="#09090B"/>
+            <rect x="20" y="13" width="2" height="1" fill="#09090B"/>
+            <rect x="9" y="14" width="11" height="1" fill="#09090B"/>
+
+            <!-- Slanted Eye Patches -->
+            <rect x="9" y="7" width="2" height="1" fill="#09090B"/>
+            <rect x="8" y="8" width="4" height="3" fill="#09090B"/>
+            <rect x="9" y="11" width="3" height="1" fill="#09090B"/>
+
+            <rect x="18" y="7" width="2" height="1" fill="#09090B"/>
+            <rect x="17" y="8" width="4" height="3" fill="#09090B"/>
+            <rect x="17" y="11" width="3" height="1" fill="#09090B"/>
+
+            <!-- Open Sparkling Eyes (bottom-inner white pixel) -->
+            <g id="panda-eyes-open">
+              <rect id="panda-pupil-l" x="10" y="10" width="1" height="1" fill="#FFFFFF"/>
+              <rect id="panda-pupil-r" x="18" y="10" width="1" height="1" fill="#FFFFFF"/>
+            </g>
+
+            <!-- Happy Bliss Squint Eyes -->
+            <g id="panda-eyes-happy" opacity="0">
+              <rect x="9" y="9" width="2" height="1" fill="#FFFFFF"/>
+              <rect x="18" y="9" width="2" height="1" fill="#FFFFFF"/>
+            </g>
+
+            <!-- Sleeping Closed Eyes (for Dark/Light sleep-wake transitions) -->
+            <g id="panda-eyes-sleep" opacity="0">
+              <rect x="9" y="10" width="3" height="1" fill="#94A3B8"/>
+              <rect x="17" y="10" width="3" height="1" fill="#94A3B8"/>
+            </g>
+
+            <!-- Pink Blush Cheeks -->
+            <rect id="panda-blush-l" x="7" y="12" width="2" height="1" fill="#F48FB1"/>
+            <rect id="panda-blush-r" x="20" y="12" width="2" height="1" fill="#F48FB1"/>
+
+            <!-- Small Nose -->
+            <rect x="13" y="12" width="3" height="1" fill="#09090B"/>
+
+            <!-- Chewing / Happy / Yawn Mouth States -->
+            <g id="panda-mouth-closed">
+              <rect x="14" y="13" width="1" height="1" fill="#FB7185"/>
+            </g>
+            <g id="panda-mouth-open" opacity="0">
+              <rect x="13" y="13" width="3" height="2" fill="#9F1239"/>
+              <rect x="14" y="13" width="1" height="1" fill="#FB7185"/>
+            </g>
+
+            </g>
+            <!-- /#panda-head-group -->
+
+            <g id="panda-body-group">
+            <!-- Chunky Body & White Belly -->
+            <rect x="6" y="15" width="17" height="3" fill="#09090B"/>
+            <rect x="5" y="17" width="19" height="4" fill="#09090B"/>
+            <rect x="6" y="21" width="17" height="5" fill="#09090B"/>
+            <rect x="9" y="18" width="11" height="6" fill="#FFFFFF"/>
+            <rect x="8" y="20" width="13" height="4" fill="#FFFFFF"/>
+            <rect x="7" y="25" width="4" height="2" fill="#09090B"/>
+            <rect x="18" y="25" width="4" height="2" fill="#09090B"/>
+            <rect x="11" y="25" width="7" height="1" fill="#09090B"/>
+
+            <!-- MODE 1 (Explore / Profile): Eating Satay -->
+            <g id="panda-prop-satay">
+              <rect x="24" y="23" width="6" height="3" fill="#CBD5E1"/>
+              <rect x="25" y="22" width="4" height="1" fill="#B45309"/>
+              <g id="panda-satay-arm">
+                <rect x="14" y="12" width="1" height="11" fill="#FDE047"/>
+                <rect x="12" y="13" width="5" height="2" fill="#78350F"/>
+                <rect x="13" y="13" width="3" height="1" fill="#F59E0B"/>
+                <rect x="12" y="16" width="5" height="2" fill="#92400E"/>
+                <rect x="13" y="16" width="3" height="1" fill="#D97706"/>
+                <rect x="12" y="19" width="5" height="2" fill="#78350F"/>
+                <rect x="13" y="19" width="3" height="1" fill="#F59E0B"/>
+                <rect x="10" y="18" width="3" height="2" fill="#18181B"/>
+                <rect x="16" y="18" width="3" height="2" fill="#18181B"/>
+              </g>
+              <g id="satay-sparkles">
+                <rect class="satay-sparkle" x="10" y="12" width="1" height="1" fill="#FDE047"/>
+                <rect class="satay-sparkle" x="18" y="14" width="1" height="1" fill="#FDBA74"/>
+                <rect class="satay-sparkle" x="14" y="10" width="1" height="1" fill="#FEF08A"/>
+              </g>
+            </g>
+
+            <!-- MODE 2 (Team Rooms): Team Banner + Mini Buddy Panda -->
+            <g id="panda-prop-rooms" opacity="0">
+              <g id="panda-rooms-flag">
+                <rect x="3" y="5" width="1" height="19" fill="#E2E8F0"/>
+                <rect x="4" y="5" width="6" height="4" fill="#6366F1"/>
+                <rect x="5" y="6" width="4" height="2" fill="#A5B4FC"/>
+                <rect x="4" y="9" width="4" height="1" fill="#818CF8"/>
+                <rect x="3" y="17" width="3" height="2" fill="#18181B"/>
+              </g>
+              <g id="panda-rooms-buddy">
+                <rect x="26" y="14" width="2" height="2" fill="#09090B"/>
+                <rect x="31" y="14" width="2" height="2" fill="#09090B"/>
+                <rect x="26" y="15" width="7" height="6" fill="#FFFFFF"/>
+                <rect x="25" y="16" width="1" height="4" fill="#09090B"/>
+                <rect x="33" y="16" width="1" height="4" fill="#09090B"/>
+                <rect x="27" y="17" width="2" height="2" fill="#09090B"/>
+                <rect x="30" y="17" width="2" height="2" fill="#09090B"/>
+                <rect x="29" y="19" width="1" height="1" fill="#F48FB1"/>
+                <rect x="26" y="21" width="7" height="5" fill="#09090B"/>
+                <rect x="28" y="22" width="3" height="3" fill="#FFFFFF"/>
+              </g>
+              <g id="panda-rooms-sparks">
+                <rect class="room-spark" x="23" y="11" width="2" height="1" fill="#38BDF8"/>
+                <rect class="room-spark" x="24" y="10" width="1" height="3" fill="#A5B4FC"/>
+                <rect class="room-spark" x="1" y="4" width="1" height="1" fill="#F472B6"/>
+              </g>
+            </g>
+
+            <!-- MODE 3 (Smart Match): Magnifying Radar & Match Star -->
+            <g id="panda-prop-match" opacity="0">
+              <g id="panda-match-beam">
+                <rect x="25" y="9" width="7" height="1" fill="#38BDF8" opacity="0.5"/>
+                <rect x="27" y="7" width="5" height="1" fill="#818CF8" opacity="0.45"/>
+                <rect x="27" y="11" width="5" height="1" fill="#C084FC" opacity="0.45"/>
+              </g>
+              <g id="panda-match-lens">
+                <rect x="20" y="18" width="3" height="2" fill="#18181B"/>
+                <rect x="22" y="16" width="2" height="3" fill="#B45309"/>
+                <rect x="23" y="9" width="5" height="1" fill="#FBBF24"/>
+                <rect x="23" y="15" width="5" height="1" fill="#FBBF24"/>
+                <rect x="22" y="10" width="1" height="5" fill="#FBBF24"/>
+                <rect x="28" y="10" width="1" height="5" fill="#FBBF24"/>
+                <rect x="23" y="10" width="5" height="5" fill="#38BDF8" opacity="0.45"/>
+                <rect x="24" y="11" width="2" height="1" fill="#FFFFFF" opacity="0.9"/>
+              </g>
+              <g id="panda-match-star">
+                <rect x="30" y="11" width="3" height="3" fill="#FDE047"/>
+                <rect x="31" y="10" width="1" height="5" fill="#FEF08A"/>
+                <rect x="29" y="12" width="5" height="1" fill="#FEF08A"/>
+              </g>
+            </g>
+
+            <!-- MODE 4 (Save): Hugging Bookmark Star + Hourglass -->
+            <g id="panda-prop-save" opacity="0">
+              <g id="panda-save-star">
+                <rect x="11" y="16" width="7" height="6" fill="#F59E0B"/>
+                <rect x="12" y="17" width="5" height="4" fill="#FDE047"/>
+                <rect x="14" y="15" width="1" height="1" fill="#FEF08A"/>
+                <rect x="11" y="22" width="2" height="2" fill="#D97706"/>
+                <rect x="16" y="22" width="2" height="2" fill="#D97706"/>
+                <rect x="9" y="18" width="3" height="2" fill="#18181B"/>
+                <rect x="17" y="18" width="3" height="2" fill="#18181B"/>
+              </g>
+              <g id="panda-save-hourglass">
+                <rect x="25" y="14" width="6" height="1" fill="#A5B4FC"/>
+                <rect x="25" y="23" width="6" height="1" fill="#A5B4FC"/>
+                <rect x="26" y="15" width="4" height="3" fill="#E0E7FF" opacity="0.85"/>
+                <rect x="27" y="18" width="2" height="2" fill="#F472B6"/>
+                <rect x="26" y="20" width="4" height="3" fill="#C7D2FE" opacity="0.85"/>
+                <rect id="hg-sand-top" x="27" y="16" width="2" height="1" fill="#FBBF24"/>
+                <rect id="hg-sand-bot" x="27" y="21" width="2" height="2" fill="#F59E0B"/>
+              </g>
+            </g>
+
+            <!-- Stretching Morning Paws (attached to Panda body for wake-up stretch!) -->
+            <g id="panda-wake-paws" opacity="0">
+              <rect x="3" y="11" width="3" height="6" fill="#18181B"/>
+              <rect x="4" y="10" width="2" height="2" fill="#09090B"/>
+              <rect x="23" y="11" width="3" height="6" fill="#18181B"/>
+              <rect x="23" y="10" width="2" height="2" fill="#09090B"/>
+            </g>
+            </g>
+            <!-- /#panda-body-group -->
+          </g>
+
+          <!-- BEDROOM FRONT LAYER: Cozy Animated Blanket (covers entire body up to Panda's chin!) -->
+          <g id="panda-bed-blanket" opacity="0">
+            <!-- Folded White/Lavender Top Cuff (tucks right at chin) -->
+            <rect x="4" y="17" width="27" height="2" fill="#E0E7FF"/>
+            <rect x="5" y="17" width="25" height="1" fill="#FFFFFF"/>
+            <!-- Quilted Pixel Blanket Body (completely covers body & mattress) -->
+            <rect x="4" y="19" width="27" height="7" fill="#4338CA"/>
+            <rect x="5" y="19" width="25" height="6" fill="#4F46E5"/>
+            <rect x="6" y="20" width="23" height="4" fill="#6366F1"/>
+            <!-- Blanket Pixel Star & Moon Motifs -->
+            <rect x="9" y="21" width="1" height="1" fill="#FDE047"/>
+            <rect x="15" y="20" width="2" height="1" fill="#C7D2FE"/>
+            <rect x="20" y="22" width="1" height="1" fill="#FDE047"/>
+            <rect x="25" y="21" width="2" height="2" fill="#818CF8"/>
+            <rect x="4" y="25" width="27" height="1" fill="#312E81"/>
+          </g>
+
+          <!-- MODE 5 (Dark Mode): Crescent Moon, Night Stars & Floating zzZZ -->
+          <g id="panda-prop-sleep" opacity="0">
+            <g id="panda-sleep-moon">
+              <rect x="29" y="1" width="3" height="1" fill="#FDE047"/>
+              <rect x="28" y="2" width="2" height="4" fill="#FDE047"/>
+              <rect x="29" y="6" width="3" height="1" fill="#FDE047"/>
+              <rect x="31" y="2" width="2" height="1" fill="#FACC15"/>
+              <rect x="31" y="5" width="2" height="1" fill="#FACC15"/>
+            </g>
+            <!-- Twinkling Pixel Night Stars -->
+            <g id="panda-sleep-stars">
+              <rect class="sleep-star" x="1" y="2" width="1" height="1" fill="#E0E7FF"/>
+              <rect class="sleep-star" x="24" y="1" width="1" height="1" fill="#A5B4FC"/>
+              <rect class="sleep-star" x="35" y="8" width="1" height="1" fill="#FDE047"/>
+              <rect class="sleep-star" x="6" y="0" width="1" height="1" fill="#C7D2FE"/>
+            </g>
+            <!-- Floating Pixel zzZZ -->
+            <g id="panda-sleep-zzz">
+              <text class="panda-sleep-z" x="20" y="14" fill="#A5B4FC" font-size="3.6" font-weight="800" font-family="monospace">z</text>
+              <text class="panda-sleep-z" x="23.5" y="11" fill="#C7D2FE" font-size="4.2" font-weight="800" font-family="monospace">z</text>
+              <text class="panda-sleep-z" x="27" y="7.5" fill="#E0E7FF" font-size="4.8" font-weight="800" font-family="monospace">Z</text>
+              <text class="panda-sleep-z" x="31" y="4" fill="#FDE047" font-size="5.6" font-weight="800" font-family="monospace">Z</text>
+            </g>
+          </g>
+
+          <!-- MODE 6 (Light Mode): Rising Golden Pixel Sun & Morning Sparkles -->
+          <g id="panda-prop-wake" opacity="0">
+            <g id="panda-wake-sun">
+              <rect x="28" y="3" width="5" height="5" fill="#FBBF24"/>
+              <rect x="29" y="4" width="3" height="3" fill="#FEF08A"/>
+              <rect x="30" y="0" width="1" height="2" fill="#FDE047"/>
+              <rect x="30" y="9" width="1" height="2" fill="#FDE047"/>
+              <rect x="25" y="5" width="2" height="1" fill="#FDE047"/>
+              <rect x="34" y="5" width="2" height="1" fill="#FDE047"/>
+              <rect x="26" y="2" width="1" height="1" fill="#FBBF24"/>
+              <rect x="34" y="2" width="1" height="1" fill="#FBBF24"/>
+              <rect x="26" y="8" width="1" height="1" fill="#FBBF24"/>
+              <rect x="34" y="8" width="1" height="1" fill="#FBBF24"/>
+            </g>
+            <g id="panda-wake-sparks">
+              <rect class="wake-spark" x="0" y="6" width="1" height="1" fill="#FDE047"/>
+              <rect class="wake-spark" x="24" y="9" width="1" height="1" fill="#38BDF8"/>
+              <rect class="wake-spark" x="15" y="-1" width="1" height="1" fill="#FBBF24"/>
+              <rect class="wake-spark" x="35" y="13" width="1" height="1" fill="#F472B6"/>
+            </g>
+          </g>
+        </svg>
+
+        <div class="panda-hearts" aria-hidden="true">
+          <span class="panda-heart-pop">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6.4 5.5 5.5 0 0 1 21.5 12C19 16.5 12 21 12 21z"/></svg>
+          </span>
+          <span class="panda-heart-pop">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 14.8 9.2 22 12 14.8 14.8 12 22 9.2 14.8 2 12 9.2 9.2"/></svg>
+          </span>
+          <span class="panda-heart-pop">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6.4 5.5 5.5 0 0 1 21.5 12C19 16.5 12 21 12 21z"/></svg>
+          </span>
+        </div>
+      </div>
+
+      <div class="panda-progress-track" aria-hidden="true">
+        <div id="panda-progress-fill" class="panda-progress-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 1: HERO LANDING VIEW                                 -->
+  <!-- ========================================================= -->
+  <div id="hero-view" class="app-shell">
+    <header class="white-glass-navbar">
+      <div class="navbar-inner">
+        <div class="navbar-left-cluster">
+          <a href="#top" id="hero-brand-btn" class="brand-wordmark">SI INFO</a>
+          <a href="ClaudeHolic.html" class="creator-badge creator-badge-sm">by Claude Holic</a>
+        </div>
+
+        <nav class="hero-nav-links" aria-label="Kategori Utama">
+          <button type="button" class="nav-link-item" data-hero-cat="Lomba & Kompetisi">Lomba &amp; Kompetisi</button>
+          <button type="button" class="nav-link-item" data-hero-cat="Workshop & Seminar">Workshop &amp; Seminar</button>
+          <button type="button" class="nav-link-item" data-hero-cat="Events">Events</button>
+        </nav>
+
+        <div class="navbar-right">
+          <button type="button" id="hero-btn-add-ach" class="btn-add-ach desktop-only-btn hidden" title="Tambah Pencapaian &amp; Minat">+ Pencapaian<span class="hide-xs-text"> &amp; Minat</span></button>
+          <button type="button" id="hero-profile-btn" class="profile-avatar-btn hidden" title="Profil Mahasiswa" aria-label="Profil Mahasiswa">
+            <span id="hero-avatar-initials">MH</span>
+          </button>
+          <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Ganti tema tampilan" title="Beralih ke Light Mode">
+            <svg data-icon-sun width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg data-icon-moon class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </button>
+          <button type="button" id="hero-mobile-menu-btn" class="mobile-menu-toggle" aria-expanded="false" aria-controls="hero-mobile-drawer" aria-label="Buka menu kategori">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7"></line>
+              <line x1="4" y1="12" x2="20" y2="12"></line>
+              <line x1="4" y1="17" x2="20" y2="17"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Compact Mobile Floating Drawer (Hero) -->
+      <div id="hero-mobile-drawer" class="mobile-nav-drawer hidden" aria-label="Menu Kategori Mobile">
+        <div class="mobile-drawer-links">
+          <button type="button" class="mobile-drawer-link" data-hero-cat="Lomba & Kompetisi">Lomba &amp; Kompetisi</button>
+          <button type="button" class="mobile-drawer-link" data-hero-cat="Workshop & Seminar">Workshop &amp; Seminar</button>
+          <button type="button" class="mobile-drawer-link" data-hero-cat="Events">Events</button>
+          <button type="button" id="hero-mobile-add-ach" class="mobile-drawer-action hidden">+ Tambah Pencapaian &amp; Minat</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="hero-landing-main">
+      <!-- HERO SECTION -->
+      <section class="hero-main">
+        <!-- Animated Celestial SVG Architectural Lines -->
+        <svg class="hero-lines-svg" viewBox="0 0 1200 560" fill="none" aria-hidden="true">
+          <path
+            data-draw-line
+            data-line-mode="immediate"
+            data-line-duration="1.8"
+            d="M 80 120 Q 340 30 600 120 T 1120 110"
+            stroke="url(#heroLineGrad1)"
+            stroke-width="1.2"
+          />
+          <path
+            data-draw-line
+            data-line-mode="immediate"
+            data-line-duration="2.1"
+            data-line-delay="0.2"
+            d="M 60 440 Q 380 520 640 430 T 1140 460"
+            stroke="url(#heroLineGrad2)"
+            stroke-width="1.2"
+          />
+          <circle data-draw-line data-line-mode="immediate" data-line-duration="2.2" cx="600" cy="280" r="220" stroke="rgba(165, 180, 252, 0.14)" stroke-width="1" stroke-dasharray="6 8" />
+          <defs>
+            <linearGradient id="heroLineGrad1" x1="80" y1="0" x2="1120" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="rgba(165,180,252,0)" />
+              <stop offset="50%" stop-color="rgba(165,180,252,0.45)" />
+              <stop offset="100%" stop-color="rgba(244,114,182,0)" />
+            </linearGradient>
+            <linearGradient id="heroLineGrad2" x1="60" y1="0" x2="1140" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="rgba(56,189,248,0)" />
+              <stop offset="50%" stop-color="rgba(192,132,252,0.38)" />
+              <stop offset="100%" stop-color="rgba(56,189,248,0)" />
+            </linearGradient>
+          </defs>
+        </svg>
+
+        <div class="hero-center-box">
+          <div class="hero-pill hero-fade-in">
+            <span class="sparkle-icon" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 14.6 9.4 22 12 14.6 14.6 12 22 9.4 14.6 2 12 9.4 9.4"/></svg>
+            </span>
+            <span>Student Information &amp; Collaboration Hub</span>
+          </div>
+
+          <h1 class="hero-title" data-split-words data-split-mode="immediate" data-split-stagger="0.045">
+            Semua Peluang &amp; Rekan Tim<br />
+            <span class="hero-highlight">Mahasiswa</span> dalam Satu Ruang
+          </h1>
+
+          <p class="hero-subtitle hero-fade-in">
+            Temukan kurasi Lomba &amp; Kompetisi, Workshop &amp; Seminar, serta Events kampus terbaik.
+            Bentuk tim lintas universitas lewat Competition Team Rooms dan Smart Matching.
+          </p>
+
+          <div class="hero-cta-group hero-fade-in">
+            <button type="button" id="hero-google-btn" class="btn-google-hero">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+              </svg>
+              <span>Masuk dengan Google</span>
+              <span aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" id="hero-explore-btn" class="btn-explore-hero">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+              </svg>
+              <span>Explore</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom-Corner Pixel Panda Companion: Cardless + Speech Bubble -->
+        <div id="hero-panda-companion" class="hero-panda-companion" role="button" tabindex="0" title="Klik atau gerakkan kursor untuk membangunkan panda">
+          <div id="hero-panda-bubble" class="panda-speech-bubble" aria-live="polite">
+            <span id="hero-panda-status" class="panda-bubble-text">Lagi cari info lomba nih...</span>
+          </div>
+
+          <div class="hero-panda-zzz" aria-hidden="true">
+            <span class="zzz-char">Z</span>
+            <span class="zzz-char">z</span>
+            <span class="zzz-char">z</span>
+          </div>
+
+          <div class="hero-panda-svg-wrap">
+            <svg id="hero-panda-svg" viewBox="0 0 36 30" width="128" height="106" shape-rendering="crispEdges" aria-label="Panda pixel sedang mencari informasi di laptop">
+              <!-- Ground / Desk Shadow -->
+              <rect x="3" y="27" width="30" height="2" fill="#090D26" opacity="0.7"/>
+
+              <!-- Panda Character (Exact Reference Silhouette) -->
+              <g id="hero-panda-body">
+                <!-- Stepped Ears -->
+                <g id="hp-ear-l">
+                  <rect x="6" y="2" width="3" height="1" fill="#09090B"/>
+                  <rect x="5" y="3" width="4" height="3" fill="#09090B"/>
+                </g>
+                <g id="hp-ear-r">
+                  <rect x="20" y="2" width="3" height="1" fill="#09090B"/>
+                  <rect x="20" y="3" width="4" height="3" fill="#09090B"/>
+                </g>
+
+                <!-- Head 1px Outline & White Face -->
+                <rect x="9" y="3" width="11" height="1" fill="#09090B"/>
+                <rect x="6" y="4" width="17" height="11" fill="#FFFFFF"/>
+                <rect x="5" y="6" width="1" height="6" fill="#09090B"/>
+                <rect x="23" y="6" width="1" height="6" fill="#09090B"/>
+                <rect x="6" y="5" width="1" height="1" fill="#09090B"/>
+                <rect x="22" y="5" width="1" height="1" fill="#09090B"/>
+                <rect x="6" y="12" width="1" height="1" fill="#09090B"/>
+                <rect x="22" y="12" width="1" height="1" fill="#09090B"/>
+                <rect x="7" y="13" width="2" height="1" fill="#09090B"/>
+                <rect x="20" y="13" width="2" height="1" fill="#09090B"/>
+                <rect x="9" y="14" width="11" height="1" fill="#09090B"/>
+
+                <!-- Slanted Eye Patches -->
+                <rect x="9" y="7" width="2" height="1" fill="#09090B"/>
+                <rect x="8" y="8" width="4" height="3" fill="#09090B"/>
+                <rect x="9" y="11" width="3" height="1" fill="#09090B"/>
+
+                <rect x="18" y="7" width="2" height="1" fill="#09090B"/>
+                <rect x="17" y="8" width="4" height="3" fill="#09090B"/>
+                <rect x="17" y="11" width="3" height="1" fill="#09090B"/>
+
+                <!-- Awake Sparkling Eyes -->
+                <g id="hp-eyes-awake">
+                  <rect x="10" y="10" width="1" height="1" fill="#FFFFFF"/>
+                  <rect x="18" y="10" width="1" height="1" fill="#FFFFFF"/>
+                </g>
+
+                <!-- Sleeping Closed Eyes -->
+                <g id="hp-eyes-sleep" opacity="0">
+                  <rect x="9" y="10" width="3" height="1" fill="#94A3B8"/>
+                  <rect x="17" y="10" width="3" height="1" fill="#94A3B8"/>
+                </g>
+
+                <!-- Pink Blush Cheeks & Small Nose -->
+                <rect x="7" y="12" width="2" height="1" fill="#F48FB1"/>
+                <rect x="20" y="12" width="2" height="1" fill="#F48FB1"/>
+                <rect x="13" y="12" width="3" height="1" fill="#09090B"/>
+
+                <!-- Body & White Belly -->
+                <rect x="6" y="15" width="17" height="3" fill="#09090B"/>
+                <rect x="5" y="17" width="19" height="4" fill="#09090B"/>
+                <rect x="6" y="21" width="17" height="5" fill="#09090B"/>
+                <rect x="9" y="18" width="11" height="6" fill="#FFFFFF"/>
+                <rect x="8" y="20" width="13" height="4" fill="#FFFFFF"/>
+                <rect x="7" y="25" width="4" height="2" fill="#09090B"/>
+                <rect x="18" y="25" width="4" height="2" fill="#09090B"/>
+                <rect x="11" y="25" width="7" height="1" fill="#09090B"/>
+              </g>
+
+              <!-- Typing Paws -->
+              <g id="hp-paw-l">
+                <rect x="16" y="21" width="3" height="2" fill="#18181B"/>
+                <rect x="17" y="21" width="1" height="1" fill="#3F3F46"/>
+              </g>
+              <g id="hp-paw-r">
+                <rect x="20" y="21" width="3" height="2" fill="#18181B"/>
+                <rect x="21" y="21" width="1" height="1" fill="#3F3F46"/>
+              </g>
+
+              <!-- Pixel Laptop in Front Right -->
+              <g id="hero-panda-laptop">
+                <!-- Laptop Screen Back & Glow -->
+                <rect x="24" y="15" width="10" height="8" fill="#1E293B"/>
+                <rect x="25" y="16" width="8" height="6" fill="#0F172A"/>
+                <!-- Screen UI Search Bars -->
+                <rect id="hp-screen-glow" x="25" y="16" width="8" height="6" fill="#38BDF8" opacity="0.22"/>
+                <rect class="hp-screen-bar" x="26" y="17" width="5" height="1" fill="#A5B4FC"/>
+                <rect class="hp-screen-bar" x="26" y="19" width="6" height="1" fill="#38BDF8"/>
+                <rect class="hp-screen-bar" x="26" y="21" width="4" height="1" fill="#F472B6"/>
+                <!-- Laptop Base / Keyboard -->
+                <rect x="18" y="23" width="15" height="2" fill="#475569"/>
+                <rect x="19" y="23" width="6" height="1" fill="#94A3B8"/>
+                <rect x="18" y="25" width="15" height="1" fill="#334155"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 2: CARA KERJA / WORKFLOW CARDS + ANIMATED LINES   -->
+      <!-- ========================================================= -->
+      <section class="how-section line-trigger-scope" aria-labelledby="how-section-heading">
+        <div class="how-header">
+          <p class="how-eyebrow">Cara Kerja Ekosistem</p>
+          <h2 id="how-section-heading" class="how-title" data-split-words data-split-mode="scroll">
+            Dari Menemukan Peluang Hingga Tim Siap Bertanding
+          </h2>
+          <p class="how-subtitle">
+            Empat alur terstruktur yang dirancang untuk menjaga fokus dan mempercepat kolaborasi lintas fakultas.
+          </p>
+        </div>
+
+        <div class="how-flow-wrapper">
+          <!-- Animated SVG Connecting Flow Line across the 4 cards -->
+          <svg class="how-connector-svg" viewBox="0 0 1200 64" preserveAspectRatio="none" aria-hidden="true">
+            <path
+              d="M 90 32 C 260 12, 340 52, 460 32 C 580 12, 640 52, 760 32 C 880 12, 960 52, 1110 32"
+              stroke="rgba(165, 180, 252, 0.14)"
+              stroke-width="2"
+              fill="none"
+            />
+            <path
+              data-draw-line
+              data-line-mode="scroll"
+              data-line-duration="1.6"
+              d="M 90 32 C 260 12, 340 52, 460 32 C 580 12, 640 52, 760 32 C 880 12, 960 52, 1110 32"
+              stroke="url(#flowStrokeGrad)"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              fill="none"
+            />
+            <circle data-line-pulse cx="90" cy="32" r="4.5" fill="#A5B4FC" filter="url(#flowGlow)" />
+            <defs>
+              <linearGradient id="flowStrokeGrad" x1="90" y1="0" x2="1110" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#6366F1" />
+                <stop offset="50%" stop-color="#C084FC" />
+                <stop offset="100%" stop-color="#F472B6" />
+              </linearGradient>
+              <filter id="flowGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+          </svg>
+
+          <div id="how-cards-grid" class="how-cards-grid">
+            <article class="how-card motion-card" data-jump-tab="explore">
+              <div class="how-card-top">
+                <span class="how-step-num">01</span>
+                <div class="how-icon-box" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                </div>
+              </div>
+              <div class="how-card-body">
+                <h3 class="how-card-title">Kurasi Peluang Terpusat</h3>
+                <p class="how-card-desc">
+                  Jelajahi informasi lomba, workshop, dan event kampus lengkap dengan manfaat, format acara, serta daftar pembuka room aktif.
+                </p>
+              </div>
+              <div class="how-card-foot">
+                <span class="how-card-action">Buka Explore <span aria-hidden="true">→</span></span>
+              </div>
+            </article>
+
+            <article class="how-card motion-card" data-jump-tab="rooms">
+              <div class="how-card-top">
+                <span class="how-step-num">02</span>
+                <div class="how-icon-box" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </div>
+              </div>
+              <div class="how-card-body">
+                <h3 class="how-card-title">Competition Team Rooms</h3>
+                <p class="how-card-desc">
+                  Buka ruang pencarian anggota sesuai peran yang dibutuhkan atau ajukan bergabung ke tim lintas universitas dalam satu klik.
+                </p>
+              </div>
+              <div class="how-card-foot">
+                <span class="how-card-action">Lihat Team Rooms <span aria-hidden="true">→</span></span>
+              </div>
+            </article>
+
+            <article class="how-card motion-card" data-jump-tab="match">
+              <div class="how-card-top">
+                <span class="how-step-num">03</span>
+                <div class="how-icon-box" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                    <path d="M12 3v3m0 12v3M3 12h3m12 0h3" />
+                    <circle cx="12" cy="12" r="4" />
+                  </svg>
+                </div>
+              </div>
+              <div class="how-card-body">
+                <h3 class="how-card-title">Smart Teammate Matching</h3>
+                <p class="how-card-desc">
+                  Temukan kandidat partner dengan keahlian pelengkap—mulai dari UI/UX, engineering, hingga business strategy.
+                </p>
+              </div>
+              <div class="how-card-foot">
+                <span class="how-card-action">Coba Smart Match <span aria-hidden="true">→</span></span>
+              </div>
+            </article>
+
+            <article class="how-card motion-card" data-jump-tab="save">
+              <div class="how-card-top">
+                <span class="how-step-num">04</span>
+                <div class="how-icon-box" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15.5 14" />
+                  </svg>
+                </div>
+              </div>
+              <div class="how-card-body">
+                <h3 class="how-card-title">Pantau Sisa Waktu Daftar</h3>
+                <p class="how-card-desc">
+                  Simpan kegiatan favorit ke daftar Save pribadi dan pantau hitung mundur tenggat pendaftaran secara langsung.
+                </p>
+              </div>
+              <div class="how-card-foot">
+                <span class="how-card-action">Pantau Daftar Save <span aria-hidden="true">→</span></span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <span class="footer-brand">SI INFO</span>
+        <span class="footer-copy">Student Information &amp; Collaboration Hub · <a href="ClaudeHolic.html" class="footer-link">by Claude Holic</a></span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 2: DASHBOARD & EXPLORE VIEW                          -->
+  <!-- ========================================================= -->
+  <div id="dashboard-view" class="app-shell hidden">
+    <header class="white-glass-navbar">
+      <div class="navbar-inner">
+        <div class="navbar-left-cluster">
+          <button type="button" id="dash-brand-btn" class="brand-wordmark">SI INFO</button>
+          <a href="ClaudeHolic.html" class="creator-badge creator-badge-sm">by Claude Holic</a>
+        </div>
+
+        <nav class="dash-nav-links" aria-label="Menu Utama">
+          <button type="button" class="dash-nav-btn active" data-tab="explore">Explore</button>
+          <button type="button" class="dash-nav-btn" data-tab="rooms">Team Rooms</button>
+          <button type="button" class="dash-nav-btn" data-tab="friends">
+            Teman <span id="nav-friends-count-pill" class="count-badge">0</span>
+          </button>
+          <button type="button" class="dash-nav-btn" data-tab="match">Smart Match</button>
+          <button type="button" class="dash-nav-btn" data-tab="save">
+            Save <span id="saved-count-pill" class="count-badge">0</span>
+          </button>
+        </nav>
+
+        <div class="navbar-right">
+          <button type="button" id="dash-btn-add-ach" class="btn-add-ach desktop-only-btn hidden" title="Tambah Pencapaian &amp; Minat">+ Pencapaian</button>
+          <button type="button" id="btn-post-info" class="btn-post-info">+ Posting<span class="hide-xs-text"> Info</span></button>
+
+          <!-- Notification Bell & Popover (Shown when logged in) -->
+          <div id="notif-bell-wrap" class="notif-bell-wrap hidden">
+            <button type="button" id="btn-notifications" class="notif-bell-btn" aria-label="Notifikasi" aria-expanded="false" aria-controls="notifications-popover" title="Notifikasi">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+              <span id="notif-unread-badge" class="notif-badge hidden">0</span>
+            </button>
+            <div id="notifications-popover" class="notifications-popover hidden" role="dialog" aria-label="Daftar Notifikasi">
+              <div class="notif-popover-head">
+                <span class="notif-popover-title">Notifikasi</span>
+                <button type="button" id="btn-mark-all-notifs-read" class="btn-mark-all-read">Tandai semua dibaca</button>
+              </div>
+              <div id="notifications-list" class="notifications-list"></div>
+            </div>
+          </div>
+
+          <!-- Shown ONLY when logged out (Guest Explore mode) -->
+          <button type="button" id="btn-nav-login" class="btn-nav-login">Masuk<span class="hide-xs-text"> Google</span></button>
+
+          <!-- Shown ONLY after logged in -->
+          <button type="button" id="btn-profile-icon" class="profile-avatar-btn hidden" title="Profil Mahasiswa" aria-label="Profil Mahasiswa">
+            <span id="nav-avatar-initials">MH</span>
+          </button>
+
+          <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Ganti tema tampilan" title="Beralih ke Light Mode">
+            <svg data-icon-sun width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg data-icon-moon class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </button>
+
+          <button type="button" id="dash-mobile-menu-btn" class="mobile-menu-toggle" aria-expanded="false" aria-controls="dash-mobile-drawer" aria-label="Buka menu navigasi">
+            <span id="dash-mobile-active-label" class="mobile-active-tab-pill">Explore</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Compact Mobile Floating Drawer (Dashboard) -->
+      <div id="dash-mobile-drawer" class="mobile-nav-drawer hidden" aria-label="Menu Navigasi Mobile">
+        <div class="mobile-drawer-links">
+          <button type="button" class="mobile-drawer-link dash-nav-btn active" data-tab="explore">Explore</button>
+          <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="rooms">Team Rooms</button>
+          <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="friends">
+            Teman <span id="mobile-friends-count-pill" class="count-badge">0</span>
+          </button>
+          <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="match">Smart Match</button>
+          <button type="button" class="mobile-drawer-link dash-nav-btn mobile-drawer-link-wide" data-tab="save">
+            Save <span id="mobile-saved-count-pill" class="count-badge">0</span>
+          </button>
+        </div>
+        <div id="dash-mobile-auth-actions" class="mobile-drawer-auth hidden">
+          <button type="button" id="dash-mobile-add-ach-btn" class="mobile-drawer-action">+ Pencapaian &amp; Minat</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Guest Read-Only Banner -->
+    <div id="guest-mode-banner" class="guest-banner hidden">
+      <div class="guest-banner-inner">
+        <span>Kamu sedang berada di <strong>Mode Explore (Hanya Lihat)</strong>. Masuk dengan Google untuk menyimpan info, membuka room, atau mencari rekan tim.</span>
+        <button type="button" id="banner-login-btn" class="btn-banner-login">Masuk dengan Google</button>
+      </div>
+    </div>
+
+    <main class="dashboard-container">
+      <!-- TAB 1: EXPLORE -->
+      <section id="tab-explore" class="tab-section">
+        <div class="section-header-glass">
+          <div>
+            <h2 class="section-title" data-tab-heading>Explore Peluang Mahasiswa</h2>
+            <p class="section-desc">Kurasi Lomba &amp; Kompetisi, Workshop &amp; Seminar, serta Events kampus aktif lengkap dengan pembuka tim.</p>
+          </div>
+          <div class="search-box">
+            <input type="text" id="explore-search" placeholder="Cari nama lomba, seminar, penyelenggara..." />
+          </div>
+        </div>
+
+        <div class="filter-bar" role="tablist" aria-label="Filter Kategori">
+          <button type="button" class="filter-chip active" data-cat="Semua">Semua Kategori</button>
+          <button type="button" class="filter-chip" data-cat="Lomba & Kompetisi">Lomba &amp; Kompetisi</button>
+          <button type="button" class="filter-chip" data-cat="Workshop & Seminar">Workshop &amp; Seminar</button>
+          <button type="button" class="filter-chip" data-cat="Events">Events</button>
+        </div>
+
+        <div id="opportunities-grid" class="cards-grid"></div>
+      </section>
+
+      <!-- TAB 2: TEAM ROOMS -->
+      <section id="tab-rooms" class="tab-section hidden">
+        <div class="section-header-glass">
+          <div>
+            <h2 class="section-title" data-tab-heading>Competition Team Rooms</h2>
+            <p class="section-desc">Daftar Team Room yang sudah disetujui untuk akunmu atau room yang kamu pimpin.</p>
+          </div>
+          <button type="button" id="btn-create-room-top" class="btn-primary-indigo">+ Buat Team Room</button>
+        </div>
+        <div id="invites-incoming-section" class="invites-section-card hidden">
+          <div class="invites-section-head">
+            <div>
+              <h3 class="invites-section-title">Undangan Masuk ke Team Room</h3>
+              <p class="invites-section-sub">Terima atau tolak undangan bergabung dari ketua tim lain.</p>
+            </div>
+            <span id="incoming-invites-count" class="count-badge">0</span>
+          </div>
+          <div id="incoming-invites-list" class="invites-list"></div>
+        </div>
+        <div id="rooms-grid" class="cards-grid"></div>
+      </section>
+
+      <!-- TAB 3: TEMAN (CARI TEMAN BARU & DAFTAR TEMAN) -->
+      <section id="tab-friends" class="tab-section hidden" aria-label="Halaman Teman dan Jaringan">
+        <div class="section-header-glass">
+          <div>
+            <h2 class="section-title" data-tab-heading>Teman &amp; Jaringan Mahasiswa</h2>
+            <p class="section-desc">Kelola daftar teman yang sudah terhubung dan cari rekan mahasiswa baru dari berbagai kampus untuk berkolaborasi.</p>
+          </div>
+          <div class="friends-header-stats">
+            <span class="opp-detail-slot-pill">Teman Terhubung: <strong id="friends-page-total-count">0</strong></span>
+          </div>
+        </div>
+
+        <div id="friend-requests-incoming-section" class="invites-section-card hidden">
+          <div class="invites-section-head">
+            <div>
+              <h3 class="invites-section-title">Permintaan Pertemanan Masuk</h3>
+              <p class="invites-section-sub">Terima atau tolak permintaan koneksi dari mahasiswa lain.</p>
+            </div>
+            <span id="incoming-friend-requests-count" class="count-badge">0</span>
+          </div>
+          <div id="incoming-friend-requests-list" class="invites-list"></div>
+        </div>
+
+        <div class="friends-two-col-grid">
+          <div class="friends-panel-card">
+            <div class="friends-panel-card-head">
+              <div>
+                <h3 class="friends-panel-title">Daftar Teman Saya</h3>
+                <p class="friends-panel-sub">Kirim pesan langsung atau kelola koneksi timmu.</p>
+              </div>
+              <span id="friends-page-my-badge" class="count-badge">0</span>
+            </div>
+            <div class="search-box friends-search-wrap">
+              <input type="text" id="friends-page-my-search" placeholder="Cari teman berdasarkan nama, kampus, atau role..." />
+            </div>
+            <div id="friends-page-my-list" class="friends-panel-list"></div>
+          </div>
+
+          <div class="friends-panel-card">
+            <div class="friends-panel-card-head">
+              <div>
+                <h3 class="friends-panel-title">Cari Teman Baru</h3>
+                <p class="friends-panel-sub">Temukan mahasiswa terdaftar, pembuka room, dan kandidat Smart Match.</p>
+              </div>
+            </div>
+            <div class="search-box friends-search-wrap">
+              <input type="text" id="friends-page-find-search" placeholder="Cari nama, email, jurusan, atau keahlian..." />
+            </div>
+            <div id="friends-page-find-list" class="friends-panel-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SMART MATCH -->
+      <section id="tab-match" class="tab-section hidden">
+        <div class="section-header-glass">
+          <div>
+            <h2 class="section-title" data-tab-heading>Smart Teammate Matching</h2>
+            <p class="section-desc">Rekomendasi rekan tim berdasarkan kecocokan keahlian pelengkap dan minat kategori yang sama.</p>
+          </div>
+        </div>
+        <div id="match-invites-incoming-section" class="invites-section-card hidden">
+          <div class="invites-section-head">
+            <div>
+              <h3 class="invites-section-title">Ajakan Kolaborasi Smart Match Masuk</h3>
+              <p class="invites-section-sub">Tanggapi ajakan kolaborasi dari mahasiswa yang cocok dengan profilmu.</p>
+            </div>
+            <span id="incoming-match-invites-count" class="count-badge">0</span>
+          </div>
+          <div id="incoming-match-invites-list" class="invites-list"></div>
+        </div>
+        <div id="match-grid" class="cards-grid"></div>
+      </section>
+
+      <!-- TAB 5: SAVE -->
+      <section id="tab-save" class="tab-section hidden">
+        <div class="section-header-glass">
+          <div>
+            <h2 class="section-title" data-tab-heading>Info Tersimpan (Save)</h2>
+            <p class="section-desc">Daftar peluang yang kamu simpan lengkap dengan penghitung waktu mundur pendaftaran.</p>
+          </div>
+        </div>
+        <div id="saved-grid" class="cards-grid"></div>
+      </section>
+
+      <!-- TAB 6: PROFIL (Hanya saat sudah login) -->
+      <section id="tab-profile" class="tab-section hidden">
+        <div id="profile-card-container" class="profile-wrapper"></div>
+      </section>
+
+      <!-- TAB 7: DETAIL PAGE INFO LOMBA + ROOM + PINNED LOMBA LAINNYA -->
+      <section id="tab-opp-detail" class="tab-section hidden" aria-label="Halaman Detail Info Lomba">
+        <div id="opp-detail-page-container" class="opp-detail-page-shell"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <span class="footer-brand">SI INFO</span>
+        <span class="footer-copy">Student Information &amp; Collaboration Hub · <a href="ClaudeHolic.html" class="footer-link">by Claude Holic</a></span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: LOGIN GOOGLE (Email & Password saja)             -->
+  <!-- ========================================================= -->
+  <div id="modal-google-login" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <button type="button" class="modal-close" data-close-modal="modal-google-login" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">SI INFO</span>
+        <span class="creator-badge creator-badge-sm">by Claude Holic</span>
+      </div>
+      <h3 class="modal-title">Masuk dengan Google</h3>
+      <p id="login-modal-reason" class="modal-subtitle">Gunakan akun Google aktifmu untuk mengakses seluruh fitur kolaborasi.</p>
+
+      <!-- Google Identity Services (OAuth 2.0 Sign-In) -->
+      <div id="google-signin-section" class="google-auth-box">
+        <div id="google-signin-btn" class="google-signin-slot"></div>
+        <div id="google-auth-setup-note" class="google-setup-note hidden">
+          <strong>Google OAuth belum aktif:</strong> Isi <code>GOOGLE_CLIENT_ID</code> di file <code>.env</code> lalu restart server Django agar tombol Login Google resmi muncul di sini.
+        </div>
+        <p id="google-auth-error" class="error-text hidden"></p>
+      </div>
+
+      <div class="auth-divider">
+        <span>atau masuk dengan email &amp; kata sandi</span>
+      </div>
+
+      <form id="form-google-login" class="modal-form">
+        <label class="form-label">
+          <span>Email Akun</span>
+          <input type="email" id="login-email" required placeholder="nama@kampus.ac.id atau @gmail.com" />
+        </label>
+        <label class="form-label">
+          <span>Kata Sandi</span>
+          <input type="password" id="login-password" required minlength="6" placeholder="Masukkan kata sandi" />
+        </label>
+        <p id="login-error-msg" class="error-text hidden"></p>
+        <button type="submit" class="btn-primary-indigo btn-full">Masuk / Daftar</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: ONBOARDING DATA AKADEMIK KAMPUS                  -->
+  <!-- ========================================================= -->
+  <div id="modal-onboarding" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true">
+    <div class="modal-card modal-md">
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">SI INFO</span>
+        <span class="creator-badge creator-badge-sm">Identitas Akademik</span>
+      </div>
+      <h3 class="modal-title">Lengkapi Profil Mahasiswa</h3>
+      <p class="modal-subtitle">Data ini ditampilkan saat kamu membuka Team Room atau mencocokkan rekan tim.</p>
+
+      <form id="form-onboarding" class="modal-form">
+        <div class="form-row-2">
+          <label class="form-label">
+            <span>Nama Lengkap</span>
+            <input type="text" id="ob-name" required placeholder="Contoh: Raka Pratama" />
+          </label>
+          <label class="form-label">
+            <span>Universitas / Kampus</span>
+            <input type="text" id="ob-univ" required placeholder="Contoh: Universitas Indonesia" />
+          </label>
+        </div>
+
+        <div class="form-row-2">
+          <label class="form-label">
+            <span>Fakultas / Jurusan</span>
+            <input type="text" id="ob-major" required placeholder="Contoh: Ilmu Komputer" />
+          </label>
+          <label class="form-label">
+            <span>Angkatan</span>
+            <select id="ob-batch">
+              <option value="2025">2025</option>
+              <option value="2024" selected>2024</option>
+              <option value="2023">2023</option>
+              <option value="2022">2022</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-label">
+          <span>Minat Kategori Utama</span>
+          <div class="checkbox-pills">
+            <label class="pill-check"><input type="checkbox" name="ob-interest" value="Lomba & Kompetisi" checked /> Lomba &amp; Kompetisi</label>
+            <label class="pill-check"><input type="checkbox" name="ob-interest" value="Workshop & Seminar" checked /> Workshop &amp; Seminar</label>
+            <label class="pill-check"><input type="checkbox" name="ob-interest" value="Events" /> Events</label>
+          </div>
+        </div>
+
+        <label class="form-label">
+          <span>Keahlian / Role Tim (pisahkan dengan koma)</span>
+          <input type="text" id="ob-skills" required value="UI/UX Design, Frontend React, Pitching" placeholder="UI/UX Design, Data Science, Business Analyst" />
+        </label>
+
+        <label class="form-label">
+          <span>Pencapaian / Achievement Awal (opsional, pisahkan koma)</span>
+          <input type="text" id="ob-achievements" placeholder="Contoh: Finalis GEMASTIK XVII, Juara 1 Hackathon UI" />
+        </label>
+
+        <button type="submit" class="btn-primary-indigo btn-full">Simpan &amp; Masuk ke SI INFO</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: POSTING INFO BARU                                -->
+  <!-- ========================================================= -->
+  <div id="modal-post-info" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="modal-post-info" aria-label="Tutup">&times;</button>
+      <h3 class="modal-title">Posting Informasi Kegiatan Baru</h3>
+      <p class="modal-subtitle">Bagikan informasi Lomba &amp; Kompetisi, Workshop &amp; Seminar, atau Events untuk mahasiswa.</p>
+
+      <form id="form-post-info" class="modal-form">
+        <label class="form-label">
+          <span>Judul Kegiatan</span>
+          <input type="text" id="post-title" required placeholder="Contoh: GEMASTIK XVIII — Divisi Pengembangan Perangkat Lunak" />
+        </label>
+
+        <div class="form-row-2">
+          <label class="form-label">
+            <span>Kategori</span>
+            <select id="post-category" required>
+              <option value="Lomba & Kompetisi">Lomba &amp; Kompetisi</option>
+              <option value="Workshop & Seminar">Workshop &amp; Seminar</option>
+              <option value="Events">Events</option>
+            </select>
+          </label>
+          <label class="form-label">
+            <span>Penyelenggara</span>
+            <input type="text" id="post-organizer" required placeholder="Contoh: Kemendikbudristek / BEM UI" />
+          </label>
+        </div>
+
+        <div class="form-row-2">
+          <label class="form-label">
+            <span>Tenggat Pendaftaran (Hari dari sekarang)</span>
+            <input type="number" id="post-days" min="1" max="120" value="7" required />
+          </label>
+          <label class="form-label">
+            <span>Format &amp; Biaya</span>
+            <input type="text" id="post-format" required value="Hybrid • Gratis" placeholder="Online / Offline • Gratis" />
+          </label>
+        </div>
+
+        <label class="form-label">
+          <span>Apa yang didapat (pisahkan dengan koma)</span>
+          <input type="text" id="post-benefits" required value="Sertifikat Nasional, Uang Pembinaan Rp 15 Juta, Mentoring Industri" />
+        </label>
+
+        <label class="form-label">
+          <span>Link Pendaftaran (Opsional)</span>
+          <input type="url" id="post-registration-url" placeholder="https://contoh-pendaftaran.com/daftar" />
+        </label>
+
+        <button type="submit" class="btn-primary-indigo btn-full">Publikasikan ke Explore</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 4: BUKA TEAM ROOM / DETAIL PEMBUKA ROOM             -->
+  <!-- ========================================================= -->
+  <div id="modal-room-detail" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="modal-room-detail" aria-label="Tutup">&times;</button>
+      <div id="room-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 5: TAMBAH ACHIEVEMENT & MINAT (AKSES DI MANA SAJA)  -->
+  <!-- ========================================================= -->
+  <div id="modal-add-ach-int" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="modal-ach-int-title">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="modal-add-ach-int" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">SI INFO</span>
+        <span class="creator-badge creator-badge-sm">Portofolio Mahasiswa</span>
+      </div>
+      <h3 id="modal-ach-int-title" class="modal-title">Tambah Achievement &amp; Minat</h3>
+      <p class="modal-subtitle">Perbarui pencapaian maupun topik yang kamu minati kapan saja untuk memaksimalkan Smart Matching.</p>
+
+      <div class="quick-tabs-row" role="tablist">
+        <button type="button" class="quick-tab-btn active" data-ach-tab="achievement">+ Achievement</button>
+        <button type="button" class="quick-tab-btn" data-ach-tab="interest">+ Minat / Interest</button>
+      </div>
+
+      <!-- Panel 1: Tambah Achievement -->
+      <form id="form-add-achievement" class="modal-form">
+        <label class="form-label">
+          <span>Judul Pencapaian / Penghargaan</span>
+          <input type="text" id="ach-title-input" required placeholder="Contoh: Juara 1 UI/UX Compfest XVII" />
+        </label>
+        <label class="form-label">
+          <span>Penyelenggara / Tahun (Opsional)</span>
+          <input type="text" id="ach-meta-input" placeholder="Contoh: Fasilkom UI • 2025" />
+        </label>
+        <div class="form-label">
+          <span>Sertifikat (Opsional — Gambar / PDF / Tautan)</span>
+          <div class="ach-cert-upload-row">
+            <label for="ach-cert-file-input" class="ach-cert-upload-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>Upload Gambar / PDF</span>
+              <input type="file" id="ach-cert-file-input" accept="image/*,.pdf" class="hidden" />
+            </label>
+            <span id="ach-cert-file-chip" class="ach-cert-chip hidden">
+              <span id="ach-cert-file-name">sertifikat.png</span>
+              <button type="button" id="ach-cert-file-clear" class="ach-cert-chip-clear" aria-label="Hapus file sertifikat">&times;</button>
+            </span>
+          </div>
+          <input type="url" id="ach-cert-url-input" placeholder="Atau tempel tautan sertifikat (https://...)" />
+        </div>
+        <button type="submit" class="btn-primary-indigo btn-full">Simpan Achievement</button>
+
+        <div class="quick-existing-wrap">
+          <p class="benefits-label">Pencapaian Tersimpan (<span id="ach-modal-count">0</span>)</p>
+          <div id="ach-modal-list" class="ach-list"></div>
+        </div>
+      </form>
+
+      <!-- Panel 2: Tambah Interest -->
+      <form id="form-add-interest" class="modal-form hidden">
+        <div class="form-label">
+          <span>Pilih Cepat Topik Minat</span>
+          <div id="quick-interest-picks" class="checkbox-pills">
+            <button type="button" class="pill-pick-btn" data-pick-interest="Lomba &amp; Kompetisi">+ Lomba &amp; Kompetisi</button>
+            <button type="button" class="pill-pick-btn" data-pick-interest="Workshop &amp; Seminar">+ Workshop &amp; Seminar</button>
+            <button type="button" class="pill-pick-btn" data-pick-interest="Events">+ Events</button>
+            <button type="button" class="pill-pick-btn" data-pick-interest="UI/UX Design">+ UI/UX Design</button>
+            <button type="button" class="pill-pick-btn" data-pick-interest="AI &amp; Data Science">+ AI &amp; Data Science</button>
+            <button type="button" class="pill-pick-btn" data-pick-interest="Business Case">+ Business Case</button>
+            <button type="button" class="pill-pick-btn" data-pick-interest="Software Engineering">+ Software Engineering</button>
+          </div>
+        </div>
+
+        <label class="form-label">
+          <span>Atau Tambah Minat Kustom</span>
+          <div class="inline-input-row">
+            <input type="text" id="int-custom-input" placeholder="Contoh: Product Management, FinTech, Robotics" />
+            <button type="submit" class="btn-primary-indigo">Tambah</button>
+          </div>
+        </label>
+
+        <div class="quick-existing-wrap">
+          <p class="benefits-label">Minat &amp; Ketertarikan Saat Ini (<span id="int-modal-count">0</span>)</p>
+          <div id="int-modal-list" class="skills-wrap"></div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 6: TEAM ROOM CHAT & DIRECT FRIEND CHAT              -->
+  <!-- ========================================================= -->
+  <div id="modal-team-chat" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="chat-modal-title">
+    <div class="modal-card modal-md chat-modal-card">
+      <button type="button" class="modal-close" data-close-modal="modal-team-chat" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word" id="chat-modal-badge">Group Room Chat</span>
+        <span class="creator-badge creator-badge-sm" id="chat-modal-subbadge">Real-Time Sync</span>
+      </div>
+      <h3 id="chat-modal-title" class="modal-title">Diskusi Tim</h3>
+      <p id="chat-modal-subtitle" class="modal-subtitle">Koordinasi strategi, peran, dan tenggat bersama anggota tim.</p>
+
+      <!-- Leader Lock / Unlock Banner & Quick Invite (Shown on Room Chat) -->
+      <div id="chat-lock-banner" class="chat-lock-banner hidden">
+        <div class="chat-lock-info">
+          <span id="chat-lock-icon" class="chat-lock-icon" aria-hidden="true"></span>
+          <div>
+            <p id="chat-lock-title" class="chat-lock-title">Fitur Chat Dikunci oleh Ketua Tim</p>
+            <p id="chat-lock-desc" class="chat-lock-desc">Pesan baru baru bisa dikirim setelah Ketua membuka fitur chat.</p>
+          </div>
+        </div>
+        <div class="chat-lock-actions">
+          <button type="button" id="btn-chat-invite-friends" class="btn-friend-mini hidden">+ Invite Teman</button>
+          <button type="button" id="btn-toggle-room-chat" class="btn-chat-lock-toggle hidden">Buka Chat</button>
+        </div>
+      </div>
+
+      <div id="chat-messages-box" class="chat-messages-box" aria-live="polite"></div>
+
+      <p id="chat-composer-error" class="chat-composer-error hidden" role="alert"></p>
+
+      <form id="form-send-chat" class="chat-composer-form" novalidate>
+        <input type="text" id="chat-message-input" placeholder="Tulis pesan untuk tim..." autocomplete="off" />
+        <button type="submit" id="chat-send-btn" class="btn-primary-indigo">Kirim</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 7: CONNECTIONS / TEMAN SAYA & CARI TEMAN            -->
+  <!-- ========================================================= -->
+  <div id="modal-friends" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="friends-modal-title">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="modal-friends" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">CONNECTIONS</span>
+        <span class="creator-badge creator-badge-sm">Jaringan Mahasiswa</span>
+      </div>
+      <h3 id="friends-modal-title" class="modal-title">Connections &amp; Teman Kampus</h3>
+      <p class="modal-subtitle">Cari teman yang sudah terhubung atau tambahkan mahasiswa baru dari berbagai kampus agar mudah diajak masuk Team Room.</p>
+
+      <div class="quick-tabs-row" role="tablist">
+        <button type="button" class="quick-tab-btn active" data-friends-tab="my-friends">Connections (<span id="my-friends-tab-count">0</span>)</button>
+        <button type="button" class="quick-tab-btn" data-friends-tab="find-friends">+ Cari &amp; Add Friend</button>
+      </div>
+
+      <div id="panel-my-friends">
+        <div class="search-box" style="margin-bottom:0.85rem;">
+          <input type="text" id="my-friends-search" style="width:100%;" placeholder="Cari connections berdasarkan nama, kampus, atau role..." />
+        </div>
+        <div id="my-friends-list" class="friends-panel-list"></div>
+      </div>
+
+      <div id="panel-find-friends" class="hidden">
+        <div class="search-box" style="margin-bottom:0.85rem;">
+          <input type="text" id="find-friends-search" style="width:100%;" placeholder="Cari mahasiswa lintas kampus berdasarkan nama, jurusan, atau keahlian..." />
+        </div>
+        <div id="find-friends-list" class="friends-panel-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 8: PREVIEW SERTIFIKAT ACHIEVEMENT                   -->
+  <!-- ========================================================= -->
+  <div id="modal-cert-preview" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="cert-preview-title">
+    <div class="modal-card modal-md cert-preview-modal-card">
+      <button type="button" class="modal-close" data-close-modal="modal-cert-preview" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">SERTIFIKAT</span>
+        <span class="creator-badge creator-badge-sm">Portofolio Profil</span>
+      </div>
+      <h3 id="cert-preview-title" class="modal-title">Sertifikat Achievement</h3>
+      <p id="cert-preview-meta" class="modal-subtitle"></p>
+      <div id="cert-preview-stage" class="cert-preview-stage"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 9: WAJIB MASUKKAN COVER LETTER SEBELUM JOIN TIM     -->
+  <!-- ========================================================= -->
+  <div id="modal-join-letter" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="join-letter-title">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="modal-join-letter" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">REQUEST TO JOIN</span>
+        <span class="creator-badge creator-badge-sm">Wajib Cover Letter</span>
+      </div>
+      <h3 id="join-letter-title" class="modal-title">Tulis Letter Perkenalan Tim</h3>
+      <p class="modal-subtitle">Sebelum bergabung, ceritakan secara singkat keahlian dan kontribusi yang bisa kamu bawa ke tim ini.</p>
+
+      <div id="join-letter-target-box" class="join-letter-target-box"></div>
+
+      <form id="form-join-letter" class="modal-form">
+        <label class="form-label">
+          <span>Role yang Ingin Kamu Isi</span>
+          <input type="text" id="join-letter-role" required placeholder="Contoh: UI/UX Designer, Backend Engineer, Pitch Deck" />
+          <div id="join-letter-role-picks" class="checkbox-pills" style="margin-top:0.35rem;"></div>
+        </label>
+
+        <label class="form-label">
+          <span>Cover Letter / Surat Perkenalan (Min. 10 Karakter)</span>
+          <textarea id="join-letter-text" rows="4" required minlength="10" maxlength="500" placeholder="Halo! Saya [Nama] dari [Kampus/Jurusan]. Saya tertarik mengisi role ... karena berpengalaman di ..."></textarea>
+          <span id="join-letter-counter" class="join-letter-counter">0 / min. 10 karakter</span>
+        </label>
+
+        <p id="join-letter-error" class="error-text hidden"></p>
+        <button type="submit" class="btn-primary-indigo btn-full">Kirim Letter &amp; Request to Join</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 10: INVITE TEMAN / CONNECTIONS KE TEAM ROOM         -->
+  <!-- ========================================================= -->
+  <div id="modal-invite-friends" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="invite-friends-title">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="modal-invite-friends" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">INVITE CONNECTIONS</span>
+        <span class="creator-badge creator-badge-sm">Undang ke Team Room</span>
+      </div>
+      <h3 id="invite-friends-title" class="modal-title">Undang Teman ke Tim</h3>
+      <p id="invite-friends-subtitle" class="modal-subtitle">Cari daftar teman (Connections) yang ingin kamu undang bergabung ke room dan Group Room Chat.</p>
+
+      <div class="search-box" style="margin-bottom:0.85rem;">
+        <input type="text" id="invite-friends-search" style="width:100%;" placeholder="Search friends / connections (nama, kampus, keahlian)..." />
+      </div>
+
+      <div id="invite-friends-list" class="friends-panel-list"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 11: EDIT TEAM ROOM (KHUSUS KETUA ROOM)              -->
+  <!-- ========================================================= -->
+  <div id="modal-edit-room" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="edit-room-modal-title">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="modal-edit-room" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">KELOLA ROOM</span>
+        <span class="creator-badge creator-badge-sm">Ketua Tim</span>
+      </div>
+      <h3 id="edit-room-modal-title" class="modal-title">Edit Team Room</h3>
+      <p class="modal-subtitle">Perbarui informasi tim, role yang dibutuhkan, kapasitas slot, atau status room.</p>
+
+      <form id="form-edit-room" class="modal-form">
+        <input type="hidden" id="edit-room-id" />
+        <label class="form-label">
+          <span>Nama Tim / Room</span>
+          <input type="text" id="edit-room-name" required placeholder="Contoh: Tim Garuda UX & AI" />
+        </label>
+        <label class="form-label">
+          <span>Role yang Dibutuhkan (pisahkan koma)</span>
+          <input type="text" id="edit-room-roles" required placeholder="UI/UX Designer, Backend Developer" />
+        </label>
+        <div class="form-row-2">
+          <label class="form-label">
+            <span>Total Kapasitas Slot</span>
+            <input type="number" id="edit-room-slots" min="2" max="15" required />
+          </label>
+          <label class="form-label">
+            <span>Status Room</span>
+            <select id="edit-room-status">
+              <option value="open">Terbuka (Open)</option>
+              <option value="closed">Ditutup (Closed)</option>
+            </select>
+          </label>
+        </div>
+        <label class="form-label">
+          <span>Bio / Deskripsi Tim</span>
+          <textarea id="edit-room-bio" rows="3" required></textarea>
+        </label>
+        <p id="edit-room-error" class="error-text hidden"></p>
+        <button type="submit" class="btn-primary-indigo btn-full">Simpan Perubahan Room</button>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- Hidden file picker for attaching certificate to existing profile achievement -->
+  <input type="file" id="profile-attach-cert-input" accept="image/*,.pdf" class="hidden" />
+
+  <!-- Hidden file picker for profile avatar photo -->
+  <input type="file" id="profile-photo-file-input" accept="image/*" class="hidden" />
+
+  <!-- Floating Hover Pop-out: Pembuka Room (Khusus User Login) -->
+  <div id="room-hover-popout" class="room-hover-popout hidden" role="tooltip" aria-hidden="true"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="toast-box hidden" role="status"></div>
+
+  <script src="/vendor/lenis/lenis.min.js"></script>
+  <script src="/vendor/gsap/gsap.min.js"></script>
+  <script src="/vendor/gsap/ScrollTrigger.min.js"></script>
+  <script>
+    if (typeof window.Lenis === "undefined") {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"><\/script>');
+    }
+    if (typeof window.gsap === "undefined") {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"><\/script>');
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"><\/script>');
+    }
+  </script>
+  <script src="motion.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

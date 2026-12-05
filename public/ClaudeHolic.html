@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ClaudeHolic — Tim kreator di balik platform kolaborasi mahasiswa SINFO. Universitas Indonesia." />
+  <title>ClaudeHolic — Di Balik SINFO.</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/vendor/lenis/lenis.css" />
+
+  <script src="theme.js"></script>
+
+  <!-- Tailwind CSS CDN & Konfigurasi Tema -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html, body {
+      min-height: 100vh;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: linear-gradient(155deg, #070b24 0%, #12164a 38%, #221659 72%, #35165a 100%);
+      background-attachment: fixed;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.4s ease;
+    }
+
+    html.light,
+    html.light body {
+      background: linear-gradient(155deg, #e3ebff 0%, #d8e2ff 38%, #e7daff 72%, #f5d8f4 100%);
+    }
+
+    .word-mask {
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: bottom;
+      padding-bottom: 0.06em;
+      margin-bottom: -0.06em;
+    }
+    .word-token {
+      display: inline-block;
+      will-change: transform, opacity;
+    }
+
+    .pixel-star {
+      position: absolute;
+      background: #ffffff;
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+      animation: pixelTwinkle var(--dur, 3s) ease-in-out infinite alternate;
+      animation-delay: var(--delay, 0s);
+    }
+    .pixel-star.cross::before,
+    .pixel-star.cross::after {
+      content: "";
+      position: absolute;
+      background: #ffffff;
+    }
+    .pixel-star.cross::before { width: 300%; height: 100%; left: -100%; top: 0; }
+    .pixel-star.cross::after { width: 100%; height: 300%; left: 0; top: -100%; }
+
+    html.light .pixel-star,
+    html.light .pixel-star.cross::before,
+    html.light .pixel-star.cross::after {
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 0 8px rgba(99, 102, 241, 0.62), 0 0 2px rgba(79, 70, 229, 0.78);
+    }
+
+    .ch-grid-overlay {
+      background-image: linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 52px 52px;
+    }
+
+    html.light .ch-grid-overlay {
+      background-image: linear-gradient(to right, rgba(79,70,229,0.072) 1px, transparent 1px), linear-gradient(to bottom, rgba(79,70,229,0.072) 1px, transparent 1px);
+    }
+
+    @keyframes pixelTwinkle {
+      0% { opacity: 0.25; transform: scale(0.85); }
+      100% { opacity: 0.95; transform: scale(1.12); }
+    }
+
+    /* Cursor-proximity spotlight & glowing border aura */
+    .motion-card {
+      --mx: 50%;
+      --my: 30%;
+      --prox: 0;
+      position: relative;
+      overflow: hidden;
+      will-change: transform;
+    }
+    .motion-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        340px circle at var(--mx) var(--my),
+        rgba(165, 180, 252, calc(0.18 * var(--prox))),
+        rgba(192, 132, 252, calc(0.08 * var(--prox))) 40%,
+        transparent 72%
+      );
+      pointer-events: none;
+      z-index: 0;
+    }
+    .motion-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: radial-gradient(
+        260px circle at var(--mx) var(--my),
+        rgba(199, 210, 254, calc(0.75 * var(--prox))),
+        rgba(255, 255, 255, 0.08) 65%
+      );
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+      z-index: 1;
+    }
+    html.light .motion-card::before {
+      background: radial-gradient(
+        340px circle at var(--mx) var(--my),
+        rgba(99, 102, 241, calc(0.11 * var(--prox))),
+        rgba(168, 85, 247, calc(0.05 * var(--prox))) 40%,
+        transparent 72%
+      );
+    }
+    html.light .motion-card::after {
+      background: radial-gradient(
+        260px circle at var(--mx) var(--my),
+        rgba(99, 102, 241, calc(0.42 * var(--prox))),
+        rgba(79, 70, 229, 0.06) 65%
+      );
+    }
+    .motion-card > * {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Side Bamboo-Climbing Pixel Panda (Slim, Translucent Background) */
+    .ch-bamboo-track-stalk {
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(5, 150, 105, 0.56) 0px,
+        rgba(5, 150, 105, 0.56) 40px,
+        rgba(6, 78, 59, 0.52) 40px,
+        rgba(6, 78, 59, 0.52) 43px,
+        rgba(110, 231, 183, 0.52) 43px,
+        rgba(110, 231, 183, 0.52) 45px
+      );
+      box-shadow:
+        inset 1.5px 0 0 rgba(167, 243, 208, 0.35),
+        inset -1.5px 0 0 rgba(6, 78, 59, 0.3),
+        0 0 12px rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(6, 78, 59, 0.42);
+    }
+    html.light .ch-bamboo-track-stalk {
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(16, 185, 129, 0.48) 0px,
+        rgba(16, 185, 129, 0.48) 40px,
+        rgba(6, 95, 70, 0.4) 40px,
+        rgba(6, 95, 70, 0.4) 43px,
+        rgba(167, 243, 208, 0.55) 43px,
+        rgba(167, 243, 208, 0.55) 45px
+      );
+      box-shadow:
+        inset 1.5px 0 0 rgba(209, 250, 229, 0.5),
+        0 2px 10px rgba(5, 150, 105, 0.12);
+      border-color: rgba(6, 95, 70, 0.3);
+    }
+
+    .ch-bamboo-bubble {
+      position: relative;
+      background: rgba(15, 23, 54, 0.42);
+      color: rgba(248, 250, 252, 0.9);
+      border: 1px solid rgba(165, 180, 252, 0.24);
+      box-shadow: 0 4px 12px rgba(4, 7, 26, 0.16);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .ch-bamboo-bubble::after {
+      content: "";
+      position: absolute;
+      right: -4px;
+      top: 50%;
+      transform: translateY(-50%) rotate(45deg);
+      width: 7px;
+      height: 7px;
+      background: rgba(15, 23, 54, 0.44);
+      border-top: 1px solid rgba(165, 180, 252, 0.24);
+      border-right: 1px solid rgba(165, 180, 252, 0.24);
+    }
+    html.light .ch-bamboo-bubble {
+      background: rgba(255, 255, 255, 0.48);
+      color: rgba(30, 27, 75, 0.85);
+      border-color: rgba(99, 102, 241, 0.22);
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.08);
+    }
+    html.light .ch-bamboo-bubble::after {
+      background: rgba(255, 255, 255, 0.52);
+      border-top-color: rgba(99, 102, 241, 0.22);
+      border-right-color: rgba(99, 102, 241, 0.22);
+    }
+
+    @keyframes chLeafFlutter {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(6deg); }
+    }
+    .ch-bamboo-leaf {
+      transform-origin: center left;
+      animation: chLeafFlutter 3.6s ease-in-out infinite;
+    }
+    .ch-bamboo-leaf.alt {
+      transform-origin: center right;
+      animation-delay: -1.8s;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ch-bamboo-leaf {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-900 dark:text-slate-50 antialiased selection:bg-indigo-400 selection:text-slate-950">
+
+  <!-- Celestial Starry Backdrop -->
+  <div id="starfield-layer" class="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true"></div>
+  <div class="ch-grid-overlay fixed inset-0 pointer-events-none z-0 opacity-60 dark:opacity-40" aria-hidden="true"></div>
+  <div class="fixed -top-40 left-[18%] w-[620px] h-[420px] rounded-full bg-indigo-400/25 dark:bg-indigo-500/20 blur-3xl pointer-events-none z-0" aria-hidden="true"></div>
+  <div class="fixed -bottom-36 right-[6%] w-[640px] h-[440px] rounded-full bg-fuchsia-400/22 dark:bg-fuchsia-500/15 blur-3xl pointer-events-none z-0" aria-hidden="true"></div>
+
+  <!-- Minimal Editorial Frosted Topbar (Distinct from SI INFO) -->
+  <header class="sticky top-2.5 sm:top-3.5 z-40 max-w-5xl w-[calc(100%-1rem)] sm:w-[calc(100%-2rem)] mx-auto mt-2.5 sm:mt-3.5 rounded-2xl overflow-hidden bg-white/75 dark:bg-[#0d1230]/75 backdrop-blur-xl border border-indigo-200/65 dark:border-white/15 shadow-[0_8px_24px_rgba(79,70,229,0.08)] dark:shadow-[0_10px_28px_rgba(4,7,26,0.42)]">
+    <div class="relative z-10 px-3 sm:px-5 h-11 sm:h-[52px] flex items-center justify-between gap-2 sm:gap-4">
+      <!-- Kiri: Back + Brand -->
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
+        <a
+          href="index.html"
+          aria-label="Kembali ke SI INFO"
+          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/5 hover:bg-slate-900/10 dark:bg-white/10 dark:hover:bg-white/20 text-slate-800 dark:text-white text-xs font-semibold whitespace-nowrap shrink-0 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
+          <span aria-hidden="true">←</span>
+          <span>Back</span>
+        </a>
+
+        <span class="w-px h-4 bg-indigo-300/60 dark:bg-white/20 shrink-0" aria-hidden="true"></span>
+
+        <span class="inline-flex items-center gap-1.5 font-display font-bold text-xs sm:text-sm tracking-tight whitespace-nowrap shrink-0 text-slate-900 dark:text-white">
+          <svg class="w-3 h-3 text-indigo-600 dark:text-indigo-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 14.6 9.4 22 12 14.6 14.6 12 22 9.4 14.6 2 12 9.4 9.4"/></svg>
+          <span>ClaudeHolic</span>
+        </span>
+      </div>
+
+      <!-- Tengah: Navigasi Sederhana (Desktop) -->
+      <nav aria-label="Navigasi Bagian ClaudeHolic" class="hidden md:flex items-center gap-7 text-xs font-medium text-slate-500 dark:text-indigo-100/75 whitespace-nowrap">
+        <a href="#tentang-sinfo" class="hover:text-indigo-600 dark:hover:text-white transition whitespace-nowrap shrink-0">Tentang</a>
+        <a href="#fitur-unggulan" class="hover:text-indigo-600 dark:hover:text-white transition whitespace-nowrap shrink-0">Cara Kerja</a>
+        <a href="#the-creators" class="hover:text-indigo-600 dark:hover:text-white transition whitespace-nowrap shrink-0">Tim</a>
+      </nav>
+
+      <!-- Kanan: Aksi Ringkas -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <span class="hidden sm:inline-flex">
+          <button
+            type="button"
+            id="ch-btn-add-ach"
+            onclick="openChAchIntModal('achievement')"
+            class="hidden [&:not(.hidden)]:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600/10 hover:bg-indigo-600 hover:text-white dark:bg-indigo-500/25 dark:hover:bg-indigo-500/45 text-indigo-700 dark:text-indigo-100 border border-indigo-400/30 dark:border-indigo-200/25 text-xs font-semibold whitespace-nowrap shrink-0 transition">
+            + Pencapaian
+          </button>
+        </span>
+
+        <button
+          type="button"
+          data-theme-toggle
+          aria-label="Ganti tema tampilan"
+          title="Beralih ke Light Mode"
+          class="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-slate-900/5 hover:bg-slate-900/10 dark:bg-white/10 dark:hover:bg-white/20 text-slate-800 dark:text-white transition shrink-0">
+          <svg data-icon-sun class="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg data-icon-moon class="hidden w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          onclick="openFeedbackModal()"
+          class="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-indigo-600 dark:bg-white dark:hover:bg-indigo-100 dark:text-slate-950 font-semibold text-xs whitespace-nowrap shrink-0 shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
+          <span class="sm:hidden">Saran</span>
+          <span class="hidden sm:inline">Kirim Saran</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+    <!-- Section 1: Hero Pengenalan -->
+    <section id="tentang-sinfo" class="relative text-center max-w-3xl mx-auto mb-20 sm:mb-24">
+      <svg class="pointer-events-none absolute -inset-x-24 -top-10 w-[calc(100%+12rem)] h-72 opacity-80" viewBox="0 0 900 280" fill="none" aria-hidden="true">
+        <path
+          data-draw-line
+          data-line-mode="immediate"
+          data-line-duration="1.8"
+          d="M 40 160 Q 240 40 450 140 T 860 110"
+          stroke="url(#chHeroGrad)"
+          stroke-width="1.2"
+        />
+        <defs>
+          <linearGradient id="chHeroGrad" x1="40" y1="0" x2="860" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="rgba(165,180,252,0)" />
+            <stop offset="50%" stop-color="rgba(165,180,252,0.45)" />
+            <stop offset="100%" stop-color="rgba(244,114,182,0)" />
+          </linearGradient>
+        </defs>
+      </svg>
+
+      <p class="hero-fade-in text-xs sm:text-sm font-semibold tracking-wider text-indigo-600 dark:text-indigo-300 mb-4">
+        Proyek Kolaborasi · Universitas Indonesia
+      </p>
+
+      <h1
+        data-split-words
+        data-split-mode="immediate"
+        data-split-stagger="0.045"
+        class="font-display font-extrabold text-3xl sm:text-5xl lg:text-[3.5rem] leading-[1.14] tracking-tight text-slate-900 dark:text-slate-50 mb-5 text-balance">
+        Di Balik Platform <span class="text-indigo-600 dark:text-indigo-300">SINFO.</span>
+      </h1>
+
+      <p class="hero-fade-in text-slate-600 dark:text-slate-300 text-base sm:text-lg leading-relaxed mb-9 max-w-2xl mx-auto">
+        <strong class="text-slate-900 dark:text-white">SINFO (Student Information &amp; Collaboration Hub)</strong> adalah ekosistem terpadu bagi mahasiswa untuk menemukan lomba, workshop, dan event kampus sekaligus membangun tim lintas fakultas berbasis keahlian terverifikasi.
+      </p>
+
+      <div class="hero-fade-in flex flex-wrap items-center justify-center gap-3.5">
+        <a
+          href="index.html"
+          class="px-7 py-3.5 rounded-full bg-slate-900 text-white hover:bg-indigo-600 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 font-bold text-sm sm:text-base shadow-xl shadow-indigo-950/15 dark:shadow-indigo-950/40 transition transform hover:-translate-y-0.5 whitespace-nowrap">
+          Buka Aplikasi SINFO →
+        </a>
+        <a
+          href="#the-creators"
+          class="px-7 py-3.5 rounded-full bg-white/80 hover:bg-white text-slate-800 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white font-semibold text-sm sm:text-base border border-indigo-200 dark:border-white/25 backdrop-blur-md transition whitespace-nowrap">
+          Kenali Kreator ↓
+        </a>
+      </div>
+    </section>
+
+    <!-- Section 2: Card Caranya — 4 Langkah Kerja Ekosistem SINFO + Animated Lines -->
+    <section id="fitur-unggulan" class="line-trigger-scope relative mb-20 sm:mb-24">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <p class="text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-300 mb-2">Cara Kerja Ekosistem</p>
+        <h2 data-split-words data-split-mode="scroll" class="font-display font-extrabold text-2xl sm:text-4xl text-slate-900 dark:text-white mb-3 text-balance">
+          Empat Langkah Menuju Tim Impian
+        </h2>
+        <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+          Alur kolaborasi yang rapi, nyaman dibaca, dan terhubung otomatis dari eksplorasi hingga pengingat tenggat.
+        </p>
+      </div>
+
+      <!-- Animated SVG Connector Line across the 4 workflow cards -->
+      <svg class="hidden lg:block w-full h-12 -mb-3 pointer-events-none" viewBox="0 0 1200 56" preserveAspectRatio="none" aria-hidden="true">
+        <path
+          d="M 110 28 C 280 8, 360 48, 470 28 C 580 8, 650 48, 760 28 C 870 8, 950 48, 1090 28"
+          stroke="rgba(165, 180, 252, 0.14)"
+          stroke-width="2"
+          fill="none"
+        />
+        <path
+          data-draw-line
+          data-line-mode="scroll"
+          data-line-duration="1.6"
+          d="M 110 28 C 280 8, 360 48, 470 28 C 580 8, 650 48, 760 28 C 870 8, 950 48, 1090 28"
+          stroke="url(#chFlowGrad)"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          fill="none"
+        />
+        <circle data-line-pulse cx="110" cy="28" r="4.5" fill="#A5B4FC" />
+        <defs>
+          <linearGradient id="chFlowGrad" x1="110" y1="0" x2="1090" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#6366F1" />
+            <stop offset="50%" stop-color="#C084FC" />
+            <stop offset="100%" stop-color="#F472B6" />
+          </linearGradient>
+        </defs>
+      </svg>
+
+      <div id="workflow-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+        <article class="workflow-card motion-card flex flex-col justify-between p-6 rounded-2xl bg-white/90 dark:bg-[#0e1536]/80 backdrop-blur-xl border border-indigo-200/70 dark:border-indigo-200/15 shadow-[0_14px_32px_rgba(79,70,229,0.08)] dark:shadow-[0_16px_38px_rgba(4,7,26,0.36)]">
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <span class="font-mono tabular-nums text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-300">01</span>
+              <span class="w-10 h-10 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/15 border border-indigo-300/40 dark:border-indigo-300/25 text-indigo-700 dark:text-indigo-200 flex items-center justify-center" aria-hidden="true">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+              </span>
+            </div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white mb-2">Verifikasi Akun Aktif</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Masuk cepat dengan akun mahasiswa aktif untuk menjaga kredibilitas tiap anggota dan informasi lomba.</p>
+          </div>
+          <div class="mt-5 pt-3.5 border-t border-slate-900/10 dark:border-white/10 text-xs font-semibold text-indigo-600 dark:text-indigo-200">Identitas Kampus Terpercaya</div>
+        </article>
+
+        <article class="workflow-card motion-card flex flex-col justify-between p-6 rounded-2xl bg-white/90 dark:bg-[#0e1536]/80 backdrop-blur-xl border border-indigo-200/70 dark:border-indigo-200/15 shadow-[0_14px_32px_rgba(79,70,229,0.08)] dark:shadow-[0_16px_38px_rgba(4,7,26,0.36)]">
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <span class="font-mono tabular-nums text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-300">02</span>
+              <span class="w-10 h-10 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/15 border border-indigo-300/40 dark:border-indigo-300/25 text-indigo-700 dark:text-indigo-200 flex items-center justify-center" aria-hidden="true">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
+              </span>
+            </div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white mb-2">Cek Profil Rekan Tim</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Lihat daftar pembuka room, keahlian pelengkap, dan universitas asal sebelum mengajukan bergabung.</p>
+          </div>
+          <div class="mt-5 pt-3.5 border-t border-slate-900/10 dark:border-white/10 text-xs font-semibold text-indigo-600 dark:text-indigo-200">Portofolio Skill Transparan</div>
+        </article>
+
+        <article class="workflow-card motion-card flex flex-col justify-between p-6 rounded-2xl bg-white/90 dark:bg-[#0e1536]/80 backdrop-blur-xl border border-indigo-200/70 dark:border-indigo-200/15 shadow-[0_14px_32px_rgba(79,70,229,0.08)] dark:shadow-[0_16px_38px_rgba(4,7,26,0.36)]">
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <span class="font-mono tabular-nums text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-300">03</span>
+              <span class="w-10 h-10 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/15 border border-indigo-300/40 dark:border-indigo-300/25 text-indigo-700 dark:text-indigo-200 flex items-center justify-center" aria-hidden="true">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </span>
+            </div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white mb-2">Gabung &amp; Buka Team Room</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Isi slot peran yang masih kosong atau buka room pencarianmu sendiri lintas jurusan dan kampus.</p>
+          </div>
+          <div class="mt-5 pt-3.5 border-t border-slate-900/10 dark:border-white/10 text-xs font-semibold text-indigo-600 dark:text-indigo-200">Kolaborasi Lintas Fakultas</div>
+        </article>
+
+        <article class="workflow-card motion-card flex flex-col justify-between p-6 rounded-2xl bg-white/90 dark:bg-[#0e1536]/80 backdrop-blur-xl border border-indigo-200/70 dark:border-indigo-200/15 shadow-[0_14px_32px_rgba(79,70,229,0.08)] dark:shadow-[0_16px_38px_rgba(4,7,26,0.36)]">
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <span class="font-mono tabular-nums text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-300">04</span>
+              <span class="w-10 h-10 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/15 border border-indigo-300/40 dark:border-indigo-300/25 text-indigo-700 dark:text-indigo-200 flex items-center justify-center" aria-hidden="true">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+              </span>
+            </div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white mb-2">Pantau Deadline Otomatis</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Simpan kegiatan favorit ke daftar Save dan pantau hitung mundur tenggat pendaftaran secara real-time.</p>
+          </div>
+          <div class="mt-5 pt-3.5 border-t border-slate-900/10 dark:border-white/10 text-xs font-semibold text-indigo-600 dark:text-indigo-200">Hitung Mundur Langsung</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 3: Latar Belakang -->
+    <section id="latar-belakang" class="line-trigger-scope relative rounded-3xl bg-white/90 dark:bg-[#0e1536]/80 backdrop-blur-xl border border-indigo-200/70 dark:border-indigo-200/15 p-7 sm:p-11 mb-20 sm:mb-24 shadow-[0_18px_45px_rgba(79,70,229,0.08)] dark:shadow-[0_20px_50px_rgba(4,7,26,0.42)]">
+      <p class="text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-300 mb-2">Latar Belakang</p>
+      <h2 data-split-words data-split-mode="scroll" class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white mb-7 text-balance">
+        Kenapa SINFO Dibuat?
+      </h2>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+        <div class="space-y-4 text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed">
+          <p>
+            Informasi lomba, hackathon, dan workshop kampus sering tersebar di berbagai grup percakapan dan akun media sosial sehingga mahasiswa kerap melewatkan tenggat pendaftaran penting.
+          </p>
+          <p>
+            Selain itu, mencari rekan tim lintas fakultas dengan keahlian pelengkap sering kali terkendala karena belum adanya direktori portofolio mahasiswa yang terpusat. Karena itu, <strong class="text-slate-900 dark:text-white">ClaudeHolic</strong> merancang <strong class="text-indigo-600 dark:text-indigo-300">SINFO</strong> untuk menyatukan informasi kegiatan dan jaringan kolaborasi mahasiswa dalam satu platform.
+          </p>
+        </div>
+
+        <div class="relative pl-6">
+          <!-- Animated Vertical Connector Line -->
+          <svg class="absolute left-0 top-2 bottom-2 w-4 h-[calc(100%-1rem)] pointer-events-none" viewBox="0 0 16 260" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M 8 6 L 8 254" stroke="rgba(165,180,252,0.22)" stroke-width="2" />
+            <path data-draw-line data-line-mode="scroll" data-line-duration="1.3" d="M 8 6 L 8 254" stroke="url(#vertLineGrad)" stroke-width="2" />
+            <defs>
+              <linearGradient id="vertLineGrad" x1="0" y1="6" x2="0" y2="254" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#818CF8" />
+                <stop offset="50%" stop-color="#C084FC" />
+                <stop offset="100%" stop-color="#F472B6" />
+              </linearGradient>
+            </defs>
+          </svg>
+
+          <div id="background-points-grid" class="space-y-3.5">
+            <div class="bg-point-card motion-card p-4 sm:p-5 rounded-2xl bg-indigo-50/75 dark:bg-slate-950/55 border border-indigo-200/60 dark:border-white/10">
+              <strong class="block text-indigo-700 dark:text-indigo-200 text-sm font-bold mb-1">Informasi Terpusat &amp; Terverifikasi</strong>
+              <span class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Lomba, workshop, dan event dikurasi rapi dengan pengingat deadline otomatis.</span>
+            </div>
+            <div class="bg-point-card motion-card p-4 sm:p-5 rounded-2xl bg-indigo-50/75 dark:bg-slate-950/55 border border-indigo-200/60 dark:border-white/10">
+              <strong class="block text-purple-700 dark:text-purple-200 text-sm font-bold mb-1">Profil Rekan Tim Transparan</strong>
+              <span class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Kenali keahlian, pengalaman, dan minat calon rekan tim sebelum berkolaborasi.</span>
+            </div>
+            <div class="bg-point-card motion-card p-4 sm:p-5 rounded-2xl bg-indigo-50/75 dark:bg-slate-950/55 border border-indigo-200/60 dark:border-white/10">
+              <strong class="block text-pink-700 dark:text-pink-200 text-sm font-bold mb-1">Kolaborasi Lintas Jurusan</strong>
+              <span class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Pertemukan talenta teknologi, desain, dan bisnis dalam hitungan detik.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: The Creators -->
+    <section id="the-creators" class="relative text-center">
+      <p class="text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-300 mb-2">The Creators</p>
+      <h2 data-split-words data-split-mode="scroll" class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 dark:text-white mb-2.5 text-balance">
+        Tim ClaudeHolic
+      </h2>
+      <p class="text-slate-600 dark:text-slate-400 text-sm sm:text-base max-w-xl mx-auto mb-11">
+        Tiga kreator di balik perancangan arsitektur, pengalaman pengguna, dan pengembangan sistem SINFO.
+      </p>
+
+      <div id="claudeholic-creators-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch"></div>
+    </section>
+
+    <!-- Section 5: Pesan & Masukan Komunitas (Tersimpan Permanen) -->
+    <section id="komunitas-feedback" class="relative mt-20 sm:mt-24">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <div>
+          <p class="text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-300 mb-1.5">Suara Mahasiswa</p>
+          <h2 data-split-words data-split-mode="scroll" class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white text-balance">
+            Pesan &amp; Masukan Komunitas
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
+            Setiap saran dan pesan yang kamu tinggalkan tersimpan otomatis di server SINFO.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="openFeedbackModal()"
+          class="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-950/20 hover:brightness-110 transition whitespace-nowrap shrink-0">
+          <span>+ Tinggalkan Pesan</span>
+        </button>
+      </div>
+
+      <div id="claudeholic-feedback-list" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch"></div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="relative z-10 border-t border-slate-900/10 dark:border-white/10 bg-white/55 dark:bg-slate-950/40 backdrop-blur-md py-8 mt-14">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+      <div>
+        Dikembangkan oleh <strong class="text-slate-900 dark:text-white">ClaudeHolic</strong> · Tugas Proyek DDP1
+      </div>
+      <div class="flex items-center gap-5">
+        <a href="index.html" class="font-bold text-indigo-600 dark:text-indigo-300 hover:text-indigo-900 dark:hover:text-white transition">← Kembali ke SI INFO</a>
+        <button type="button" onclick="openFeedbackModal()" class="text-slate-700 dark:text-slate-200 hover:text-indigo-700 dark:hover:text-white font-semibold transition">Kirim Saran</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal Saran & Masukan -->
+  <div id="modal-feedback" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="modal-feedback-title" class="hidden fixed inset-0 z-50 bg-slate-950/45 dark:bg-[#060a20]/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-[#0f1736] border border-indigo-200 dark:border-indigo-200/20 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-4 text-left max-h-[90vh] overflow-y-auto overscroll-contain">
+      <div class="flex items-start justify-between">
+        <div>
+          <p class="text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-300 mb-1">Masukan Pengguna</p>
+          <h3 id="modal-feedback-title" class="font-display font-bold text-xl text-slate-900 dark:text-white">Kirim Saran untuk SINFO</h3>
+        </div>
+        <button type="button" onclick="closeFeedbackModal()" aria-label="Tutup modal saran" class="w-8 h-8 rounded-full bg-slate-900/5 dark:bg-white/10 text-slate-500 dark:text-slate-300 hover:bg-slate-900/10 dark:hover:bg-white/20 hover:text-slate-900 dark:hover:text-white">&times;</button>
+      </div>
+
+      <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+        Punya ide fitur baru atau menemukan kendala? Masukanmu membantu tim ClaudeHolic menyempurnakan SINFO.
+      </p>
+
+      <form onsubmit="submitFeedbackForm(event)" class="space-y-3.5">
+        <div>
+          <label for="fb-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama / Fakultas (Opsional)</label>
+          <input id="fb-name" type="text" placeholder="Contoh: Raka — Fasilkom UI" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#070b20] border border-indigo-200 dark:border-indigo-200/20 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 dark:focus:border-indigo-400" />
+        </div>
+        <div>
+          <label for="fb-message" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Saran atau Masukan</label>
+          <textarea id="fb-message" rows="3" required placeholder="Tulis saran fitur, desain, atau kritik membangun..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#070b20] border border-indigo-200 dark:border-indigo-200/20 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 dark:focus:border-indigo-400"></textarea>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <a id="external-form-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:underline">
+            Buka via Google Form ↗
+          </a>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeFeedbackModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10">Batal</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs sm:text-sm font-bold shadow">Kirim Masukan</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Achievement & Minat (Saat Sudah Login di SI INFO) -->
+  <div id="modal-ch-ach-int" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="modal-ch-ach-title" class="hidden fixed inset-0 z-50 bg-slate-950/45 dark:bg-[#060a20]/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-[#0f1736] border border-indigo-200 dark:border-indigo-200/20 rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl space-y-4 text-left max-h-[90vh] overflow-y-auto overscroll-contain">
+      <div class="flex items-start justify-between">
+        <div>
+          <p class="text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-300 mb-1">Portofolio Mahasiswa</p>
+          <h3 id="modal-ch-ach-title" class="font-display font-bold text-xl text-slate-900 dark:text-white">Tambah Achievement &amp; Minat</h3>
+        </div>
+        <button type="button" onclick="closeChAchIntModal()" aria-label="Tutup modal pencapaian" class="w-8 h-8 rounded-full bg-slate-900/5 dark:bg-white/10 text-slate-500 dark:text-slate-300 hover:bg-slate-900/10 dark:hover:bg-white/20 hover:text-slate-900 dark:hover:text-white">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-indigo-50 dark:bg-white/5 border border-indigo-200/60 dark:border-indigo-200/15">
+        <button type="button" data-ch-ach-tab="achievement" class="py-2 rounded-lg text-xs font-bold transition bg-indigo-600 text-white">+ Achievement</button>
+        <button type="button" data-ch-ach-tab="interest" class="py-2 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-300">+ Minat / Interest</button>
+      </div>
+
+      <form id="ch-form-add-achievement" class="space-y-3">
+        <div>
+          <label for="ch-ach-title" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Judul Pencapaian / Penghargaan</label>
+          <input id="ch-ach-title" type="text" required placeholder="Contoh: Juara 1 UI/UX Compfest XVII" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#070b20] border border-indigo-200 dark:border-indigo-200/20 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label for="ch-ach-meta" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Penyelenggara / Tahun (Opsional)</label>
+          <input id="ch-ach-meta" type="text" placeholder="Contoh: Fasilkom UI • 2025" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#070b20] border border-indigo-200 dark:border-indigo-200/20 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div class="space-y-2">
+          <span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Sertifikat (Opsional — Gambar / PDF / Tautan)</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="ch-ach-cert-file" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-white/10 hover:bg-indigo-100 dark:hover:bg-white/15 border border-indigo-200 dark:border-white/15 text-xs font-semibold text-indigo-700 dark:text-indigo-200 cursor-pointer transition">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>Upload Gambar / PDF</span>
+              <input id="ch-ach-cert-file" type="file" accept="image/*,.pdf" class="hidden" />
+            </label>
+            <span id="ch-ach-cert-file-chip" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold max-w-[210px]">
+              <span id="ch-ach-cert-file-name" class="truncate">sertifikat.png</span>
+              <button type="button" id="ch-ach-cert-file-clear" class="font-bold hover:text-rose-500">&times;</button>
+            </span>
+          </div>
+          <input id="ch-ach-cert-url" type="url" placeholder="Atau tempel tautan sertifikat (https://...)" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#070b20] border border-indigo-200 dark:border-indigo-200/20 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs sm:text-sm font-bold shadow">Simpan Achievement</button>
+        <div class="pt-3 border-t border-slate-200 dark:border-white/10">
+          <p class="text-xs font-bold text-indigo-600 dark:text-indigo-300 mb-2">Pencapaian Tersimpan (<span id="ch-ach-count">0</span>)</p>
+          <div id="ch-ach-list" class="space-y-2 max-h-44 overflow-y-auto"></div>
+        </div>
+      </form>
+
+      <form id="ch-form-add-interest" class="hidden space-y-3">
+        <div>
+          <p class="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">Pilih Cepat Topik Minat</p>
+          <div id="ch-quick-interest-picks" class="flex flex-wrap gap-1.5">
+            <button type="button" data-ch-pick-interest="Lomba &amp; Kompetisi" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition"></button>
+            <button type="button" data-ch-pick-interest="Workshop &amp; Seminar" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition"></button>
+            <button type="button" data-ch-pick-interest="Events" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition"></button>
+            <button type="button" data-ch-pick-interest="UI/UX Design" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition"></button>
+            <button type="button" data-ch-pick-interest="AI &amp; Data Science" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition"></button>
+            <button type="button" data-ch-pick-interest="Business Case" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition"></button>
+            <button type="button" data-ch-pick-interest="Software Engineering" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition"></button>
+          </div>
+        </div>
+        <div>
+          <label for="ch-int-custom" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Atau Tambah Minat Kustom</label>
+          <div class="flex gap-2">
+            <input id="ch-int-custom" type="text" placeholder="Contoh: Product Management, FinTech" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#070b20] border border-indigo-200 dark:border-indigo-200/20 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-500" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold shadow">Tambah</button>
+          </div>
+        </div>
+        <div class="pt-3 border-t border-slate-200 dark:border-white/10">
+          <p class="text-xs font-bold text-indigo-600 dark:text-indigo-300 mb-2">Minat Saat Ini (<span id="ch-int-count">0</span>)</p>
+          <div id="ch-int-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Pemberitahuan -->
+  <div id="claudeholic-toast" role="status" aria-live="polite" class="hidden fixed bottom-6 right-4 z-50 px-4 py-3 rounded-2xl bg-white dark:bg-[#0f1736] text-slate-900 dark:text-white text-sm font-semibold shadow-xl border border-indigo-200 dark:border-indigo-300/35 flex items-center gap-2.5">
+    <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+    <span id="claudeholic-toast-msg">Terima kasih atas saranmu!</span>
+  </div>
+
+  <!-- Modal Preview Sertifikat (ClaudeHolic) -->
+  <div id="modal-ch-cert-preview" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="ch-cert-preview-title" class="hidden fixed inset-0 z-[60] bg-slate-950/60 dark:bg-[#060a20]/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-[#0f1736] border border-indigo-200 dark:border-indigo-200/20 rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-3.5 text-left max-h-[90vh] overflow-y-auto overscroll-contain">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-300 mb-0.5">Sertifikat Achievement</p>
+          <h3 id="ch-cert-preview-title" class="font-display font-bold text-lg text-slate-900 dark:text-white">Sertifikat</h3>
+          <p id="ch-cert-preview-meta" class="text-xs text-slate-500 dark:text-slate-400"></p>
+        </div>
+        <button type="button" onclick="closeChCertPreview()" aria-label="Tutup preview sertifikat" class="w-8 h-8 rounded-full bg-slate-900/5 dark:bg-white/10 text-slate-500 dark:text-slate-300 hover:bg-slate-900/10 dark:hover:bg-white/20 shrink-0">&times;</button>
+      </div>
+      <div id="ch-cert-preview-body" class="rounded-2xl overflow-hidden bg-slate-100 dark:bg-[#070b20] border border-indigo-200/60 dark:border-white/10 flex flex-col items-center justify-center p-2"></div>
+    </div>
+  </div>
+
+  <!-- Side Bamboo-Climbing Pixel Panda (Slim & Translucent Background Decoration) -->
+  <aside
+    id="ch-bamboo-climber"
+    aria-hidden="true"
+    class="fixed top-20 sm:top-24 bottom-8 right-1.5 sm:right-4 lg:right-7 z-[1] w-11 sm:w-14 opacity-55 sm:opacity-65 pointer-events-none select-none flex justify-end">
+    <div id="ch-bamboo-track" class="relative h-full w-full">
+      <!-- Top Bamboo Crown Leaves -->
+      <svg class="ch-bamboo-leaf absolute -top-2.5 right-[1px] w-7 h-4 pointer-events-none opacity-80" viewBox="0 0 40 24" shape-rendering="crispEdges">
+        <rect x="20" y="10" width="6" height="4" fill="#10b981" />
+        <rect x="14" y="6" width="8" height="4" fill="#34d399" />
+        <rect x="8" y="4" width="6" height="3" fill="#6ee7b7" />
+        <rect x="26" y="6" width="8" height="4" fill="#34d399" />
+        <rect x="32" y="3" width="6" height="3" fill="#6ee7b7" />
+        <rect x="22" y="14" width="4" height="6" fill="#059669" />
+      </svg>
+
+      <!-- Vertical Segmented Slim Pixel Bamboo Stalk -->
+      <div class="ch-bamboo-track-stalk absolute top-1 bottom-2 right-2 sm:right-2.5 w-2 sm:w-2.5 rounded-sm">
+        <svg class="ch-bamboo-leaf alt absolute top-[18%] -left-4 w-5 h-3 pointer-events-none opacity-75" viewBox="0 0 24 16" shape-rendering="crispEdges">
+          <rect x="14" y="8" width="8" height="3" fill="#059669" />
+          <rect x="6" y="4" width="10" height="4" fill="#10b981" />
+          <rect x="2" y="2" width="6" height="3" fill="#34d399" />
+        </svg>
+        <svg class="ch-bamboo-leaf absolute top-[46%] -right-4 w-5 h-3 pointer-events-none opacity-75" viewBox="0 0 24 16" shape-rendering="crispEdges">
+          <rect x="2" y="8" width="8" height="3" fill="#059669" />
+          <rect x="8" y="4" width="10" height="4" fill="#10b981" />
+          <rect x="16" y="2" width="6" height="3" fill="#34d399" />
+        </svg>
+        <svg class="ch-bamboo-leaf alt absolute top-[74%] -left-4 w-5 h-3 pointer-events-none opacity-75" viewBox="0 0 24 16" shape-rendering="crispEdges">
+          <rect x="14" y="8" width="8" height="3" fill="#059669" />
+          <rect x="6" y="4" width="10" height="4" fill="#10b981" />
+          <rect x="2" y="2" width="6" height="3" fill="#34d399" />
+        </svg>
+      </div>
+
+      <!-- Base Pixel Grass / Bamboo Root -->
+      <svg class="absolute -bottom-0.5 right-0.5 sm:right-1 w-6 h-3 pointer-events-none opacity-70" viewBox="0 0 36 16" shape-rendering="crispEdges">
+        <rect x="6" y="10" width="24" height="6" fill="#065f46" />
+        <rect x="2" y="12" width="6" height="4" fill="#059669" />
+        <rect x="28" y="11" width="6" height="5" fill="#059669" />
+        <rect x="10" y="6" width="4" height="4" fill="#10b981" />
+        <rect x="22" y="7" width="4" height="3" fill="#34d399" />
+      </svg>
+
+      <!-- Moving Slim Translucent Panda Wrapper (Background Only) -->
+      <div
+        id="ch-bamboo-panda-wrap"
+        class="absolute top-0 right-1 sm:right-1.5 w-10 h-11 sm:w-12 sm:h-12 will-change-transform flex items-center justify-end">
+        <!-- Slim Translucent Cardless Speech Bubble -->
+        <div
+          id="ch-bamboo-bubble"
+          class="ch-bamboo-bubble pointer-events-none absolute right-full mr-1 sm:mr-1.5 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-lg text-[9px] sm:text-[10px] font-semibold leading-tight whitespace-nowrap transition-opacity duration-300">
+          <span id="ch-bamboo-msg">Panjat bambu!</span>
+        </div>
+
+        <!-- Slim Articulated Pixel Panda SVG -->
+        <svg
+          id="ch-bamboo-panda-svg"
+          class="w-9 h-10 sm:w-10 sm:h-12 opacity-80 drop-shadow-[0_2px_6px_rgba(4,7,26,0.2)]"
+          viewBox="0 0 32 36"
+          shape-rendering="crispEdges">
+          <g id="ch-p-body-group" style="transform-origin: 18px 20px;">
+            <rect x="3" y="24" width="3" height="3" fill="#0f172a" />
+
+            <g id="ch-p-leg-bot">
+              <rect x="15" y="27" width="5" height="4" fill="#0f172a" />
+              <rect x="20" y="28" width="5" height="3" fill="#0f172a" />
+              <rect x="23" y="27" width="2" height="2" fill="#334155" />
+            </g>
+
+            <rect x="7" y="16" width="12" height="12" fill="#0f172a" />
+            <rect x="6" y="18" width="12" height="9" fill="#f8fafc" />
+            <rect x="8" y="16" width="10" height="3" fill="#0f172a" />
+
+            <g id="ch-p-arm-top">
+              <rect x="17" y="16" width="7" height="3" fill="#0f172a" />
+              <rect x="22" y="14" width="3" height="3" fill="#0f172a" />
+              <rect x="23" y="14" width="2" height="2" fill="#334155" />
+            </g>
+
+            <g id="ch-p-arm-bot">
+              <rect x="15" y="21" width="8" height="3" fill="#0f172a" />
+              <rect x="22" y="20" width="3" height="3" fill="#0f172a" />
+              <rect x="23" y="20" width="2" height="2" fill="#334155" />
+            </g>
+
+            <g id="ch-p-leg-top">
+              <rect x="9" y="26" width="5" height="5" fill="#0f172a" />
+              <rect x="13" y="29" width="4" height="3" fill="#0f172a" />
+            </g>
+
+            <g id="ch-p-head">
+              <rect x="7" y="3" width="4" height="4" fill="#0f172a" />
+              <rect x="17" y="3" width="4" height="4" fill="#0f172a" />
+              <rect x="8" y="5" width="12" height="2" fill="#0f172a" />
+              <rect x="6" y="7" width="16" height="9" fill="#f8fafc" />
+              <rect x="5" y="8" width="1" height="6" fill="#0f172a" />
+              <rect x="22" y="8" width="1" height="6" fill="#0f172a" />
+              <rect x="7" y="15" width="14" height="2" fill="#0f172a" />
+
+              <g id="ch-p-eyes-awake">
+                <rect x="10" y="9" width="4" height="4" fill="#0f172a" />
+                <rect x="12" y="10" width="1.5" height="1.5" fill="#ffffff" />
+                <rect x="17" y="9" width="4" height="4" fill="#0f172a" />
+                <rect x="19" y="10" width="1.5" height="1.5" fill="#ffffff" />
+              </g>
+
+              <g id="ch-p-eyes-happy" class="hidden">
+                <rect x="10" y="10" width="4" height="1.5" fill="#0f172a" />
+                <rect x="11" y="9" width="2" height="1.5" fill="#0f172a" />
+                <rect x="17" y="10" width="4" height="1.5" fill="#0f172a" />
+                <rect x="18" y="9" width="2" height="1.5" fill="#0f172a" />
+              </g>
+
+              <rect x="15" y="12" width="2" height="1.5" fill="#0f172a" />
+              <rect x="8" y="13" width="2.5" height="1.5" fill="#f472b6" />
+              <rect x="20" y="12.5" width="2" height="1.5" fill="#f472b6" />
+            </g>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Data Kreator -->
+  <script>
+    window.CLAUDEHOLIC_CREATORS = [
+      {
+        name: "Kisa",
+        role: "UI/UX Designer & Research",
+        instagram: "kallmtra_",
+        instagramUrl: "https://www.instagram.com/kallmtra_/",
+        photo: "./assets/asset/kisah.jpg",
+        fallback: "https://api.dicebear.com/9.x/glass/svg?seed=Kisah"
+      },
+      {
+        name: "Cindy",
+        role: "Product Architect & Frontend",
+        instagram: "chlyvr",
+        instagramUrl: "https://instagram.com/chlyvr/",
+        photo: "./assets/asset/cindy.jpg",
+        fallback: "https://api.dicebear.com/9.x/glass/svg?seed=Cindy"
+      },
+      {
+        name: "Ghalindra",
+        role: "Backend & System Integration",
+        instagram: "ghalindra.arkan",
+        instagramUrl: "https://www.instagram.com/ghalindra.arkan/",
+        photo: "./assets/asset/ghal.jpg",
+        fallback: "https://api.dicebear.com/9.x/glass/svg?seed=Ghalindra"
+      }
+    ];
+  </script>
+
+  <script src="/vendor/lenis/lenis.min.js"></script>
+  <script src="/vendor/gsap/gsap.min.js"></script>
+  <script src="/vendor/gsap/ScrollTrigger.min.js"></script>
+  <script>
+    if (typeof window.Lenis === "undefined") {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"><\/script>');
+    }
+    if (typeof window.gsap === "undefined") {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"><\/script>');
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"><\/script>');
+    }
+  </script>
+  <script src="motion.js"></script>
+  <script src="data.js"></script>
+  <script src="claudeholic.js"></script>
+</body>
+</html>

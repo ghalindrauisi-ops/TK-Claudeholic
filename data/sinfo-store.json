@@ -1,0 +1,404 @@
+{
+  "opportunities": [
+    {
+      "id": "opp-1",
+      "title": "GEMASTIK XVIII — Divisi Pengembangan Perangkat Lunak & UX",
+      "category": "Lomba & Kompetisi",
+      "organizer": "Kemendikbudristek & Puspresnas",
+      "format": "Hybrid • Gratis",
+      "deadline": 1796500094479,
+      "benefits": [
+        "Sertifikat Nasional & Rekomendasi Talenta Nasional",
+        "Total Uang Pembinaan Rp 45.000.000",
+        "Fast-track magang mitra teknologi BUMN"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Nadia Putri",
+          "univ": "Universitas Indonesia",
+          "role": "UI/UX Designer",
+          "initials": "NP",
+          "color": "#4f46e5",
+          "email": "nadia.putri@ui.ac.id"
+        },
+        {
+          "name": "Dimas Arya",
+          "univ": "ITB",
+          "role": "Fullstack Dev",
+          "initials": "DA",
+          "color": "#9333ea",
+          "email": "dimas.arya@itb.ac.id"
+        },
+        {
+          "name": "Salsa Aulia",
+          "univ": "UGM",
+          "role": "Product Researcher",
+          "initials": "SA",
+          "color": "#db2777",
+          "email": "salsa.aulia@ugm.ac.id"
+        },
+        {
+          "name": "Rizky Fadillah",
+          "univ": "ITS",
+          "role": "Backend Engineer",
+          "initials": "RF",
+          "color": "#0284c7",
+          "email": "rizky.f@its.ac.id"
+        },
+        {
+          "name": "Clara Wijaya",
+          "univ": "Binus University",
+          "role": "Pitching & Deck",
+          "initials": "CW",
+          "color": "#059669",
+          "email": "clara.w@binus.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-2",
+      "title": "National Business Case Competition: Sustainable Green Economy",
+      "category": "Lomba & Kompetisi",
+      "organizer": "FEB Universitas Indonesia",
+      "format": "Offline Depok • Rp 150.000/tim",
+      "deadline": 1796651294479,
+      "benefits": [
+        "Mentoring eksklusif konsultan McKinsey & BCG",
+        "Hadiah Utama Rp 25.000.000 + Trofi",
+        "Networking Dinner bersama C-Level"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Farhan Hakim",
+          "univ": "Universitas Indonesia",
+          "role": "Financial Modeler",
+          "initials": "FH",
+          "color": "#4f46e5",
+          "email": "farhan.hakim@ui.ac.id"
+        },
+        {
+          "name": "Alya Kartika",
+          "univ": "Unair",
+          "role": "Market Strategy",
+          "initials": "AK",
+          "color": "#db2777",
+          "email": "alya.k@unair.ac.id"
+        },
+        {
+          "name": "Kevin Tan",
+          "univ": "UGM",
+          "role": "Slide & Storytelling",
+          "initials": "KT",
+          "color": "#9333ea",
+          "email": "kevin.tan@ugm.ac.id"
+        },
+        {
+          "name": "Mira Lestari",
+          "univ": "Undip",
+          "role": "ESG Analyst",
+          "initials": "ML",
+          "color": "#0d9488",
+          "email": "mira.l@undip.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-3",
+      "title": "Intensive Workshop: Applied AI & LLM Product Engineering",
+      "category": "Workshop & Seminar",
+      "organizer": "Google Developer Student Clubs Indonesia",
+      "format": "Online Live • Gratis",
+      "deadline": 1796338094479,
+      "benefits": [
+        "E-Sertifikat Resmi & Kredit Cloud $50",
+        "Hands-on membangun aplikasi RAG & Agent",
+        "Portfolio Project Review langsung oleh GDE"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Bima Sakti",
+          "univ": "ITB",
+          "role": "ML Enthusiast",
+          "initials": "BS",
+          "color": "#7c3aed",
+          "email": "bima.sakti@itb.ac.id"
+        },
+        {
+          "name": "Putri Maharani",
+          "univ": "Universitas Brawijaya",
+          "role": "Frontend Dev",
+          "initials": "PM",
+          "color": "#db2777",
+          "email": "putri.m@ub.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-4",
+      "title": "Seminar Nasional Karier & Beasiswa LPDP Lintas Disiplin",
+      "category": "Workshop & Seminar",
+      "organizer": "BEM Universitas Gadjah Mada",
+      "format": "Hybrid Yogyakarta • Gratis",
+      "deadline": 1796579294479,
+      "benefits": [
+        "Bedah Esai & Simulasi Wawancara Beasiswa",
+        "Sertifikat SKP & Modul Panduan Studi",
+        "Sesi Tanya Jawab Awardee Top 20 Dunia"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Zahra Nabila",
+          "univ": "UGM",
+          "role": "Peserta Study Group",
+          "initials": "ZN",
+          "color": "#4f46e5",
+          "email": "zahra.n@ugm.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-5",
+      "title": "UI Innovation & Startup Career Expo 2026",
+      "category": "Events",
+      "organizer": "Direktorat Inovasi & Science Techno Park",
+      "format": "Offline Balairung • Gratis",
+      "deadline": 1796816894479,
+      "benefits": [
+        "Walk-in Interview 45+ Perusahaan Teknologi",
+        "Demo Day Startup Mahasiswa & Booth Inkubator",
+        "Free CV Review & LinkedIn Headshot Studio"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Gilang Ramadhan",
+          "univ": "Universitas Indonesia",
+          "role": "Co-Founder Hunt",
+          "initials": "GR",
+          "color": "#0284c7",
+          "email": "gilang.r@ui.ac.id"
+        },
+        {
+          "name": "Tasya Kamila",
+          "univ": "Telkom University",
+          "role": "UI Designer",
+          "initials": "TK",
+          "color": "#db2777",
+          "email": "tasya.k@telkomuniversity.ac.id"
+        },
+        {
+          "name": "Bagas Kara",
+          "univ": "IPB University",
+          "role": "AgriTech Builder",
+          "initials": "BK",
+          "color": "#059669",
+          "email": "bagas.k@ipb.ac.id"
+        },
+        {
+          "name": "Dina Oktaviani",
+          "univ": "UNPAD",
+          "role": "Business Dev",
+          "initials": "DO",
+          "color": "#9333ea",
+          "email": "dina.o@unpad.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-6",
+      "title": "Indonesia Student Tech Summit & Hackathon Showcase",
+      "category": "Events",
+      "organizer": "Komunitas Mahasiswa Teknologi Nusantara",
+      "format": "Offline Jakarta • Gratis",
+      "deadline": 1797043694479,
+      "benefits": [
+        "Akses Seluruh Keynote Panel & Tech Talk",
+        "Merchandise Eksklusif & E-Certificate",
+        "Kolaborasi Lintas Kampus Se-Indonesia"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Arif Budiman",
+          "univ": "ITS",
+          "role": "Cloud Architect",
+          "initials": "AB",
+          "color": "#4f46e5",
+          "email": "arif.b@its.ac.id"
+        },
+        {
+          "name": "Siti Rahma",
+          "univ": "Universitas Indonesia",
+          "role": "Data Analyst",
+          "initials": "SR",
+          "color": "#db2777",
+          "email": "siti.r@ui.ac.id"
+        }
+      ]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "room-101",
+      "oppId": "opp-1",
+      "oppTitle": "GEMASTIK XVIII — Divisi Pengembangan Perangkat Lunak & UX",
+      "category": "Lomba & Kompetisi",
+      "roomName": "Tim Garuda UX & AI",
+      "leaderName": "Nadia Putri",
+      "leaderUniv": "Universitas Indonesia",
+      "leaderEmail": "nadia.putri@ui.ac.id",
+      "neededRoles": [
+        "Backend Engineer",
+        "Pitching & Deck"
+      ],
+      "slotsFilled": 3,
+      "slotsTotal": 3,
+      "note": "Sudah ada UI/UX dan Frontend. Mencari 1 backend / pitch deck yang siap sprint 2 minggu!",
+      "joinedEmails": [
+        "cyhguin@gmail.com"
+      ],
+      "bio": "Sudah ada UI/UX dan Frontend. Mencari 1 backend / pitch deck yang siap sprint 2 minggu!",
+      "chatOpen": true,
+      "joinRequests": [],
+      "invitedKeys": [],
+      "invitedList": []
+    },
+    {
+      "id": "room-102",
+      "oppId": "opp-2",
+      "oppTitle": "National Business Case Competition: Sustainable Green Economy",
+      "category": "Lomba & Kompetisi",
+      "roomName": "Astra Green Strategy",
+      "leaderName": "Farhan Hakim",
+      "leaderUniv": "Universitas Indonesia",
+      "leaderEmail": "farhan.hakim@ui.ac.id",
+      "neededRoles": [
+        "ESG Analyst",
+        "Slide Designer"
+      ],
+      "slotsFilled": 2,
+      "slotsTotal": 3,
+      "note": "Fokus pada solusi transisi energi kampus & industri manufaktur.",
+      "joinedEmails": [],
+      "bio": "Fokus pada solusi transisi energi kampus & industri manufaktur.",
+      "chatOpen": false,
+      "joinRequests": [],
+      "invitedKeys": [],
+      "invitedList": []
+    },
+    {
+      "id": "room-103",
+      "oppId": "opp-3",
+      "oppTitle": "Intensive Workshop: Applied AI & LLM Product Engineering",
+      "category": "Workshop & Seminar",
+      "roomName": "Study Buddy LLM Builder",
+      "leaderName": "Bima Sakti",
+      "leaderUniv": "ITB",
+      "leaderEmail": "bima.sakti@itb.ac.id",
+      "neededRoles": [
+        "Frontend Dev",
+        "Prompt Engineer"
+      ],
+      "slotsFilled": 1,
+      "slotsTotal": 4,
+      "note": "Yuk bareng-bareng kerjakan capstone project workshop biar lolos review GDE!",
+      "joinedEmails": [],
+      "bio": "Yuk bareng-bareng kerjakan capstone project workshop biar lolos review GDE!",
+      "chatOpen": false,
+      "joinRequests": [],
+      "invitedKeys": [],
+      "invitedList": []
+    }
+  ],
+  "roomMessages": {
+    "room-101": [
+      {
+        "id": "msg-seed-1",
+        "roomId": "room-101",
+        "senderName": "Nadia Putri",
+        "senderEmail": "nadia.putri@ui.ac.id",
+        "senderUniv": "Universitas Indonesia",
+        "senderInitials": "NP",
+        "text": "Halo teman-teman! Kita lagi nyiapin wireframe untuk GEMASTIK XVIII, yang minat di Backend atau Pitch Deck langsung chat di sini ya.",
+        "createdAt": "2026-12-01T06:48:14.479Z"
+      },
+      {
+        "id": "msg-seed-2",
+        "roomId": "room-101",
+        "senderName": "Dimas Arya",
+        "senderEmail": "dimas.arya@itb.ac.id",
+        "senderUniv": "ITB",
+        "senderInitials": "DA",
+        "text": "Siap Nadia! Nanti malam jam 20.00 WIB kita bahas arsitektur API-nya bareng.",
+        "createdAt": "2026-12-01T08:03:14.479Z"
+      },
+      {
+        "id": "msg-join-1796116547204-pow",
+        "roomId": "room-101",
+        "senderName": "cyhguin",
+        "senderEmail": "cyhguin@gmail.com",
+        "senderUniv": "efesf",
+        "senderInitials": "C",
+        "text": "cyhguin mengajukan bergabung ke tim ini.",
+        "isSystem": true,
+        "createdAt": "2026-12-01T09:15:47.204Z"
+      }
+    ],
+    "room-102": [
+      {
+        "id": "msg-seed-3",
+        "roomId": "room-102",
+        "senderName": "Farhan Hakim",
+        "senderEmail": "farhan.hakim@ui.ac.id",
+        "senderUniv": "Universitas Indonesia",
+        "senderInitials": "FH",
+        "text": "Selamat datang di room Astra Green Strategy! Kita butuh tambahan ESG Analyst dan Slide Designer.",
+        "createdAt": "2026-12-01T05:48:14.479Z"
+      }
+    ],
+    "room-103": []
+  },
+  "friendsByUser": {},
+  "dmMessages": {
+    "nadia@ui.ac.id__test.leader@gmail.com": [
+      {
+        "id": "dm-invite-1796117171056-79g",
+        "threadKey": "nadia@ui.ac.id__test.leader@gmail.com",
+        "senderEmail": "test.leader@gmail.com",
+        "senderName": "Test Leader",
+        "senderUniv": "UI",
+        "senderInitials": "TL",
+        "text": "Halo Nadia Putri! Saya mengundang kamu bergabung ke tim \"Test Verifikasi Room\" untuk \"GEMASTIK XVIII — Divisi Pengembangan Perangkat Lunak & UX\". Yuk masuk ke Group Room Chat tim kami!",
+        "createdAt": "2026-12-01T09:26:11.056Z"
+      }
+    ]
+  },
+  "usersByEmail": {
+    "cyhguin@gmail.com": {
+      "email": "cyhguin@gmail.com",
+      "name": "cyhguin",
+      "univ": "efesf",
+      "major": "efaf",
+      "batch": "2024",
+      "interests": [
+        "Lomba & Kompetisi",
+        "Workshop & Seminar"
+      ],
+      "skills": [
+        "UI/UX Design",
+        "Frontend React",
+        "Pitching"
+      ],
+      "achievements": [],
+      "savedIds": [
+        "opp-1"
+      ]
+    }
+  },
+  "feedbacks": [
+    {
+      "id": "fb-seed-1",
+      "name": "Raka Pratama — Fasilkom UI",
+      "message": "Tampilan panda & fitur Team Room-nya ngebantu banget buat nyari partner lomba lintas fakultas!",
+      "createdAt": "2026-12-01T03:48:14.479Z"
+    }
+  ]
+}

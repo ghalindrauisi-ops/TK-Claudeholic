@@ -1,4 +1,8 @@
-
+"""
+Verifikasi Google ID Token (JWT) dari Google Identity Services.
+- Utama: library resmi `google-auth` (verifikasi tanda tangan RS256 Google).
+- Cadangan: endpoint resmi `oauth2.googleapis.com/tokeninfo` (stdlib Python).
+"""
 
 from datetime import datetime, timezone
 import json
@@ -15,11 +19,6 @@ except ImportError:
 
 
 def verify_google_id_token(token_str, client_id, allowed_domains=None):
-    """
-    Memverifikasi JWT ID Token dari Google Identity Services.
-    - Utama: memakai library resmi `google-auth` (verifikasi tanda tangan RS256).
-    - Cadangan: memakai endpoint resmi `oauth2.googleapis.com/tokeninfo` (stdlib Python).
-    """
     if not client_id:
         raise ValueError(
             "GOOGLE_CLIENT_ID belum dikonfigurasi di server (.env / Environment Variables)."
@@ -59,10 +58,12 @@ def verify_google_id_token(token_str, client_id, allowed_domains=None):
     if not email or not email_verified:
         raise ValueError("Email Google belum terverifikasi.")
 
-    domains = allowed_domains or []
+    domains = [d.strip().lower() for d in (allowed_domains or []) if d.strip()]
     if domains:
         domain = email.split("@")[-1]
         if domain not in domains:
-            raise ValueError(f"Hanya akun dengan domain ({', '.join(domains)}) yang diizinkan.")
+            raise ValueError(
+                f"Hanya akun dengan domain ({', '.join(domains)}) yang diizinkan."
+            )
 
     return idinfo
