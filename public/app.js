@@ -725,16 +725,15 @@ function syncUserToServer() {
 }
 
 // =====================================================================
-// GOOGLE IDENTITY SERVICES (REAL GOOGLE OAUTH SIGN-IN VIA DJANGO)
+// SSO UI AUTHENTICATION (CAS 2.0 VIA DJANGO)
 // =====================================================================
-const googleAuthState = {
-  clientId: "",
-  enabled: false,
-  initialized: false,
+const authConfigState = {
+  ssoUiEnabled: true,
+  ssoLoginUrl: "/api/auth/sso/login",
   realtimeWs: false
 };
 
-function showGoogleAuthError(msg) {
+function showAuthError(msg) {
   const errEl = document.getElementById("google-auth-error");
   if (!errEl) return;
   if (!msg) {
@@ -746,56 +745,18 @@ function showGoogleAuthError(msg) {
   errEl.classList.remove("hidden");
 }
 
-function renderGoogleSignInButton() {
-  const btnContainer = document.getElementById("google-signin-btn");
-  const setupNote = document.getElementById("google-auth-setup-note");
-  if (!btnContainer) return;
-
-  if (!googleAuthState.enabled || !googleAuthState.clientId) {
-    btnContainer.innerHTML = "";
-    if (setupNote) setupNote.classList.remove("hidden");
-    return;
-  }
-
-  if (setupNote) setupNote.classList.add("hidden");
-
-  if (!window.google || !window.google.accounts || !window.google.accounts.id) {
-    setTimeout(renderGoogleSignInButton, 250);
-    return;
-  }
-
-  if (!googleAuthState.initialized) {
-    window.google.accounts.id.initialize({
-      client_id: googleAuthState.clientId,
-      callback: handleGoogleCredentialResponse,
-      auto_select: false,
-      cancel_on_tap_outside: true
-    });
-    googleAuthState.initialized = true;
-  }
-
-  const isLight = document.documentElement.classList.contains("light");
-  btnContainer.innerHTML = "";
-  window.google.accounts.id.renderButton(btnContainer, {
-    type: "standard",
-    theme: isLight ? "outline" : "filled_black",
-    size: "large",
-    text: "continue_with",
-    shape: "pill",
-    logo_alignment: "left",
-    width: Math.min(340, Math.max(240, btnContainer.clientWidth || 320))
-  });
-}
-
-async function initGoogleAuth() {
+async function initAuthConfig() {
   try {
     const res = await fetch("/api/auth/config", { credentials: "same-origin" });
     if (!res.ok) return;
     const cfg = await res.json();
-    googleAuthState.clientId = cfg.googleClientId || "";
-    googleAuthState.enabled = Boolean(cfg.googleAuthEnabled);
-    googleAuthState.realtimeWs = Boolean(cfg.realtimeWs);
-    renderGoogleSignInButton();
+    authConfigState.ssoUiEnabled = cfg.ssoUiEnabled !== false;
+    authConfigState.ssoLoginUrl = cfg.ssoLoginUrl || "/api/auth/sso/login";
+    authConfigState.realtimeWs = Boolean(cfg.realtimeWs);
+    const ssoBtn = document.getElementById("sso-ui-login-btn");
+    if (ssoBtn && authConfigState.ssoLoginUrl) {
+      ssoBtn.setAttribute("href", authConfigState.ssoLoginUrl);
+    }
   } catch (_err) {
     // Abaikan jika backend belum merespons
   }
@@ -815,7 +776,7 @@ async function hydrateSessionFromDjango() {
 
   if (ssoError) {
     openModal("modal-google-login");
-    showGoogleAuthError(ssoError);
+    showAuthError(ssoError);
     showToast(ssoError);
   }
 
@@ -827,7 +788,7 @@ async function hydrateSessionFromDjango() {
       if (data.needsOnboarding) {
         sessionStorage.setItem("sinfo_temp_email", data.user.email || "");
         sessionStorage.setItem("sinfo_temp_photo", data.user.photoUrl || "");
-        sessionStorage.setItem("sinfo_temp_provider", data.user.authProvider || "google");
+        sessionStorage.setItem("sinfo_temp_provider", data.user.authProvider || "sso_ui");
         const obName = document.getElementById("ob-name");
         const obUniv = document.getElementById("ob-univ");
         const obMajor = document.getElementById("ob-major");
@@ -880,69 +841,6 @@ async function hydrateSessionFromDjango() {
     }
   } catch (_err) {
     // Fallback ke localStorage
-  }
-}
-
-async function handleGoogleCredentialResponse(response) {
-  showGoogleAuthError("");
-  if (!response || !response.credential) {
-    showGoogleAuthError("Token login Google tidak diterima. Silakan coba lagi.");
-    return;
-  }
-
-  try {
-    const res = await fetch("/api/auth/google", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ credential: response.credential })
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data || !data.ok || !data.user) {
-      const errMsg = (data && data.error) || "Verifikasi login Google gagal di server.";
-      showGoogleAuthError(errMsg);
-      showToast(errMsg);
-      return;
-    }
-
-    if (data.needsOnboarding) {
-      sessionStorage.setItem("sinfo_temp_email", data.user.email || "");
-      sessionStorage.setItem("sinfo_temp_photo", data.user.photoUrl || "");
-      sessionStorage.setItem("sinfo_temp_provider", "google");
-      const obName = document.getElementById("ob-name");
-      if (obName) obName.value = data.user.name || "";
-      closeModal("modal-google-login");
-      openModal("modal-onboarding");
-      showToast("Akun Google terverifikasi! Lengkapi profil akademikmu dulu ya.");
-      return;
-    }
-
-    state.user = normalizeUserSession(data.user);
-    state.savedIds = new Set(Array.isArray(data.savedIds) ? data.savedIds.map(String) : []);
-    try {
-      localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
-    } catch (_err) {}
-
-    closeModal("modal-google-login");
-    await bootstrapFromServer();
-    await Promise.allSettled([
-      loadFriendsFromApi(),
-      loadInvitesFromApi(),
-      fetchNotifications(),
-      fetchChatUnread()
-    ]);
-    syncNavbarAuthUI();
-    showToast(`Selamat datang, ${state.user.name}! Masuk via Google.`);
-
-    const nextAction = state.pendingPostLoginAction;
-    state.pendingPostLoginAction = null;
-    if (typeof nextAction === "function") {
-      nextAction();
-    } else {
-      renderOpportunities();
-    }
-  } catch (_err) {
-    showGoogleAuthError("Gagal menghubungi server. Silakan coba beberapa saat lagi.");
   }
 }
 
@@ -1179,8 +1077,7 @@ function openModal(id) {
   el.classList.remove("hidden");
   syncModalScrollLock();
   if (id === "modal-google-login") {
-    showGoogleAuthError("");
-    renderGoogleSignInButton();
+    showAuthError("");
   }
 }
 
@@ -1202,7 +1099,7 @@ function requireAuth(reasonMessage, afterLoginCallback) {
   state.pendingPostLoginAction = afterLoginCallback;
   const reasonEl = document.getElementById("login-modal-reason");
   if (reasonEl) {
-    reasonEl.textContent = reasonMessage || "Masuk dengan akun Google untuk melanjutkan aksi ini.";
+    reasonEl.textContent = reasonMessage || "Masuk dengan akun SSO UI untuk melanjutkan aksi ini.";
   }
   openModal("modal-google-login");
 }
@@ -1634,7 +1531,7 @@ function bindCardEvents(container) {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const id = String(btn.dataset.toggleSave || "");
-      requireAuth("Masuk dengan Google untuk menyimpan informasi kegiatan ke daftar Save.", () => {
+      requireAuth("Masuk dengan SSO UI untuk menyimpan informasi kegiatan ke daftar Save.", () => {
         if (state.savedIds.has(id)) {
           state.savedIds.delete(id);
           showToast("Dihapus dari daftar Save.");
@@ -1666,7 +1563,7 @@ function bindCardEvents(container) {
       hideRoomHoverPopoutImmediate();
       const opp = state.opportunities.find((o) => o.id === btn.dataset.createRoomFor);
       if (!opp) return;
-      requireAuth("Masuk dengan Google untuk membuka Team Room pada kegiatan ini.", () => {
+      requireAuth("Masuk dengan SSO UI untuk membuka Team Room pada kegiatan ini.", () => {
         openCreateRoomModal(opp);
       });
     });
@@ -2206,7 +2103,7 @@ async function respondFriendRequest(requestId, action) {
 }
 
 async function addFriendPerson(person) {
-  requireAuth("Masuk dengan Google untuk menambahkan teman kampus ke jaringanmu.", async () => {
+  requireAuth("Masuk dengan SSO UI untuk menambahkan teman kampus ke jaringanmu.", async () => {
     const friendKey = getFriendKey(person);
     if (!friendKey) return;
     const rel = getFriendRelationship(person);
@@ -2529,7 +2426,7 @@ function syncRoomChatLockUI(room) {
 async function toggleRoomChatAccess(roomId) {
   const room = state.rooms.find((r) => r.id === roomId);
   if (!room) return;
-  requireAuth("Masuk dengan Google untuk mengatur fitur chat Team Room.", async () => {
+  requireAuth("Masuk dengan SSO UI untuk mengatur fitur chat Team Room.", async () => {
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/chat-toggle`, {
         method: "POST",
@@ -2579,7 +2476,7 @@ async function toggleRoomChatAccess(roomId) {
 async function openRoomChatModal(roomId) {
   const room = state.rooms.find((r) => r.id === roomId);
   if (!room) return;
-  requireAuth("Masuk dengan Google untuk membuka Group Room Chat tim.", async () => {
+  requireAuth("Masuk dengan SSO UI untuk membuka Group Room Chat tim.", async () => {
     setChatComposerError("");
     state.chatPagination = { limit: 30, offset: 0, total: 0, hasMore: false, loadingOlder: false };
     state.activeChat = {
@@ -2629,7 +2526,7 @@ async function openRoomChatModal(roomId) {
 }
 
 async function openFriendChatModal(friend) {
-  requireAuth("Masuk dengan Google untuk mengirim pesan langsung ke teman.", async () => {
+  requireAuth("Masuk dengan SSO UI untuk mengirim pesan langsung ke teman.", async () => {
     setChatComposerError("");
     state.chatPagination = { limit: 30, offset: 0, total: 0, hasMore: false, loadingOlder: false };
     const friendKey = getFriendKey(friend);
@@ -2938,7 +2835,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
 function openEditRoomModal(roomId) {
   const room = state.rooms.find((r) => r.id === roomId);
   if (!room) return;
-  requireAuth("Masuk dengan Google untuk mengedit Team Room.", () => {
+  requireAuth("Masuk dengan SSO UI untuk mengedit Team Room.", () => {
     const errEl = document.getElementById("edit-room-error");
     if (errEl) {
       errEl.textContent = "";
@@ -3390,7 +3287,7 @@ function renderRooms() {
   if (!grid) return;
   grid.classList.add("rooms-list-elongated");
   if (!state.user) {
-    grid.innerHTML = `<p class="empty-state-text">Masuk dengan Google terlebih dahulu untuk melihat Team Room yang sudah disetujui untuk akunmu.</p>`;
+    grid.innerHTML = `<p class="empty-state-text">Masuk dengan SSO UI terlebih dahulu untuk melihat Team Room yang sudah disetujui untuk akunmu.</p>`;
     return;
   }
 
@@ -3414,7 +3311,7 @@ function renderFriendsPage() {
 
   if (myList) {
     if (!state.user) {
-      myList.innerHTML = `<p class="empty-state-text">Masuk dengan Google untuk menyimpan dan mengelola daftar temanmu.</p>`;
+      myList.innerHTML = `<p class="empty-state-text">Masuk dengan SSO UI untuk menyimpan dan mengelola daftar temanmu.</p>`;
     } else {
       const myQuery = (document.getElementById("friends-page-my-search")?.value || "").toLowerCase().trim();
       const filteredFriends = state.friends.filter(
@@ -3635,7 +3532,7 @@ async function respondMatchInvite(inviteId, action) {
 }
 
 async function sendMatchCollaborationInvite(cand) {
-  requireAuth("Masuk dengan Google untuk mengajak rekan tim berkolaborasi.", async () => {
+  requireAuth("Masuk dengan SSO UI untuk mengajak rekan tim berkolaborasi.", async () => {
     const candKey = String(cand.email || cand.user_id || cand.id || "").toLowerCase().trim();
     if (!candKey) return;
     try {
@@ -4011,9 +3908,6 @@ function renderProfile() {
     try {
       await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     } catch (_err) {}
-    if (window.google && window.google.accounts && window.google.accounts.id) {
-      window.google.accounts.id.disableAutoSelect();
-    }
     sessionStorage.removeItem("sinfo_temp_email");
     sessionStorage.removeItem("sinfo_temp_photo");
     sessionStorage.removeItem("sinfo_temp_provider");
@@ -4266,7 +4160,7 @@ function renderAchIntModalLists() {
 }
 
 function openAchIntModal(defaultTab = "achievement") {
-  requireAuth("Masuk dengan Google untuk menambahkan achievement dan minatmu.", () => {
+  requireAuth("Masuk dengan SSO UI untuk menambahkan achievement dan minatmu.", () => {
     switchAchIntModalTab(defaultTab);
     renderAchIntModalLists();
     openModal("modal-add-ach-int");
@@ -4632,7 +4526,7 @@ async function submitPendingJoinWithLetter() {
 }
 
 function sendJoinRoomRequest(roomId, onDone) {
-  requireAuth("Masuk dengan Google untuk mengirim Request to Join ke Team Room.", () => {
+  requireAuth("Masuk dengan SSO UI untuk mengirim Request to Join ke Team Room.", () => {
     const room = state.rooms.find((r) => r.id === roomId);
     if (!room) return;
     if (isRoomJoinedByUser(room)) {
@@ -4650,7 +4544,7 @@ function sendJoinRoomRequest(roomId, onDone) {
 }
 
 function sendJoinOpenerRequest(opp, opener, onDone) {
-  requireAuth("Masuk dengan Google untuk mengirim Request to Join tim.", () => {
+  requireAuth("Masuk dengan SSO UI untuk mengirim Request to Join tim.", () => {
     const reqKey = getOpenerRequestKey(opp.id, opener);
     if (state.requestedOpenerKeys.has(reqKey)) {
       showToast(`Kamu sudah mengirim Request to Join ke ${opener.name}.`);
@@ -4837,7 +4731,7 @@ function renderInviteFriendsList() {
 function openInviteFriendsModal(roomId) {
   const room = state.rooms.find((r) => r.id === roomId);
   if (!room) return;
-  requireAuth("Masuk dengan Google untuk mengundang teman ke Team Room.", () => {
+  requireAuth("Masuk dengan SSO UI untuk mengundang teman ke Team Room.", () => {
     activeInviteRoomId = roomId;
     const subEl = document.getElementById("invite-friends-subtitle");
     const searchEl = document.getElementById("invite-friends-search");
@@ -5049,7 +4943,7 @@ function bindOppRoomsSectionEvents(opp, extraOpeners) {
   if (!roomsSec) return;
 
   document.getElementById("rooms-sec-create-btn")?.addEventListener("click", () => {
-    requireAuth("Masuk dengan Google untuk membuka Team Room baru.", () => {
+    requireAuth("Masuk dengan SSO UI untuk membuka Team Room baru.", () => {
       openCreateRoomModal(opp);
     });
   });
@@ -5279,7 +5173,7 @@ function openOpportunityDetailPage(opp, opts = {}) {
     document.getElementById("detail-btn-save")?.addEventListener("click", (e) => {
       const btn = e.currentTarget;
       const oid = String(opp.id);
-      requireAuth("Masuk dengan Google untuk menyimpan informasi kegiatan ke daftar Save.", () => {
+      requireAuth("Masuk dengan SSO UI untuk menyimpan informasi kegiatan ke daftar Save.", () => {
         if (state.savedIds.has(oid)) {
           state.savedIds.delete(oid);
           btn.classList.remove("saved");
@@ -5298,7 +5192,7 @@ function openOpportunityDetailPage(opp, opts = {}) {
     });
 
     document.getElementById("detail-btn-create-room")?.addEventListener("click", () => {
-      requireAuth("Masuk dengan Google untuk membuka Team Room baru.", () => {
+      requireAuth("Masuk dengan SSO UI untuk membuka Team Room baru.", () => {
         openCreateRoomModal(opp);
       });
     });
@@ -5641,7 +5535,7 @@ function renderFriendsModalContent() {
 }
 
 function openFriendsModal(defaultTab = "my-friends") {
-  requireAuth("Masuk dengan Google untuk melihat daftar teman dan menambahkan rekan kampus.", () => {
+  requireAuth("Masuk dengan SSO UI untuk melihat daftar teman dan menambahkan rekan kampus.", () => {
     switchFriendsModalTab(defaultTab);
     loadFriendsFromApi();
     loadDiscoverableUsersFromApi(document.getElementById("find-friends-search")?.value || "");
@@ -5777,7 +5671,7 @@ function startRealtimePolling() {
 
 function connectRealtimeSocket() {
   if (!ENABLE_BACKEND_SYNC) return;
-  if (!googleAuthState.realtimeWs || wsUnsupported) {
+  if (!authConfigState.realtimeWs || wsUnsupported) {
     wsUnsupported = true;
     startRealtimePolling();
     return;
@@ -6008,7 +5902,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.body.classList.add("dashboard-active");
   }
   syncNavbarAuthUI();
-  await initGoogleAuth();
+  await initAuthConfig();
   await hydrateSessionFromDjango();
   await bootstrapFromServer();
   await loadOpportunitiesFromApi();
@@ -6118,7 +6012,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     card.addEventListener("click", () => {
       const tab = card.dataset.jumpTab;
       if (tab === "save") {
-        requireAuth("Masuk dengan Google untuk melihat daftar kegiatan yang kamu simpan.", () => {
+        requireAuth("Masuk dengan SSO UI untuk melihat daftar kegiatan yang kamu simpan.", () => {
           triggerPandaTransition("save", "Menjaga tenggat... Membuka Daftar Save", () => {
             enterDashboard("Semua", "save");
           });
@@ -6143,14 +6037,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  // Hero "Masuk dengan Google" button
+  // Hero "Masuk dengan SSO UI" button
   document.getElementById("hero-google-btn").addEventListener("click", () => {
-    state.pendingPostLoginAction = () => {
+    if (state.user) {
       triggerPandaTransition("explore", "Nyam nyam... Menyiapkan Beranda SI INFO", () => {
         enterDashboard("Semua", "explore");
       });
-    };
-    openModal("modal-google-login");
+      return;
+    }
+    window.location.href = authConfigState.ssoLoginUrl || "/api/auth/sso/login";
   });
 
   // Dashboard Brand -> Back to Hero
@@ -6180,7 +6075,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     btn.addEventListener("click", () => {
       const tab = btn.dataset.tab;
       if (tab === "save") {
-        requireAuth("Masuk dengan Google untuk melihat daftar kegiatan yang kamu simpan.", () => {
+        requireAuth("Masuk dengan SSO UI untuk melihat daftar kegiatan yang kamu simpan.", () => {
           switchTab("save", true);
         });
         return;
@@ -6596,20 +6491,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Navbar & Banner Login Buttons
+  // Navbar & Banner Login Buttons (langsung ke SSO UI)
   document.getElementById("btn-nav-login").addEventListener("click", () => {
-    state.pendingPostLoginAction = null;
-    openModal("modal-google-login");
+    window.location.href = authConfigState.ssoLoginUrl || "/api/auth/sso/login";
   });
 
   document.getElementById("banner-login-btn").addEventListener("click", () => {
-    state.pendingPostLoginAction = null;
-    openModal("modal-google-login");
+    window.location.href = authConfigState.ssoLoginUrl || "/api/auth/sso/login";
   });
 
   // + Posting Info Button
   document.getElementById("btn-post-info").addEventListener("click", () => {
-    requireAuth("Masuk dengan Google untuk mempublikasikan informasi kegiatan baru.", () => {
+    requireAuth("Masuk dengan SSO UI untuk mempublikasikan informasi kegiatan baru.", () => {
       resetPostFormMode();
       openModal("modal-post-info");
     });
@@ -6617,7 +6510,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // + Buat Team Room Top Button
   document.getElementById("btn-create-room-top").addEventListener("click", () => {
-    requireAuth("Masuk dengan Google untuk membuat Team Room baru.", () => {
+    requireAuth("Masuk dengan SSO UI untuk membuat Team Room baru.", () => {
       openCreateRoomModal(state.opportunities[0] || null);
     });
   });
@@ -6643,118 +6536,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }, 220);
   });
 
-  // Email & Password Login/Register Form Submit
-  document.getElementById("form-google-login").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const email = document.getElementById("login-email").value.trim().toLowerCase();
-    const password = document.getElementById("login-password").value;
-    const errEl = document.getElementById("login-error-msg");
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      errEl.textContent = "Masukkan alamat email yang valid.";
-      errEl.classList.remove("hidden");
-      return;
-    }
-    if (password.length < 6) {
-      errEl.textContent = "Kata sandi minimal 6 karakter.";
-      errEl.classList.remove("hidden");
-      return;
-    }
-
-    errEl.classList.add("hidden");
-    sessionStorage.setItem("sinfo_temp_email", email);
-    sessionStorage.removeItem("sinfo_temp_photo");
-    sessionStorage.setItem("sinfo_temp_provider", "email");
-
-    const openOnboardingNow = (prefillName = "") => {
-      const derivedName =
-        prefillName ||
-        email
-          .split("@")[0]
-          .replace(/[._-]+/g, " ")
-          .replace(/(^|\s)\w/g, (c) => c.toUpperCase());
-      const obName = document.getElementById("ob-name");
-      if (obName) obName.value = derivedName;
-      closeModal("modal-google-login");
-      openModal("modal-onboarding");
-    };
-
-    try {
-      let res = await fetch("/api/auth/login", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password })
-      });
-      let data = await res.json().catch(() => ({}));
-
-      if (!res.ok && (res.status === 401 || res.status === 404)) {
-        const errMsg = String(data.error || "");
-        const looksLikeWrongPassword =
-          data.code === "INVALID_CREDENTIALS" ||
-          /kata sandi|password salah|incorrect|invalid password/i.test(errMsg);
-        if (!looksLikeWrongPassword) {
-          const regRes = await fetch("/api/auth/register", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password })
-          });
-          const regData = await regRes.json().catch(() => ({}));
-          if (regRes.ok && regData.ok) {
-            openOnboardingNow(regData.user?.name || "");
-            return;
-          }
-          errEl.textContent = regData.error || errMsg || "Email atau kata sandi salah.";
-          errEl.classList.remove("hidden");
-          return;
-        }
-      }
-
-      if (!res.ok || !data.ok) {
-        errEl.textContent = data.error || "Gagal masuk. Periksa email dan kata sandimu.";
-        errEl.classList.remove("hidden");
-        return;
-      }
-
-      if (data.needsOnboarding) {
-        openOnboardingNow(data.user?.name || "");
-        return;
-      }
-
-      state.user = normalizeUserSession(data.user);
-      state.savedIds = new Set(Array.isArray(data.savedIds) ? data.savedIds.map(String) : []);
-      try {
-        localStorage.setItem(USER_SESSION_KEY, JSON.stringify(state.user));
-      } catch (_err) {}
-
-      closeModal("modal-google-login");
-      await bootstrapFromServer();
-      await Promise.allSettled([
-        loadFriendsFromApi(),
-        loadInvitesFromApi(),
-        fetchNotifications(),
-        fetchChatUnread()
-      ]);
-      syncNavbarAuthUI();
-      showToast(`Selamat datang kembali, ${state.user.name}!`);
-      const nextAction = state.pendingPostLoginAction;
-      state.pendingPostLoginAction = null;
-      if (typeof nextAction === "function") nextAction();
-      else renderOpportunities();
-      return;
-    } catch (_err) {
-      errEl.textContent = "Gagal terhubung ke server.";
-      errEl.classList.remove("hidden");
-    }
-  });
-
   // Onboarding Form Submit
   document.getElementById("form-onboarding").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const email = sessionStorage.getItem("sinfo_temp_email") || "mahasiswa@gmail.com";
+    const email = sessionStorage.getItem("sinfo_temp_email") || "mahasiswa@ui.ac.id";
     const tempPhoto = sessionStorage.getItem("sinfo_temp_photo") || "";
-    const tempProvider = sessionStorage.getItem("sinfo_temp_provider") || "demo";
+    const tempProvider = sessionStorage.getItem("sinfo_temp_provider") || "sso_ui";
     const name = document.getElementById("ob-name").value.trim();
     const univ = document.getElementById("ob-univ").value.trim();
     const major = document.getElementById("ob-major").value.trim();
@@ -6778,7 +6565,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       batch,
       photoUrl: tempPhoto,
       authProvider: tempProvider,
-      verified: tempProvider === "google",
+      verified: tempProvider === "sso_ui",
       interests: interests.length ? interests : ["Lomba & Kompetisi"],
       skills: skills.length ? skills : ["Kolaborasi Tim"],
       achievements: rawAchievements.map((title, idx) => ({
