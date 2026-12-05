@@ -1,6 +1,6 @@
 """
 Django settings for config project.
-Siap untuk development lokal (SQLite) maupun produksi di Render (Gunicorn + WhiteNoise + opsional PostgreSQL).
+Siap untuk development lokal (SQLite) maupun produksi di Vercel / Render (WhiteNoise + PostgreSQL).
 """
 
 import importlib.util
@@ -26,8 +26,12 @@ except ImportError:
 
 IS_RENDER = bool(os.environ.get("RENDER"))
 RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+VERCEL_URL = os.environ.get("VERCEL_URL", "").strip()
+VERCEL_PROJECT_PRODUCTION_URL = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "").strip()
+IS_PRODUCTION_HOST = IS_RENDER or IS_VERCEL
 
-# Keamanan dasar (override lewat .env / Environment Variables di Render)
+# Keamanan dasar (override lewat .env / Environment Variables di Vercel atau Render)
 SECRET_KEY = os.environ.get(
     "SECRET_KEY",
     "django-insecure-=g&9#fwrv-(gkd9%-btee@pib!%$n@dn9&5grbjza!tun(y0@c",
@@ -37,7 +41,7 @@ _debug_env = os.environ.get("DEBUG")
 if _debug_env is not None and _debug_env.strip() != "":
     DEBUG = _debug_env.strip().lower() in ("1", "true", "yes")
 else:
-    DEBUG = not IS_RENDER
+    DEBUG = not IS_PRODUCTION_HOST
 
 _hosts_env = os.environ.get("ALLOWED_HOSTS", "").strip()
 if _hosts_env:
@@ -45,10 +49,11 @@ if _hosts_env:
 elif DEBUG:
     ALLOWED_HOSTS = ["*"]
 else:
-    ALLOWED_HOSTS = [".onrender.com", "127.0.0.1", "localhost"]
+    ALLOWED_HOSTS = [".vercel.app", ".onrender.com", "127.0.0.1", "localhost"]
 
-if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+for _extra_host in (RENDER_EXTERNAL_HOSTNAME, VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL):
+    if _extra_host and _extra_host not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_extra_host)
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
@@ -62,6 +67,15 @@ if IS_RENDER:
         _render_origin = f"https://{RENDER_EXTERNAL_HOSTNAME}"
         if _render_origin not in CSRF_TRUSTED_ORIGINS:
             CSRF_TRUSTED_ORIGINS.append(_render_origin)
+if IS_VERCEL:
+    if "https://*.vercel.app" not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append("https://*.vercel.app")
+    for _vercel_host in (VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL):
+        if _vercel_host:
+            _vercel_origin = f"https://{_vercel_host}"
+            if _vercel_origin not in CSRF_TRUSTED_ORIGINS:
+                CSRF_TRUSTED_ORIGINS.append(_vercel_origin)
+if IS_PRODUCTION_HOST:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Application definition
@@ -119,7 +133,7 @@ if _database_url and importlib.util.find_spec("dj_database_url") is not None:
     DATABASES = {
         "default": dj_database_url.parse(
             _database_url,
-            conn_max_age=600,
+            conn_max_age=0 if IS_VERCEL else 600,
             conn_health_checks=True,
             ssl_require=not DEBUG,
         )
@@ -150,10 +164,12 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [d for d in (BASE_DIR / "static", BASE_DIR / "public") if d.exists()]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+WHITENOISE_USE_FINDERS = True
 
 # Media files (Upload Avatar & Sertifikat)
+# Filesystem serverless Vercel bersifat read-only kecuali /tmp
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path("/tmp/media") if IS_VERCEL else (BASE_DIR / "media")
 MAX_UPLOAD_SIZE_BYTES = 2 * 1024 * 1024  # 2 MB
 
 # Google Identity Services (Google OAuth Sign-In)
