@@ -6,15 +6,17 @@ Endpoint backend tambahan & kompatibilitas API penuh dengan frontend SI INFO:
 - GET / POST /api/friends/dm (alias DM berbasis query/body memakai request.user terautentikasi)
 """
 
+from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from .chat_views import MAX_MESSAGE_LEN, _serialize_dm, _serialize_room_message
-from .models import DirectMessage, Feedback, Friendship, Opportunity, Room, RoomMessage, StudentProfile
+from .chat_views import MAX_MESSAGE_LEN, _profile_photo_map, _serialize_dm, _serialize_room_message
+from .models import DirectMessage, Feedback, Friendship, Opportunity, Room, RoomInvite, RoomJoinRequest, RoomMessage, StudentProfile
 from .notification_views import _int_param, notify
-from .room_views import _email, _err, _serialize_room
+from .room_views import _email, _err, _members, _serialize_invite, _serialize_room
 from .views import (
     _get_actor_email,
     _parse_json_body,
@@ -82,13 +84,19 @@ def api_bootstrap(request):
     feedbacks = [_serialize_feedback(fb) for fb in Feedback.objects.all()[:30]]
 
     room_messages_map = {}
-    for msg in RoomMessage.objects.all().order_by("created_at", "id")[:300]:
+    recent_msgs = list(RoomMessage.objects.all().order_by("created_at", "id")[:300])
+    msg_photo_map = _profile_photo_map(m.sender_email for m in recent_msgs)
+    for msg in recent_msgs:
         key = str(msg.room_id)
-        room_messages_map.setdefault(key, []).append(_serialize_room_message(msg))
+        room_messages_map.setdefault(key, []).append(_serialize_room_message(msg, photo_map=msg_photo_map))
 
     friends = []
     saved_profile = None
+    pending_room_ids = []
+    joined_room_ids = []
+    pending_invites = []
     if request.user.is_authenticated:
+        actor = _get_actor_email(request)
         profile = StudentProfile.objects.filter(user=request.user).first()
         if profile:
             saved_profile = _serialize_student_profile(profile)
@@ -102,6 +110,33 @@ def api_bootstrap(request):
             other = row.to_user if row.from_user_id == request.user.id else row.from_user
             friends.append(_serialize_user_mini(other))
 
+        if actor:
+            # Daftar room yang sudah diikuti atau sedang menunggu persetujuan (persisten setelah refresh)
+            for r_obj in rooms:
+                members_lower = [str(m).strip().lower() for m in (r_obj.get("member_emails") or [])]
+                leader_lower = str(r_obj.get("leader_email") or "").strip().lower()
+                if actor == leader_lower or actor in members_lower:
+                    joined_room_ids.append(str(r_obj["id"]))
+
+            pending_req_ids = RoomJoinRequest.objects.filter(
+                requester_email__iexact=actor, status="pending"
+            ).values_list("room_id", flat=True)
+            joined_set = set(joined_room_ids)
+            pending_room_ids = [str(rid) for rid in pending_req_ids if str(rid) not in joined_set]
+
+            # Bersihkan & kirim undangan room pending yang valid
+            now = timezone.now()
+            inv_qs = RoomInvite.objects.select_related("room", "room__opportunity").filter(
+                invited_email__iexact=actor, status="pending"
+            ).order_by("-created_at")
+            for inv in inv_qs:
+                if actor in _members(inv.room):
+                    inv.status = "accepted"
+                    inv.responded_at = now
+                    inv.save(update_fields=["status", "responded_at"])
+                else:
+                    pending_invites.append(_serialize_invite(inv))
+
     return JsonResponse(
         {
             "opportunities": opportunities,
@@ -110,6 +145,9 @@ def api_bootstrap(request):
             "feedbacks": feedbacks,
             "friends": friends,
             "savedProfile": saved_profile,
+            "pendingRoomIds": pending_room_ids,
+            "joinedRoomIds": joined_room_ids,
+            "pendingInvites": pending_invites,
         },
         status=200,
     )
@@ -172,7 +210,9 @@ def api_friends_dm_compat(request):
         limit = _int_param(request, "limit", 30, 1, 100)
         offset = _int_param(request, "offset", 0, 0, 10**9)
         total = qs.count()
-        items = [_serialize_dm(m) for m in qs.order_by("-created_at", "-id")[offset : offset + limit]]
+        rows = list(qs.order_by("-created_at", "-id")[offset : offset + limit])
+        pmap = _profile_photo_map(m.sender_email for m in rows)
+        items = [_serialize_dm(m, photo_map=pmap) for m in rows]
         return JsonResponse(
             {
                 "partner_email": partner,
@@ -214,6 +254,48 @@ def api_friends_dm_compat(request):
     notify(partner, "direct_message", f"Pesan baru dari {sender_name}", content[:140])
     serialized = _serialize_dm(msg)
     return JsonResponse({"ok": True, "message": serialized}, status=201)
+
+
+@require_http_methods(["GET"])
+def api_user_profile(request):
+    """
+    GET /api/users/profile?email=<email>
+    Mengembalikan profil lengkap mahasiswa untuk dilihat oleh teman, ketua room (pelamar), atau peserta chat.
+    """
+    target_email = _email(request.GET.get("email"))
+    if not target_email or "@" not in target_email:
+        return _err("Parameter 'email' wajib berupa email yang valid.", 400)
+
+    User = get_user_model()
+    target_user = User.objects.filter(email__iexact=target_email).first()
+    if not target_user:
+        return _err("Profil mahasiswa tidak ditemukan.", 404)
+
+    profile = StudentProfile.objects.filter(user=target_user).first()
+    if profile:
+        data = _serialize_student_profile(profile)
+        data["id"] = target_user.id
+    else:
+        data = _serialize_user_mini(target_user)
+
+    friendship_status = "none"
+    if request.user.is_authenticated:
+        if request.user.id == target_user.id:
+            friendship_status = "self"
+        else:
+            rel = Friendship.objects.filter(
+                Q(from_user=request.user, to_user=target_user)
+                | Q(from_user=target_user, to_user=request.user)
+            ).first()
+            if rel:
+                if rel.status == Friendship.Status.ACCEPTED:
+                    friendship_status = "accepted"
+                elif rel.status == Friendship.Status.PENDING:
+                    friendship_status = "pending_sent" if rel.from_user_id == request.user.id else "pending_received"
+
+    data["friendshipStatus"] = friendship_status
+    data["openRoomsCount"] = Room.objects.filter(leader_email__iexact=target_email, status="open").count()
+    return JsonResponse({"ok": True, "user": data}, status=200)
 
 
 @require_http_methods(["GET"])

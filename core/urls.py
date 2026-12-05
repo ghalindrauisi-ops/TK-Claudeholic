@@ -68,6 +68,7 @@ urlpatterns = [
     path("api/match/invites/<int:invite_id>/respond", match_views.api_match_invite_respond, name="api_match_invite_respond"),
     path("api/users/discover", match_views.api_users_discover, name="api_users_discover"),
     path("api/users/search", match_views.api_users_discover, name="api_users_search_alias"),
+    path("api/users/profile", extra_views.api_user_profile, name="api_user_profile"),
     # Upload Media (Avatar & Sertifikat)
     path("api/upload/avatar", upload_views.api_upload_avatar, name="api_upload_avatar"),
     path("api/upload/certificate", upload_views.api_upload_certificate, name="api_upload_certificate"),
