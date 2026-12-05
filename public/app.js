@@ -6463,22 +6463,34 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (state.user) switchTab("profile", true);
   });
 
-  // Profile Photo Upload Handler
+  // Profile Photo Upload Handler (kompres 320x320 dulu agar ringan & tersimpan permanen di DB)
   document.getElementById("profile-photo-file-input")?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file || !state.user) return;
     try {
-      const uploaded = await uploadMediaFile("/api/upload/avatar", file);
+      let uploadTarget = file;
+      let fallbackDataUrl = "";
+      try {
+        fallbackDataUrl = await compressAvatarFile(file);
+        const blobRes = await fetch(fallbackDataUrl);
+        const blob = await blobRes.blob();
+        uploadTarget = new File([blob], "avatar.jpg", { type: "image/jpeg" });
+      } catch (_compressErr) {
+        uploadTarget = file;
+      }
+
+      const uploaded = await uploadMediaFile("/api/upload/avatar", uploadTarget);
       if (uploaded && uploaded.url && isSafeAvatarSrc(uploaded.url)) {
         state.user.photoUrl = uploaded.url;
+      } else if (fallbackDataUrl && isSafeAvatarSrc(fallbackDataUrl)) {
+        state.user.photoUrl = fallbackDataUrl;
       } else {
-        const dataUrl = await compressAvatarFile(file);
-        state.user.photoUrl = dataUrl;
+        throw new Error("Gagal memproses foto profil.");
       }
-      saveUserSession();
+      await saveUserSession();
       syncNavbarAuthUI();
       if (state.activeTab === "profile") renderProfile();
-      showToast("Foto profil berhasil diperbarui!");
+      showToast("Foto profil berhasil diperbarui & tersimpan permanen!");
     } catch (err) {
       showToast(err.message || "Gagal mengunggah foto profil.");
     } finally {
@@ -7086,6 +7098,40 @@ document.addEventListener("DOMContentLoaded", async () => {
     showToast("Informasi kegiatan berhasil dipublikasikan & tersimpan permanen!");
     switchTab("explore", true);
   });
+
+  // Fallback otomatis ke inisial nama jika gambar avatar lama gagal dimuat (404)
+  document.addEventListener(
+    "error",
+    (e) => {
+      const img = e.target;
+      if (!img || img.tagName !== "IMG") return;
+      const parent = img.parentElement;
+      if (!parent) return;
+      const isAvatarBox =
+        parent.classList.contains("opener-avatar") ||
+        parent.classList.contains("chat-msg-avatar") ||
+        parent.classList.contains("room-leader-avatar") ||
+        parent.classList.contains("profile-avatar-btn");
+      if (!isAvatarBox) return;
+
+      const labelName = String(img.alt || "").replace(/^Foto\s+/i, "").trim() || "MH";
+      const initials = getInitials(labelName);
+      if (parent.classList.contains("profile-avatar-btn")) {
+        img.remove();
+        let span = parent.querySelector("span");
+        if (!span) {
+          span = document.createElement("span");
+          parent.appendChild(span);
+        }
+        span.classList.remove("hidden");
+        span.textContent = initials;
+      } else {
+        parent.classList.remove("has-photo");
+        parent.textContent = initials;
+      }
+    },
+    true
+  );
 
   // Delegated global handler: klik avatar/nama/tombol [data-view-user-profile] untuk lihat profil mahasiswa
   document.addEventListener("click", (e) => {

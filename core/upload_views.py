@@ -3,6 +3,7 @@ Upload File Media (Avatar & Sertifikat) dengan validasi ekstensi, MIME, magic by
 dan batas ukuran maksimal (default 2 MB).
 """
 
+import base64
 import os
 from pathlib import Path
 import uuid
@@ -82,6 +83,18 @@ def _validate_upload(uploaded_file, allowed_ext_map: dict, allowed_label: str):
     return canonical_ext, magic_mime, None
 
 
+def _encode_as_data_url(uploaded_file, mime: str) -> str:
+    """Encode file upload tervalidasi menjadi Data URL Base64 permanen untuk database (serverless Vercel)."""
+    pos = uploaded_file.tell() if hasattr(uploaded_file, "tell") else 0
+    if hasattr(uploaded_file, "seek"):
+        uploaded_file.seek(0)
+    raw = uploaded_file.read()
+    if hasattr(uploaded_file, "seek"):
+        uploaded_file.seek(pos)
+    b64 = base64.b64encode(raw).decode("ascii")
+    return f"data:{mime};base64,{b64}"
+
+
 def _save_media_file(uploaded_file, subdir: str, user_id: int, ext: str):
     media_root = Path(getattr(settings, "MEDIA_ROOT", settings.BASE_DIR / "media"))
     media_url = getattr(settings, "MEDIA_URL", "/media/")
@@ -103,6 +116,8 @@ def api_upload_avatar(request):
     """
     POST /api/upload/avatar
     Upload foto profil (PNG/JPG/WebP, maks 2 MB) dan otomatis update StudentProfile.photo_url.
+    Di Vercel serverless (IS_VERCEL=True), disimpan permanen sebagai Data URL Base64 di Neon PostgreSQL
+    agar tidak hilang ketika container /tmp di-reset.
     """
     if not request.user.is_authenticated:
         return JsonResponse({"ok": False, "error": "Login terlebih dahulu untuk mengunggah avatar."}, status=401)
@@ -112,7 +127,11 @@ def api_upload_avatar(request):
     if err:
         return JsonResponse({"ok": False, "error": err}, status=400)
 
-    saved_name, file_url = _save_media_file(uploaded, "avatars", request.user.id, ext)
+    if getattr(settings, "IS_VERCEL", False):
+        saved_name = f"u{request.user.id}_{uuid.uuid4().hex}{ext}"
+        file_url = _encode_as_data_url(uploaded, mime)
+    else:
+        saved_name, file_url = _save_media_file(uploaded, "avatars", request.user.id, ext)
 
     profile = _get_or_create_profile_for_user(request.user)
     profile.photo_url = file_url
@@ -136,7 +155,7 @@ def api_upload_certificate(request):
     """
     POST /api/upload/certificate
     Upload sertifikat (PNG/JPG/WebP/PDF, maks 2 MB).
-    Opsional field POST 'achievement_id' untuk menempelkan sertifikat langsung ke achievement di profil.
+    Di Vercel serverless (IS_VERCEL=True), disimpan permanen sebagai Data URL Base64 di database.
     """
     if not request.user.is_authenticated:
         return JsonResponse({"ok": False, "error": "Login terlebih dahulu untuk mengunggah sertifikat."}, status=401)
@@ -146,7 +165,12 @@ def api_upload_certificate(request):
     if err:
         return JsonResponse({"ok": False, "error": err}, status=400)
 
-    saved_name, file_url = _save_media_file(uploaded, "certificates", request.user.id, ext)
+    if getattr(settings, "IS_VERCEL", False):
+        saved_name = f"u{request.user.id}_{uuid.uuid4().hex}{ext}"
+        file_url = _encode_as_data_url(uploaded, mime)
+    else:
+        saved_name, file_url = _save_media_file(uploaded, "certificates", request.user.id, ext)
+
     cert_type = "pdf" if ext == ".pdf" else "image"
     orig_name = Path(uploaded.name or saved_name).name[:150]
 
@@ -160,7 +184,10 @@ def api_upload_certificate(request):
                 item["certType"] = cert_type
                 item["certUrl"] = file_url
                 item["certName"] = orig_name
-                item.pop("certData", None)
+                if file_url.startswith("data:"):
+                    item["certData"] = file_url
+                else:
+                    item.pop("certData", None)
                 attached = True
                 break
         if attached:
