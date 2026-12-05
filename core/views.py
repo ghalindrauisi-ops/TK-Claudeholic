@@ -252,10 +252,81 @@ def _build_opp_room_openers(opp: Opportunity, profile_map: dict | None = None) -
     return openers
 
 
-def _serialize_opportunity(opp: Opportunity, profile_map: dict | None = None) -> dict:
+VALID_ATTENDANCE_MODES = {"online", "offline", "hybrid"}
+VALID_FEE_TYPES = {"gratis", "berbayar"}
+
+
+def _infer_attendance_mode(raw_mode="", raw_format="") -> str:
+    mode = _s(raw_mode).lower()
+    if mode in VALID_ATTENDANCE_MODES:
+        return mode
+    fmt = _s(raw_format).lower()
+    if "hybrid" in fmt or "hibrid" in fmt:
+        return "hybrid"
+    if "offline" in fmt or "luring" in fmt:
+        return "offline"
+    if "online" in fmt or "daring" in fmt:
+        return "online"
+    return ""
+
+
+def _infer_fee_type(raw_fee="", raw_format="") -> str:
+    fee = _s(raw_fee).lower()
+    if fee in VALID_FEE_TYPES:
+        return fee
+    if fee in ("free", "tidak berbayar"):
+        return "gratis"
+    if fee in ("paid", "bayar"):
+        return "berbayar"
+    fmt = _s(raw_format).lower()
+    if "berbayar" in fmt or "paid" in fmt or "bayar" in fmt:
+        return "berbayar"
+    if "gratis" in fmt or "free" in fmt:
+        return "gratis"
+    return ""
+
+
+def _compose_format_label(mode: str, fee: str, raw_format: str = "") -> str:
+    mode_labels = {"online": "Online", "offline": "Offline", "hybrid": "Hybrid"}
+    fee_labels = {"gratis": "Gratis", "berbayar": "Berbayar"}
+    parts = []
+    if mode in mode_labels:
+        parts.append(mode_labels[mode])
+    if fee in fee_labels:
+        parts.append(fee_labels[fee])
+    if parts:
+        return " • ".join(parts)
+    return _s(raw_format)[:100]
+
+
+def _is_competitive_category(category: str) -> bool:
+    cat = _s(category).lower()
+    return cat in ("lomba & kompetisi", "competition", "lomba", "kompetisi")
+
+
+def _compute_saved_counts_map() -> dict:
+    """Hitung jumlah user berbeda yang menyimpan (save) tiap opportunity ID."""
+    counts = {}
+    for saved_ids in StudentProfile.objects.values_list("saved_ids", flat=True):
+        if not isinstance(saved_ids, list):
+            continue
+        for oid in {str(x).strip() for x in saved_ids if x is not None and str(x).strip()}:
+            counts[oid] = counts.get(oid, 0) + 1
+    return counts
+
+
+def _serialize_opportunity(opp: Opportunity, profile_map: dict | None = None, saved_counts: dict | None = None) -> dict:
     expired = opp.is_expired
     effective_status = "expired" if (expired and opp.status == "published") else opp.status
     reg_url = (opp.registration_url or "").strip()
+    mode = _infer_attendance_mode(opp.attendance_mode, opp.format)
+    fee = _infer_fee_type(opp.fee_type, opp.format)
+    fmt_label = _compose_format_label(mode, fee, opp.format) or (opp.format or "")
+    views_count = len(opp.viewed_by) if isinstance(opp.viewed_by, list) else 0
+    if saved_counts is None:
+        saved_counts = _compute_saved_counts_map()
+    interested_count = int(saved_counts.get(str(opp.id), 0))
+    is_competitive = _is_competitive_category(opp.category)
     return {
         "id": opp.id,
         "title": opp.title,
@@ -263,11 +334,21 @@ def _serialize_opportunity(opp: Opportunity, profile_map: dict | None = None) ->
         "organizer": opp.organizer,
         "summary": opp.summary,
         "description": opp.description,
-        "format": opp.format,
+        "format": fmt_label,
+        "attendance_mode": mode,
+        "attendanceMode": mode,
+        "fee_type": fee,
+        "feeType": fee,
         "benefits": opp.benefits,
         "registration_url": reg_url,
         "registrationUrl": reg_url,
-        "roomOpeners": _build_opp_room_openers(opp, profile_map=profile_map),
+        "views_count": views_count,
+        "viewsCount": views_count,
+        "interested_count": interested_count,
+        "interestedCount": interested_count,
+        "is_competitive": is_competitive,
+        "isCompetitive": is_competitive,
+        "roomOpeners": _build_opp_room_openers(opp, profile_map=profile_map) if is_competitive else [],
         "deadline": opp.deadline.isoformat() if opp.deadline else None,
         "is_expired": expired,
         "is_active": (not expired) and opp.status in ("published", "open"),
@@ -320,6 +401,9 @@ def opportunities_collection(request):
         status_param = request.GET.get("status", "").strip()
         q = request.GET.get("q", "").strip()
         active_param = request.GET.get("active", "").strip().lower()
+        mode_param = request.GET.get("mode", "").strip().lower()
+        fee_param = request.GET.get("fee", "").strip().lower()
+        sort_param = request.GET.get("sort", "latest").strip().lower()
 
         if category and category.lower() != "all":
             qs = qs.filter(category__iexact=category)
@@ -337,7 +421,25 @@ def opportunities_collection(request):
                 Q(deadline__isnull=True) | Q(deadline__gte=timezone.now())
             )
 
-        items = [_serialize_opportunity(opp) for opp in qs]
+        saved_counts = _compute_saved_counts_map()
+        items = [_serialize_opportunity(opp, saved_counts=saved_counts) for opp in qs]
+
+        if mode_param in VALID_ATTENDANCE_MODES:
+            items = [it for it in items if it.get("attendance_mode") == mode_param]
+        if fee_param in VALID_FEE_TYPES:
+            items = [it for it in items if it.get("fee_type") == fee_param]
+
+        if sort_param == "popular":
+            items.sort(
+                key=lambda it: (
+                    -(it.get("views_count") or 0),
+                    -(it.get("interested_count") or 0),
+                    -(it.get("id") or 0),
+                )
+            )
+        elif sort_param == "deadline":
+            items.sort(key=lambda it: (it.get("deadline") is None, it.get("deadline") or "9999"))
+
         return JsonResponse({"count": len(items), "results": items}, status=200)
 
     # POST /api/opportunities
@@ -374,6 +476,13 @@ def opportunities_collection(request):
     if reg_url is None:
         return JsonResponse({"error": "Link pendaftaran harus berupa URL http:// atau https:// yang valid."}, status=400)
 
+    raw_format = _s(data.get("format"))[:100]
+    raw_mode = data.get("attendance_mode") if "attendance_mode" in data else data.get("attendanceMode", "")
+    raw_fee = data.get("fee_type") if "fee_type" in data else data.get("feeType", "")
+    attendance_mode = _infer_attendance_mode(raw_mode, raw_format)
+    fee_type = _infer_fee_type(raw_fee, raw_format)
+    format_label = _compose_format_label(attendance_mode, fee_type, raw_format)
+
     actor_email = _get_actor_email(request)
     user = request.user
 
@@ -383,7 +492,9 @@ def opportunities_collection(request):
         organizer=_s(data.get("organizer")),
         summary=_s(data.get("summary")),
         description=_s(data.get("description")),
-        format=_s(data.get("format"))[:100],
+        format=format_label,
+        attendance_mode=attendance_mode,
+        fee_type=fee_type,
         benefits=benefits,
         registration_url=reg_url,
         deadline=deadline_val,
@@ -453,6 +564,24 @@ def opportunity_detail(request, opp_id: int):
             return JsonResponse({"error": "Link pendaftaran harus berupa URL http:// atau https:// yang valid."}, status=400)
         updates["registration_url"] = reg_url
 
+    if "attendance_mode" in data or "attendanceMode" in data or "fee_type" in data or "feeType" in data or "format" in data:
+        next_format = updates.get("format", opp.format)
+        raw_mode = data.get("attendance_mode") if "attendance_mode" in data else data.get("attendanceMode")
+        raw_fee = data.get("fee_type") if "fee_type" in data else data.get("feeType")
+        next_mode = (
+            _infer_attendance_mode(raw_mode, next_format)
+            if raw_mode is not None
+            else _infer_attendance_mode(opp.attendance_mode, next_format)
+        )
+        next_fee = (
+            _infer_fee_type(raw_fee, next_format)
+            if raw_fee is not None
+            else _infer_fee_type(opp.fee_type, next_format)
+        )
+        updates["attendance_mode"] = next_mode
+        updates["fee_type"] = next_fee
+        updates["format"] = _compose_format_label(next_mode, next_fee, next_format)
+
     if "deadline" in data:
         if data["deadline"] in (None, ""):
             updates["deadline"] = None
@@ -468,6 +597,45 @@ def opportunity_detail(request, opp_id: int):
         opp.save()
 
     return JsonResponse(_serialize_opportunity(opp), status=200)
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def opportunity_track_view(request, opp_id: int):
+    """
+    POST /api/opportunities/<opp_id>/view
+    Catat klik/kunjungan unik per user (email untuk user login, session_key untuk guest)
+    agar pengurutan 'Terpopuler (Most Popular)' menghitung jumlah user berbeda.
+    """
+    opp = Opportunity.objects.filter(pk=opp_id).first()
+    if not opp:
+        return JsonResponse({"error": "Opportunity tidak ditemukan."}, status=404)
+
+    actor = _get_actor_email(request)
+    if actor:
+        viewer_key = f"user:{actor}"
+    else:
+        if not request.session.session_key:
+            request.session.create()
+        viewer_key = f"guest:{request.session.session_key}"
+
+    viewers = list(opp.viewed_by) if isinstance(opp.viewed_by, list) else []
+    is_new_view = viewer_key not in viewers
+    if is_new_view:
+        viewers.append(viewer_key)
+        opp.viewed_by = viewers
+        opp.save(update_fields=["viewed_by"])
+
+    count = len(viewers)
+    return JsonResponse(
+        {
+            "ok": True,
+            "isNewView": is_new_view,
+            "views_count": count,
+            "viewsCount": count,
+        },
+        status=200,
+    )
 
 def _serialize_user_mini(u) -> dict:
     profile = StudentProfile.objects.filter(user=u).first()

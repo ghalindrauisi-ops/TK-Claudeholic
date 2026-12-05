@@ -51,14 +51,28 @@ class Opportunity(models.Model):
         ("closed", "Closed"),
     ]
 
+    ATTENDANCE_CHOICES = [
+        ("online", "Online"),
+        ("offline", "Offline"),
+        ("hybrid", "Hybrid"),
+    ]
+
+    FEE_CHOICES = [
+        ("gratis", "Gratis"),
+        ("berbayar", "Berbayar"),
+    ]
+
     title = models.CharField(max_length=200)
     category = models.CharField(max_length=30, choices=CATEGORY_CHOICES, default="competition")
     organizer = models.CharField(max_length=150, blank=True)
     summary = models.TextField(blank=True)
     description = models.TextField(blank=True)
     format = models.CharField(max_length=100, blank=True)
+    attendance_mode = models.CharField(max_length=20, choices=ATTENDANCE_CHOICES, blank=True, default="")
+    fee_type = models.CharField(max_length=20, choices=FEE_CHOICES, blank=True, default="")
     benefits = models.JSONField(default=list, blank=True)
     registration_url = models.URLField(max_length=500, blank=True, default="")
+    viewed_by = models.JSONField(default=list, blank=True)
     deadline = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="published")
 

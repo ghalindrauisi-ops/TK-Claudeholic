@@ -731,4 +731,78 @@ class BugFixRegressionTests(TestCase):
         self.assertEqual(self.sindi_prof.achievements[0]["certData"], cert_url)
         self.assertEqual(self.sindi_prof.achievements[0]["certUrl"], cert_url)
 
+    def test_opportunity_mode_fee_filters_unique_views_popular_sort_and_non_competitive_interest(self):
+        self.client.force_login(self.sindi)
+        # 1. Buat Lomba Online Berbayar
+        lomba = self.client.post(
+            "/api/opportunities",
+            data=json.dumps(
+                {
+                    "title": "Hackathon Online Pro",
+                    "category": "Lomba & Kompetisi",
+                    "organizer": "BEM UI",
+                    "attendance_mode": "online",
+                    "fee_type": "berbayar",
+                    "benefits": ["Hadiah"],
+                }
+            ),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(lomba["attendance_mode"], "online")
+        self.assertEqual(lomba["fee_type"], "berbayar")
+        self.assertEqual(lomba["format"], "Online • Berbayar")
+        self.assertTrue(lomba["is_competitive"])
+
+        # 2. Buat Workshop Offline Gratis (non-kompetitif)
+        workshop = self.client.post(
+            "/api/opportunities",
+            data=json.dumps(
+                {
+                    "title": "Workshop UI/UX Dasar",
+                    "category": "Workshop & Seminar",
+                    "organizer": "RISTEK",
+                    "attendance_mode": "offline",
+                    "fee_type": "gratis",
+                    "benefits": ["Ilmu"],
+                }
+            ),
+            content_type="application/json",
+        ).json()
+        self.assertFalse(workshop["is_competitive"])
+
+        # Tidak boleh buat Team Room untuk Workshop/Seminar/Events -> 400
+        bad_room = self.client.post(
+            "/api/rooms",
+            data=json.dumps({"title": "Tim Workshop", "opportunity_id": workshop["id"], "slots_total": 3}),
+            content_type="application/json",
+        )
+        self.assertEqual(bad_room.status_code, 400)
+
+        # Filter ?mode=offline&fee=gratis hanya mengembalikan workshop
+        filtered = self.client.get("/api/opportunities?mode=offline&fee=gratis").json()["results"]
+        self.assertEqual([o["id"] for o in filtered], [workshop["id"]])
+
+        # Unique view tracking: Sindi klik 2x tetap 1, Ghali klik -> jadi 2
+        v1 = self.client.post(f"/api/opportunities/{lomba['id']}/view").json()
+        v2 = self.client.post(f"/api/opportunities/{lomba['id']}/view").json()
+        self.assertEqual(v1["viewsCount"], 1)
+        self.assertEqual(v2["viewsCount"], 1)
+
+        self.client.force_login(self.member)
+        v3 = self.client.post(f"/api/opportunities/{lomba['id']}/view").json()
+        self.assertEqual(v3["viewsCount"], 2)
+
+        # Sort ?sort=popular menempatkan lomba (2 unique views) di urutan pertama
+        popular = self.client.get("/api/opportunities?sort=popular").json()["results"]
+        self.assertEqual(popular[0]["id"], lomba["id"])
+
+        # Interested count untuk Workshop terintegrasi dari jumlah user yang save
+        self.sindi_prof.saved_ids = [str(workshop["id"])]
+        self.sindi_prof.save(update_fields=["saved_ids"])
+        self.member_prof.saved_ids = [str(workshop["id"])]
+        self.member_prof.save(update_fields=["saved_ids"])
+
+        w_detail = self.client.get(f"/api/opportunities/{workshop['id']}").json()
+        self.assertEqual(w_detail["interestedCount"], 2)
+
 

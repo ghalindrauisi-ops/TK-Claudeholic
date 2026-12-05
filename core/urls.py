@@ -35,6 +35,7 @@ urlpatterns = [
     # Opportunities
     path("api/opportunities", views.opportunities_collection, name="opportunities_collection"),
     path("api/opportunities/<int:opp_id>", views.opportunity_detail, name="opportunity_detail"),
+    path("api/opportunities/<int:opp_id>/view", views.opportunity_track_view, name="opportunity_track_view"),
     # Team Rooms, Invites, & Join Requests
     path("api/rooms", room_views.rooms_collection, name="rooms_collection"),
     path("api/rooms/<int:room_id>", room_views.room_detail, name="room_detail"),

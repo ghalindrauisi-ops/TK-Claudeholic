@@ -6,7 +6,7 @@ from django.views.decorators.http import require_http_methods
 
 from .models import Opportunity, Room, RoomInvite, RoomJoinRequest, StudentProfile
 from .notification_views import notify
-from .views import _get_actor_email, _is_admin_actor, _parse_json_body, _s
+from .views import _get_actor_email, _is_admin_actor, _is_competitive_category, _parse_json_body, _s
 
 VALID_ROOM_STATUSES = {value for value, _ in Room.STATUS_CHOICES}
 
@@ -181,6 +181,8 @@ def rooms_collection(request):
         opportunity = Opportunity.objects.filter(pk=opp_id).first()
         if not opportunity:
             return _err("Opportunity tidak ditemukan.", 404)
+        if not _is_competitive_category(opportunity.category):
+            return _err("Fitur Team Room hanya tersedia untuk kategori Lomba & Kompetisi.", 400)
 
     user = request.user if (getattr(request, "user", None) and request.user.is_authenticated) else None
     room = Room.objects.create(

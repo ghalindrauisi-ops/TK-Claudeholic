@@ -837,6 +837,25 @@
           <button type="button" class="filter-chip" data-cat="Lomba & Kompetisi">Lomba &amp; Kompetisi</button>
           <button type="button" class="filter-chip" data-cat="Workshop & Seminar">Workshop &amp; Seminar</button>
           <button type="button" class="filter-chip" data-cat="Events">Events</button>
+
+          <div class="filter-controls-cluster">
+            <select id="explore-filter-mode" class="filter-select" aria-label="Filter Format Pelaksanaan">
+              <option value="all">Semua Format</option>
+              <option value="online">Online</option>
+              <option value="offline">Offline</option>
+              <option value="hybrid">Hybrid</option>
+            </select>
+            <select id="explore-filter-fee" class="filter-select" aria-label="Filter Biaya">
+              <option value="all">Semua Biaya</option>
+              <option value="gratis">Gratis</option>
+              <option value="berbayar">Berbayar</option>
+            </select>
+            <select id="explore-sort-by" class="filter-select" aria-label="Urutkan Kegiatan">
+              <option value="latest">Urutkan: Terbaru</option>
+              <option value="popular">Urutkan: Terpopuler</option>
+              <option value="deadline">Urutkan: Tenggat Terdekat</option>
+            </select>
+          </div>
         </div>
 
         <div id="opportunities-grid" class="cards-grid"></div>
@@ -1089,14 +1108,26 @@
 
         <div class="form-row-2">
           <label class="form-label">
-            <span>Tenggat Pendaftaran (Hari dari sekarang)</span>
-            <input type="number" id="post-days" min="1" max="120" value="7" required />
+            <span>Format Pelaksanaan</span>
+            <select id="post-mode" required>
+              <option value="online">Online</option>
+              <option value="offline">Offline</option>
+              <option value="hybrid" selected>Hybrid</option>
+            </select>
           </label>
           <label class="form-label">
-            <span>Format &amp; Biaya</span>
-            <input type="text" id="post-format" required value="Hybrid • Gratis" placeholder="Online / Offline • Gratis" />
+            <span>Biaya</span>
+            <select id="post-fee" required>
+              <option value="gratis" selected>Gratis</option>
+              <option value="berbayar">Berbayar</option>
+            </select>
           </label>
         </div>
+
+        <label class="form-label">
+          <span>Tenggat Pendaftaran (Hari dari sekarang)</span>
+          <input type="number" id="post-days" min="1" max="120" value="7" required />
+        </label>
 
         <label class="form-label">
           <span>Deskripsi Kegiatan (Opsional)</span>
