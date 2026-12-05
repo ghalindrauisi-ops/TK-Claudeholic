@@ -1034,6 +1034,76 @@
       <section id="tab-opp-detail" class="tab-section hidden" aria-label="Halaman Detail Info Lomba">
         <div id="opp-detail-page-container" class="opp-detail-page-shell"></div>
       </section>
+
+      <!-- TAB 8: HALAMAN CHAT ROOM & DIRECT MESSAGE -->
+      <section id="tab-chat" class="tab-section hidden" aria-label="Halaman Percakapan">
+        <div class="chat-page-shell">
+          <div class="chat-page-card">
+            <div class="opp-detail-page-topbar page-popup-topbar">
+              <button type="button" id="chat-page-back-btn" class="btn-opp-back">
+                <span aria-hidden="true">←</span>
+                <span>Kembali</span>
+              </button>
+              <div class="opp-page-breadcrumb">
+                <span class="modal-brand-word" id="chat-modal-badge" style="font-size:0.86rem;">Group Room Chat</span>
+                <span class="creator-badge creator-badge-sm" id="chat-modal-subbadge">Real-Time Sync</span>
+              </div>
+            </div>
+
+            <div class="chat-header-profile">
+              <div id="chat-modal-avatar-wrap" class="hidden"></div>
+              <div style="min-width:0;flex:1;">
+                <h2 id="chat-modal-title" class="section-title" style="margin-bottom:0.15rem;" data-tab-heading>Diskusi Tim</h2>
+                <p id="chat-modal-subtitle" class="modal-subtitle" style="margin-bottom:0;">Koordinasi strategi, peran, dan tenggat bersama anggota tim.</p>
+              </div>
+              <button type="button" id="btn-chat-view-profile" class="btn-friend-mini hidden">Lihat Profil</button>
+            </div>
+
+            <!-- Leader Lock / Unlock Banner & Quick Invite (Shown on Room Chat) -->
+            <div id="chat-lock-banner" class="chat-lock-banner hidden">
+              <div class="chat-lock-info">
+                <span id="chat-lock-icon" class="chat-lock-icon" aria-hidden="true"></span>
+                <div>
+                  <p id="chat-lock-title" class="chat-lock-title">Fitur Chat Dikunci oleh Ketua Tim</p>
+                  <p id="chat-lock-desc" class="chat-lock-desc">Pesan baru baru bisa dikirim setelah Ketua membuka fitur chat.</p>
+                </div>
+              </div>
+              <div class="chat-lock-actions">
+                <button type="button" id="btn-chat-invite-friends" class="btn-friend-mini hidden">+ Invite Teman</button>
+                <button type="button" id="btn-toggle-room-chat" class="btn-chat-lock-toggle hidden">Buka Chat</button>
+              </div>
+            </div>
+
+            <div id="chat-messages-box" class="chat-messages-box chat-page-messages-box" aria-live="polite"></div>
+
+            <p id="chat-composer-error" class="chat-composer-error hidden" role="alert"></p>
+
+            <form id="form-send-chat" class="chat-composer-form" novalidate>
+              <input type="text" id="chat-message-input" placeholder="Tulis pesan untuk tim..." autocomplete="off" />
+              <button type="submit" id="chat-send-btn" class="btn-primary-indigo">Kirim</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 9: HALAMAN LIHAT PROFIL MAHASISWA LAIN -->
+      <section id="tab-user-profile" class="tab-section hidden" aria-label="Halaman Profil Mahasiswa">
+        <div class="profile-page-shell">
+          <div class="opp-detail-page-topbar">
+            <button type="button" id="view-profile-back-btn" class="btn-opp-back">
+              <span aria-hidden="true">←</span>
+              <span>Kembali</span>
+            </button>
+            <div class="opp-page-breadcrumb">
+              <span class="modal-brand-word" style="font-size:0.86rem;">PROFIL MAHASISWA</span>
+              <span class="creator-badge creator-badge-sm" id="view-profile-badge">Identitas Akademik</span>
+            </div>
+          </div>
+          <div class="profile-card motion-card">
+            <div id="view-profile-body"></div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="app-footer">
@@ -1187,18 +1257,13 @@
             <span id="post-deadline-preview" class="deadline-preview-badge">7 hari lagi</span>
           </div>
           <input type="hidden" id="post-deadline-iso" />
-          <div class="deadline-presets-row">
-            <button type="button" class="deadline-preset-btn" data-deadline-preset="3">+3 Hari</button>
-            <button type="button" class="deadline-preset-btn active" data-deadline-preset="7">+7 Hari</button>
-            <button type="button" class="deadline-preset-btn" data-deadline-preset="14">+14 Hari</button>
-            <button type="button" class="deadline-preset-btn" data-deadline-preset="30">+30 Hari</button>
-          </div>
+          <input type="hidden" id="post-deadline-date" />
           <div id="post-deadline-calendar-box" class="inline-cal-picker"></div>
           <div class="deadline-time-row">
-            <label class="deadline-time-field">
-              <span>Tanggal Dipilih</span>
-              <input type="date" id="post-deadline-date" required />
-            </label>
+            <div class="deadline-time-field">
+              <span>Tanggal Dipilih (Kalender)</span>
+              <div id="post-deadline-date-display" class="deadline-selected-readout">-</div>
+            </div>
             <label class="deadline-time-field">
               <span>Jam Tenggat (WIB)</span>
               <input type="time" id="post-deadline-time" value="23:59" required />
@@ -1318,56 +1383,6 @@
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- MODAL 6: TEAM ROOM CHAT & DIRECT FRIEND CHAT (PAGE POPUP) -->
-  <!-- ========================================================= -->
-  <div id="modal-team-chat" class="modal-backdrop page-popup-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="chat-modal-title">
-    <div class="modal-card page-popup-card chat-page-popup-card">
-      <div class="opp-detail-page-topbar page-popup-topbar">
-        <button type="button" id="chat-page-back-btn" class="btn-opp-back">
-          <span aria-hidden="true">←</span>
-          <span>Kembali</span>
-        </button>
-        <div class="opp-page-breadcrumb">
-          <span class="modal-brand-word" id="chat-modal-badge" style="font-size:0.86rem;">Group Room Chat</span>
-          <span class="creator-badge creator-badge-sm" id="chat-modal-subbadge">Real-Time Sync</span>
-        </div>
-      </div>
-
-      <div class="chat-header-profile">
-        <div id="chat-modal-avatar-wrap" class="hidden"></div>
-        <div style="min-width:0;flex:1;">
-          <h3 id="chat-modal-title" class="modal-title" style="margin-bottom:0.15rem;">Diskusi Tim</h3>
-          <p id="chat-modal-subtitle" class="modal-subtitle" style="margin-bottom:0;">Koordinasi strategi, peran, dan tenggat bersama anggota tim.</p>
-        </div>
-        <button type="button" id="btn-chat-view-profile" class="btn-friend-mini hidden">Lihat Profil</button>
-      </div>
-
-      <!-- Leader Lock / Unlock Banner & Quick Invite (Shown on Room Chat) -->
-      <div id="chat-lock-banner" class="chat-lock-banner hidden">
-        <div class="chat-lock-info">
-          <span id="chat-lock-icon" class="chat-lock-icon" aria-hidden="true"></span>
-          <div>
-            <p id="chat-lock-title" class="chat-lock-title">Fitur Chat Dikunci oleh Ketua Tim</p>
-            <p id="chat-lock-desc" class="chat-lock-desc">Pesan baru baru bisa dikirim setelah Ketua membuka fitur chat.</p>
-          </div>
-        </div>
-        <div class="chat-lock-actions">
-          <button type="button" id="btn-chat-invite-friends" class="btn-friend-mini hidden">+ Invite Teman</button>
-          <button type="button" id="btn-toggle-room-chat" class="btn-chat-lock-toggle hidden">Buka Chat</button>
-        </div>
-      </div>
-
-      <div id="chat-messages-box" class="chat-messages-box chat-page-messages-box" aria-live="polite"></div>
-
-      <p id="chat-composer-error" class="chat-composer-error hidden" role="alert"></p>
-
-      <form id="form-send-chat" class="chat-composer-form" novalidate>
-        <input type="text" id="chat-message-input" placeholder="Tulis pesan untuk tim..." autocomplete="off" />
-        <button type="submit" id="chat-send-btn" class="btn-primary-indigo">Kirim</button>
-      </form>
-    </div>
-  </div>
 
   <!-- ========================================================= -->
   <!-- MODAL 7: CONNECTIONS / TEMAN SAYA & CARI TEMAN            -->
@@ -1521,25 +1536,6 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- MODAL 11: LIHAT PROFIL MAHASISWA (PAGE POPUP WITH NAVBAR) -->
-  <!-- ========================================================= -->
-  <div id="modal-view-profile" class="modal-backdrop page-popup-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="view-profile-title">
-    <div class="modal-card page-popup-card profile-page-popup-card">
-      <div class="opp-detail-page-topbar page-popup-topbar">
-        <button type="button" id="view-profile-back-btn" class="btn-opp-back">
-          <span aria-hidden="true">←</span>
-          <span>Kembali</span>
-        </button>
-        <div class="opp-page-breadcrumb">
-          <span class="modal-brand-word" style="font-size:0.86rem;">PROFIL MAHASISWA</span>
-          <span class="creator-badge creator-badge-sm" id="view-profile-badge">Identitas Akademik</span>
-        </div>
-      </div>
-      <div id="view-profile-body"></div>
-    </div>
-  </div>
-
-  <!-- ========================================================= -->
   <!-- MODAL 12: ATUR DEADLINE / TANGGAL TENGGAT VIA KALENDER    -->
   <!-- ========================================================= -->
   <div id="modal-deadline-editor" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="deadline-editor-title">
@@ -1554,22 +1550,17 @@
 
       <form id="form-deadline-editor" class="modal-form">
         <input type="hidden" id="deadline-editor-opp-id" />
+        <input type="hidden" id="deadline-editor-date" />
         <div class="deadline-picker-head">
           <span>Pratinjau Tenggat Baru</span>
           <span id="deadline-editor-preview" class="deadline-preview-badge">-</span>
         </div>
-        <div class="deadline-presets-row">
-          <button type="button" class="deadline-preset-btn" data-editor-preset="3">+3 Hari</button>
-          <button type="button" class="deadline-preset-btn" data-editor-preset="7">+7 Hari</button>
-          <button type="button" class="deadline-preset-btn" data-editor-preset="14">+14 Hari</button>
-          <button type="button" class="deadline-preset-btn" data-editor-preset="30">+30 Hari</button>
-        </div>
         <div id="deadline-editor-calendar-box" class="inline-cal-picker"></div>
         <div class="deadline-time-row">
-          <label class="deadline-time-field">
-            <span>Tanggal Tenggat</span>
-            <input type="date" id="deadline-editor-date" required />
-          </label>
+          <div class="deadline-time-field">
+            <span>Tanggal Tenggat (Kalender)</span>
+            <div id="deadline-editor-date-display" class="deadline-selected-readout">-</div>
+          </div>
           <label class="deadline-time-field">
             <span>Jam Tenggat (WIB)</span>
             <input type="time" id="deadline-editor-time" value="23:59" required />

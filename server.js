@@ -2835,7 +2835,21 @@ function toDosTimeDate(date) {
 
 function collectAllowlistedProjectFiles() {
   const entries = [];
-  const rootAllowlist = ['server.js', 'package.json', 'metadata.json', 'README.md', '.env.example', '.gitignore'];
+  const rootAllowlist = [
+    'server.js',
+    'package.json',
+    'metadata.json',
+    'README.md',
+    '.env.example',
+    '.gitignore',
+    'manage.py',
+    'requirements.txt',
+    'pyproject.toml',
+    'vercel.json',
+    'tsconfig.json',
+    'vite.config.ts',
+    'bun.lock'
+  ];
 
   for (const relName of rootAllowlist) {
     const absPath = path.resolve(__dirname, relName);
@@ -2850,7 +2864,7 @@ function collectAllowlistedProjectFiles() {
     }
   }
 
-  const walkPublic = (dirPath, relPrefix) => {
+  const walkAllowlistedDir = (baseDir, dirPath, relPrefix) => {
     let items = [];
     try {
       items = fs.readdirSync(dirPath, { withFileTypes: true });
@@ -2860,9 +2874,17 @@ function collectAllowlistedProjectFiles() {
     items.sort((a, b) => a.name.localeCompare(b.name));
     for (const item of items) {
       if (item.name.startsWith('.')) continue;
-      if (item.name === 'node_modules' || item.name.endsWith('.zip') || item.name.endsWith('.log')) continue;
+      if (
+        item.name === 'node_modules' ||
+        item.name === '__pycache__' ||
+        item.name.endsWith('.pyc') ||
+        item.name.endsWith('.zip') ||
+        item.name.endsWith('.log')
+      ) {
+        continue;
+      }
       const absChild = path.resolve(dirPath, item.name);
-      if (!absChild.startsWith(publicDir + path.sep)) continue;
+      if (!absChild.startsWith(baseDir + path.sep)) continue;
       let st;
       try {
         st = fs.lstatSync(absChild);
@@ -2872,14 +2894,17 @@ function collectAllowlistedProjectFiles() {
       if (st.isSymbolicLink()) continue;
       const nextRel = `${relPrefix}/${item.name}`;
       if (st.isDirectory()) {
-        walkPublic(absChild, nextRel);
+        walkAllowlistedDir(baseDir, absChild, nextRel);
       } else if (st.isFile()) {
         entries.push({ zipPath: `TK-Claudeholic/${nextRel}`, absPath: absChild, mtime: st.mtime });
       }
     }
   };
 
-  walkPublic(publicDir, 'public');
+  for (const dirName of ['public', 'core', 'config', 'scripts', 'src']) {
+    const dirAbs = path.join(__dirname, dirName);
+    walkAllowlistedDir(dirAbs, dirAbs, dirName);
+  }
   return entries;
 }
 

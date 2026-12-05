@@ -386,7 +386,12 @@ function fromApiOpportunity(api) {
     registrationUrl: regUrl,
     status: api.status || "active",
     isExpired: Boolean(api.is_expired ?? api.isExpired),
-    roomOpeners: isCompetitive && Array.isArray(api.roomOpeners) ? api.roomOpeners : []
+    roomOpeners: isCompetitive && Array.isArray(api.roomOpeners)
+      ? api.roomOpeners.map((op) => ({
+          ...op,
+          photoUrl: op.photoUrl || op.photo_url || ""
+        }))
+      : []
   };
 }
 
@@ -719,9 +724,9 @@ function formatDeadlineBadgeText(ms) {
 function createDeadlineCalendarController({
   calendarBoxId,
   dateInputId,
+  dateDisplayId,
   timeInputId,
-  previewId,
-  presetSelector
+  previewId
 }) {
   const today = new Date();
   let viewYear = today.getFullYear();
@@ -730,15 +735,27 @@ function createDeadlineCalendarController({
   const renderCalendar = () => {
     const box = document.getElementById(calendarBoxId);
     const dateInput = document.getElementById(dateInputId);
+    const dateDisplayEl = dateDisplayId ? document.getElementById(dateDisplayId) : null;
     const timeInput = document.getElementById(timeInputId);
     const previewEl = document.getElementById(previewId);
     if (!box || !dateInput) return;
 
     const selectedYmd = dateInput.value || toLocalYmd(new Date(Date.now() + 7 * DAY_MS));
+    if (!dateInput.value) dateInput.value = selectedYmd;
     const timeVal = timeInput?.value || "23:59";
     const parsedTarget = new Date(`${selectedYmd}T${timeVal}:00`);
-    if (previewEl && !Number.isNaN(parsedTarget.getTime())) {
-      previewEl.textContent = formatDeadlineBadgeText(parsedTarget.getTime());
+    if (!Number.isNaN(parsedTarget.getTime())) {
+      if (dateDisplayEl) {
+        dateDisplayEl.textContent = parsedTarget.toLocaleDateString("id-ID", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          year: "numeric"
+        });
+      }
+      if (previewEl) {
+        previewEl.textContent = formatDeadlineBadgeText(parsedTarget.getTime());
+      }
     }
 
     const monthStart = new Date(viewYear, viewMonth, 1);
@@ -788,7 +805,6 @@ function createDeadlineCalendarController({
         const ymd = btn.dataset.inlineCalYmd;
         if (!ymd) return;
         dateInput.value = ymd;
-        document.querySelectorAll(presetSelector).forEach((p) => p.classList.remove("active"));
         renderCalendar();
       });
     });
@@ -827,39 +843,12 @@ function createDeadlineCalendarController({
   };
 
   const bindInputs = () => {
-    const dateInput = document.getElementById(dateInputId);
     const timeInput = document.getElementById(timeInputId);
-    if (dateInput && !dateInput.dataset.calBound) {
-      dateInput.dataset.calBound = "1";
-      const minYmd = toLocalYmd(new Date());
-      dateInput.min = minYmd;
-      dateInput.addEventListener("change", () => {
-        if (dateInput.value) {
-          const parts = dateInput.value.split("-").map(Number);
-          if (parts.length === 3) {
-            viewYear = parts[0];
-            viewMonth = parts[1] - 1;
-          }
-        }
-        document.querySelectorAll(presetSelector).forEach((p) => p.classList.remove("active"));
-        renderCalendar();
-      });
-    }
     if (timeInput && !timeInput.dataset.calBound) {
       timeInput.dataset.calBound = "1";
       timeInput.addEventListener("change", renderCalendar);
+      timeInput.addEventListener("input", renderCalendar);
     }
-    document.querySelectorAll(presetSelector).forEach((btn) => {
-      if (btn.dataset.calBound) return;
-      btn.dataset.calBound = "1";
-      btn.addEventListener("click", () => {
-        const daysOffset = Number(btn.dataset.deadlinePreset || btn.dataset.editorPreset || 7);
-        const target = new Date(Date.now() + daysOffset * DAY_MS);
-        target.setHours(23, 59, 0, 0);
-        document.querySelectorAll(presetSelector).forEach((p) => p.classList.toggle("active", p === btn));
-        setDateFromMs(target.getTime());
-      });
-    });
   };
 
   return { renderCalendar, setDateFromMs, setDateFromYmd, getDeadlineDate, bindInputs };
@@ -868,17 +857,17 @@ function createDeadlineCalendarController({
 const postDeadlinePicker = createDeadlineCalendarController({
   calendarBoxId: "post-deadline-calendar-box",
   dateInputId: "post-deadline-date",
+  dateDisplayId: "post-deadline-date-display",
   timeInputId: "post-deadline-time",
-  previewId: "post-deadline-preview",
-  presetSelector: "[data-deadline-preset]"
+  previewId: "post-deadline-preview"
 });
 
 const editorDeadlinePicker = createDeadlineCalendarController({
   calendarBoxId: "deadline-editor-calendar-box",
   dateInputId: "deadline-editor-date",
+  dateDisplayId: "deadline-editor-date-display",
   timeInputId: "deadline-editor-time",
-  previewId: "deadline-editor-preview",
-  presetSelector: "[data-editor-preset]"
+  previewId: "deadline-editor-preview"
 });
 
 function resetPostFormMode(defaultYmd = null) {
@@ -888,12 +877,10 @@ function resetPostFormMode(defaultYmd = null) {
   document.querySelector("#form-post-info button[type='submit']").textContent = "Publikasikan ke Explore";
   postDeadlinePicker.bindInputs();
   if (defaultYmd) {
-    document.querySelectorAll("[data-deadline-preset]").forEach((p) => p.classList.remove("active"));
     postDeadlinePicker.setDateFromYmd(defaultYmd, "23:59");
   } else {
     const defaultDate = new Date(Date.now() + 7 * DAY_MS);
     defaultDate.setHours(23, 59, 0, 0);
-    document.querySelectorAll("[data-deadline-preset]").forEach((p) => p.classList.toggle("active", p.dataset.deadlinePreset === "7"));
     postDeadlinePicker.setDateFromMs(defaultDate.getTime());
   }
 }
@@ -904,7 +891,6 @@ function openEditOpportunityModal(opp) {
   document.getElementById("post-title").value = opp.title;
   document.getElementById("post-category").value = opp.category;
   document.getElementById("post-organizer").value = opp.organizer;
-  document.querySelectorAll("[data-deadline-preset]").forEach((p) => p.classList.remove("active"));
   postDeadlinePicker.setDateFromMs(Math.max(Date.now() + HOUR_MS, Number(opp.deadline || Date.now() + 7 * DAY_MS)));
   const modeSelect = document.getElementById("post-mode");
   if (modeSelect) modeSelect.value = opp.attendanceMode || inferAttendanceMode("", opp.format) || "hybrid";
@@ -927,7 +913,6 @@ function openDeadlineEditorModal(opp) {
   if (oppIdInput) oppIdInput.value = String(opp.id);
   if (subEl) subEl.innerHTML = `Kegiatan: <strong>${escapeHTML(opp.title)}</strong>`;
   editorDeadlinePicker.bindInputs();
-  document.querySelectorAll("[data-editor-preset]").forEach((p) => p.classList.remove("active"));
   editorDeadlinePicker.setDateFromMs(Math.max(Date.now() + HOUR_MS, Number(opp.deadline || Date.now() + 7 * DAY_MS)));
   openModal("modal-deadline-editor");
 }
@@ -1275,6 +1260,8 @@ const state = {
   user: loadUserSession(), // hydrated from localStorage when logged in
   activeTab: "explore",
   returnTab: "explore",
+  chatReturnTab: "rooms",
+  profileReturnTarget: null,
   selectedOppId: null,
   selectedCategory: "Semua",
   selectedMode: "all",
@@ -1320,9 +1307,17 @@ const LAST_PAGE_STATE_KEY = "sinfo_last_page_state";
 function saveLastPageState() {
   try {
     const isDashboardVisible = !document.getElementById("dashboard-view")?.classList.contains("hidden");
+    const persistedTab =
+      state.activeTab === "chat"
+        ? state.chatReturnTab || "rooms"
+        : state.activeTab === "user-profile"
+        ? (state.profileReturnTarget?.tab === "chat"
+            ? state.chatReturnTab || "rooms"
+            : state.profileReturnTarget?.tab || state.returnTab || "explore")
+        : state.activeTab || "explore";
     const payload = {
       inDashboard: Boolean(isDashboardVisible),
-      activeTab: state.activeTab || "explore",
+      activeTab: persistedTab,
       returnTab: state.returnTab || "explore",
       selectedOppId: state.selectedOppId || null,
       selectedCategory: state.selectedCategory || "Semua"
@@ -1417,7 +1412,7 @@ function renderProfileModalContent(u, { loading = false } = {}) {
   const univ = u.univ || "Universitas Indonesia";
   const major = u.major || "Mahasiswa";
   const batch = u.batch || "";
-  const photoUrl = typeof u.photoUrl === "string" ? u.photoUrl : "";
+  const photoUrl = resolveLeaderPhoto(email, u.photoUrl || u.photo_url || "");
   const hasPhoto = isSafeAvatarSrc(photoUrl);
   const interests = Array.isArray(u.interests) ? u.interests : [];
   const skills = Array.isArray(u.skills) ? u.skills : [];
@@ -1442,7 +1437,7 @@ function renderProfileModalContent(u, { loading = false } = {}) {
   }
 
   body.innerHTML = `
-    <div class="profile-avatar-header" style="margin-top:0.45rem;margin-bottom:1rem;">
+    <div class="profile-avatar-header" style="margin-top:0.15rem;margin-bottom:1.15rem;">
       <div class="profile-avatar-frame">
         <div class="profile-avatar-btn profile-avatar-circle" style="cursor:default;">
           ${
@@ -1453,7 +1448,7 @@ function renderProfileModalContent(u, { loading = false } = {}) {
         </div>
       </div>
       <div style="min-width:0;flex:1;">
-        <h3 id="view-profile-title" class="modal-title" style="margin-bottom:0.15rem;">${escapeHTML(name)}</h3>
+        <h2 id="view-profile-title" class="section-title" style="margin-bottom:0.15rem;" data-tab-heading>${escapeHTML(name)}</h2>
         <p class="section-desc" style="margin-bottom:0.15rem;">${escapeHTML(email || "-")}</p>
         ${actionBarHTML}
       </div>
@@ -1491,7 +1486,7 @@ function renderProfileModalContent(u, { loading = false } = {}) {
       <p class="benefits-label">Pencapaian &amp; Achievement (${achievements.length})</p>
       ${
         achievements.length
-          ? `<div class="ach-list" style="max-height:220px;">
+          ? `<div class="ach-list" style="max-height:240px;">
               ${achievements
                 .map((ach) => {
                   const title = typeof ach === "string" ? ach : ach?.title || "Pencapaian";
@@ -1523,7 +1518,6 @@ function renderProfileModalContent(u, { loading = false } = {}) {
     const personObj = { email, friendKey: email, name, univ, major, photoUrl, skills, interests };
     const rel = getFriendRelationship(personObj);
     if (rel.status === "accepted") {
-      closeModal("modal-view-profile");
       openFriendChatModal(rel.friend || personObj);
       return;
     }
@@ -1545,6 +1539,19 @@ function renderProfileModalContent(u, { loading = false } = {}) {
 async function openUserProfileModal(email, fallbackData = null) {
   const targetEmail = String(email || "").toLowerCase().trim();
   if (!targetEmail) return;
+
+  if (state.activeTab !== "user-profile") {
+    state.profileReturnTarget = {
+      tab: state.activeTab || state.returnTab || "explore",
+      activeChat: state.activeTab === "chat" ? state.activeChat : null
+    };
+  }
+
+  ["modal-room-detail", "modal-friends", "modal-invite-friends"].forEach((mid) => {
+    const mEl = document.getElementById(mid);
+    if (mEl && !mEl.classList.contains("hidden")) closeModal(mid);
+  });
+
   const cached = findCachedProfileByEmail(targetEmail);
   const initialUser = {
     email: targetEmail,
@@ -1552,14 +1559,14 @@ async function openUserProfileModal(email, fallbackData = null) {
     univ: fallbackData?.univ || cached?.univ || "Universitas Indonesia",
     major: fallbackData?.major || cached?.major || "Mahasiswa",
     batch: fallbackData?.batch || cached?.batch || "",
-    photoUrl: fallbackData?.photoUrl || cached?.photoUrl || "",
+    photoUrl: resolveLeaderPhoto(targetEmail, fallbackData?.photoUrl || fallbackData?.photo_url || cached?.photoUrl || ""),
     skills: fallbackData?.skills || cached?.skills || [],
     interests: fallbackData?.interests || cached?.interests || [],
     achievements: fallbackData?.achievements || cached?.achievements || [],
     verified: Boolean(fallbackData?.verified ?? cached?.verified)
   };
   renderProfileModalContent(initialUser, { loading: true });
-  openModal("modal-view-profile");
+  switchTab("user-profile", false);
 
   try {
     const res = await fetch(`/api/users/profile?email=${encodeURIComponent(targetEmail)}`, {
@@ -1578,6 +1585,49 @@ async function openUserProfileModal(email, fallbackData = null) {
   } catch (_err) {
     renderProfileModalContent(initialUser, { loading: false });
   }
+}
+
+function leaveChatPage() {
+  state.activeChat = null;
+  setChatComposerError("");
+  const target = state.chatReturnTab || "rooms";
+  if (target === "opp-detail" && state.selectedOppId) {
+    const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+    if (opp) {
+      openOpportunityDetailPage(opp, { withLoader: false });
+      return;
+    }
+  }
+  switchTab(target === "chat" || target === "user-profile" ? "rooms" : target, false);
+}
+
+function leaveUserProfilePage() {
+  const target = state.profileReturnTarget;
+  state.profileReturnTarget = null;
+  if (target?.tab === "chat" && target.activeChat) {
+    state.activeChat = target.activeChat;
+    if (target.activeChat.type === "room") {
+      const room = state.rooms.find((r) => r.id === target.activeChat.targetId) || null;
+      syncRoomChatLockUI(room);
+    } else {
+      syncRoomChatLockUI(null);
+    }
+    switchTab("chat", false);
+    renderActiveChatMessages();
+    return;
+  }
+  if (target?.tab === "opp-detail" && state.selectedOppId) {
+    const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+    if (opp) {
+      openOpportunityDetailPage(opp, { withLoader: false });
+      return;
+    }
+  }
+  const fallbackTab =
+    target?.tab && target.tab !== "chat" && target.tab !== "user-profile"
+      ? target.tab
+      : state.returnTab || "explore";
+  switchTab(fallbackTab, false);
 }
 
 // =====================================================================
@@ -1657,21 +1707,16 @@ function syncModalScrollLock() {
     (m) => !m.classList.contains("hidden")
   );
   const hasOpenModal = openModals.length > 0;
-  const hasPagePopupOpen = openModals.some((m) => m.classList.contains("page-popup-backdrop"));
   document.body.classList.toggle("modal-scroll-locked", hasOpenModal);
-  document.body.classList.toggle("page-popup-open", hasPagePopupOpen);
   if (window.SinfoMotion && typeof window.SinfoMotion.setSmoothScrollPaused === "function") {
     window.SinfoMotion.setSmoothScrollPaused(hasOpenModal);
   }
 }
 
 function closeAllPagePopups() {
-  ["modal-view-profile", "modal-team-chat"].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el && !el.classList.contains("hidden")) {
-      closeModal(id);
-    }
-  });
+  state.activeChat = null;
+  state.profileReturnTarget = null;
+  setChatComposerError("");
 }
 
 function openModal(id) {
@@ -1688,10 +1733,6 @@ function openModal(id) {
 function closeModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.add("hidden");
-  if (id === "modal-team-chat") {
-    state.activeChat = null;
-    setChatComposerError("");
-  }
   syncModalScrollLock();
 }
 
@@ -1863,10 +1904,14 @@ function closeMobileDrawers() {
 
 function switchTab(tabName, withLoader = true) {
   hideRoomHoverPopoutImmediate();
-  closeAllPagePopups();
   const executeSwitch = () => {
     if (tabName !== "opp-detail" && window.SinfoMotion && typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
       window.SinfoMotion.destroyOppOtherPinnedScroll();
+    }
+    if (tabName !== "chat" && tabName !== "user-profile") {
+      state.activeChat = null;
+      state.profileReturnTarget = null;
+      setChatComposerError("");
     }
     if (tabName === "profile" && state.activeTab !== "profile" && state.activeTab !== "opp-detail") {
       state.returnTab = ["explore", "rooms", "friends", "match", "save", "calendar"].includes(state.activeTab)
@@ -1877,7 +1922,28 @@ function switchTab(tabName, withLoader = true) {
     saveLastPageState();
     closeMobileDrawers();
     closeNotificationsPopover();
-    const navMatchTab = tabName === "opp-detail" ? (state.returnTab || "explore") : tabName;
+
+    let navMatchTab = tabName;
+    if (tabName === "opp-detail") {
+      navMatchTab = state.returnTab || "explore";
+    } else if (tabName === "chat") {
+      navMatchTab =
+        state.activeChat?.type === "room"
+          ? "rooms"
+          : state.activeChat?.type === "dm"
+          ? "friends"
+          : state.chatReturnTab || "rooms";
+    } else if (tabName === "user-profile") {
+      const parentTab = state.profileReturnTarget?.tab;
+      if (parentTab === "chat") {
+        navMatchTab = state.activeChat?.type === "room" ? "rooms" : "friends";
+      } else if (parentTab && parentTab !== "user-profile" && parentTab !== "opp-detail") {
+        navMatchTab = parentTab;
+      } else {
+        navMatchTab = state.returnTab || "explore";
+      }
+    }
+
     document.querySelectorAll(".dash-nav-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === navMatchTab);
     });
@@ -1892,12 +1958,14 @@ function switchTab(tabName, withLoader = true) {
         save: "Save",
         calendar: "Kalender",
         profile: "Profil",
-        "opp-detail": "Info Lomba"
+        "opp-detail": "Info Lomba",
+        chat: "Chat",
+        "user-profile": "Profil"
       };
       mobileLabel.textContent = labelMap[tabName] || "Menu";
     }
 
-    ["explore", "rooms", "friends", "match", "save", "calendar", "profile", "opp-detail"].forEach((t) => {
+    ["explore", "rooms", "friends", "match", "save", "calendar", "profile", "opp-detail", "chat", "user-profile"].forEach((t) => {
       const sec = document.getElementById(`tab-${t}`);
       if (sec) sec.classList.toggle("hidden", t !== tabName);
     });
@@ -1928,6 +1996,7 @@ function switchTab(tabName, withLoader = true) {
     if (tabName === "save") renderSaved();
     if (tabName === "calendar") renderCalendar();
     if (tabName === "profile") renderProfile();
+    if (tabName === "chat") renderActiveChatMessages();
     if (tabName !== "opp-detail" && window.SinfoMotion) {
       if (typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
         window.SinfoMotion.destroyOppOtherPinnedScroll();
@@ -1959,7 +2028,7 @@ function switchTab(tabName, withLoader = true) {
 }
 
 function syncFilterChips() {
-  document.querySelectorAll(".filter-chip").forEach((chip) => {
+  document.querySelectorAll(".filter-chip[data-cat]").forEach((chip) => {
     chip.classList.toggle("active", chip.dataset.cat === state.selectedCategory);
   });
 }
@@ -2038,13 +2107,17 @@ function createOpportunityCardHTML(opp) {
           <div class="avatar-stack-wrap" data-view-openers="${escapeHTML(opp.id)}" title="Lihat daftar pembuka room">
             <div class="avatar-stack">
               ${visibleOpeners
-                .map((op) => {
-                  const safePhoto = op.photoUrl && isSafeAvatarSrc(op.photoUrl) ? op.photoUrl : "";
-                  if (safePhoto) {
-                    return `<span class="opener-avatar" style="background:${escapeHTML(op.color || "#4f46e5")}" title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})"><img src="${escapeHTML(safePhoto)}" alt="${escapeHTML(op.name)}" /></span>`;
-                  }
-                  return `<span class="opener-avatar" style="background:${escapeHTML(op.color || "#4f46e5")}" title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})">${escapeHTML(op.initials || getInitials(op.name))}</span>`;
-                })
+                .map((op) =>
+                  renderSmallAvatarHTML(
+                    op.name,
+                    resolveLeaderPhoto(op.email, op.photoUrl || op.photo_url || ""),
+                    {
+                      bgColor: op.color || "#4f46e5",
+                      className: "opener-avatar",
+                      email: op.email || ""
+                    }
+                  )
+                )
                 .join("")}
             </div>
             <span class="opener-text">${escapeHTML(openerLabel)}</span>
@@ -2569,6 +2642,7 @@ function getDiscoverablePeers() {
   const register = (peer) => {
     const key = getFriendKey(peer);
     if (!key || (myEmail && key === myEmail)) return;
+    const resolvedPhoto = resolveLeaderPhoto(peer.email || key, peer.photoUrl || peer.photo_url || "");
     if (!map.has(key)) {
       map.set(key, {
         friendKey: key,
@@ -2579,10 +2653,12 @@ function getDiscoverablePeers() {
         major: peer.major || peer.role || "Mahasiswa",
         skills: Array.isArray(peer.skills) ? peer.skills : peer.role ? [peer.role] : [],
         initials: peer.initials || getInitials(peer.name || "MH"),
-        photoUrl: peer.photoUrl || "",
+        photoUrl: resolvedPhoto,
         friend_status: peer.friend_status || "none",
         friend_request_id: peer.friend_request_id ?? null
       });
+    } else if (resolvedPhoto && !map.get(key).photoUrl) {
+      map.get(key).photoUrl = resolvedPhoto;
     }
   };
 
@@ -2937,7 +3013,7 @@ function renderIncomingFriendRequests() {
       const reqId = req.request_id ?? req.id ?? "";
       const fromName = from.name || from.email || "Mahasiswa";
       const fromEmail = from.email || "";
-      const fromPhoto = from.photoUrl || "";
+      const fromPhoto = resolveLeaderPhoto(fromEmail, from.photoUrl || from.photo_url || "");
       return `
       <div class="invite-row" data-friend-req-id="${escapeHTML(reqId)}">
         <div class="invite-row-info-with-avatar ${fromEmail ? "is-profile-clickable" : ""}" ${fromEmail ? `data-view-user-profile="${escapeHTML(fromEmail)}"` : ""}>
@@ -3430,8 +3506,11 @@ async function openRoomChatModal(roomId) {
       }
     }
 
+    if (state.activeTab !== "chat" && state.activeTab !== "user-profile") {
+      state.chatReturnTab = state.activeTab || "rooms";
+    }
     syncRoomChatLockUI(room);
-    openModal("modal-team-chat");
+    switchTab("chat", false);
     renderActiveChatMessages();
 
     try {
@@ -3483,7 +3562,7 @@ async function openFriendChatModal(friend) {
     const viewProfileBtn = document.getElementById("btn-chat-view-profile");
     const partnerEmail = String(friend.email || friendKey || "").toLowerCase().trim();
     const cachedPartner = findCachedProfileByEmail(partnerEmail);
-    const partnerPhoto = friend.photoUrl || cachedPartner?.photoUrl || "";
+    const partnerPhoto = resolveLeaderPhoto(partnerEmail, friend.photoUrl || friend.photo_url || cachedPartner?.photoUrl || "");
 
     if (badge) badge.textContent = "Direct Chat Teman";
     if (subbadge) subbadge.textContent = "Tersimpan & Live";
@@ -3510,7 +3589,10 @@ async function openFriendChatModal(friend) {
     syncRoomChatLockUI(null);
     if (inputEl) inputEl.placeholder = `Kirim pesan ke ${friend.name}...`;
 
-    openModal("modal-team-chat");
+    if (state.activeTab !== "chat" && state.activeTab !== "user-profile") {
+      state.chatReturnTab = state.activeTab || "friends";
+    }
+    switchTab("chat", false);
     renderActiveChatMessages();
 
     try {
@@ -3871,7 +3953,7 @@ async function deleteRoom(roomId) {
     state.pendingRoomIds.delete(roomId);
     delete state.roomMessages[roomId];
     if (state.activeChat?.type === "room" && state.activeChat.targetId === roomId) {
-      closeModal("modal-team-chat");
+      leaveChatPage();
     }
     showToast("Team Room berhasil dihapus.");
     renderRooms();
@@ -3977,7 +4059,7 @@ async function leaveRoom(roomId, onUpdated) {
       );
     }
     if (state.activeChat?.type === "room" && state.activeChat.targetId === roomId) {
-      closeModal("modal-team-chat");
+      leaveChatPage();
     }
     showToast("Kamu telah keluar dari Team Room.");
     fetchNotifications();
@@ -4087,7 +4169,7 @@ function renderIncomingInvites() {
     .map((inv) => {
       const inviterEmail = inv.invited_by_email || "";
       const inviterName = inv.leader_name || inv.invited_by_name || inviterEmail || inv.invited_by || "Ketua Tim";
-      const inviterPhoto = inv.leader_photo_url || inv.invited_by_photo_url || "";
+      const inviterPhoto = resolveLeaderPhoto(inviterEmail, inv.leader_photo_url || inv.invited_by_photo_url || "");
       return `
       <div class="invite-row" data-invite-id="${escapeHTML(inv.id)}">
         <div class="invite-row-info-with-avatar ${inviterEmail ? "is-profile-clickable" : ""}" ${inviterEmail ? `data-view-user-profile="${escapeHTML(inviterEmail)}"` : ""}>
@@ -4520,7 +4602,7 @@ function renderIncomingMatchInvites() {
       const from = inv.from_user || {};
       const fromName = from.name || inv.from_email || "Mahasiswa";
       const fromEmail = from.email || inv.from_email || "";
-      const fromPhoto = from.photoUrl || "";
+      const fromPhoto = resolveLeaderPhoto(fromEmail, from.photoUrl || from.photo_url || "");
       const fromMeta = [from.univ || "", from.major || ""].filter(Boolean).join(" • ") || "Kolaborasi Tim";
       const oppTitle = inv.opp_title ? ` • ${inv.opp_title}` : "";
       const noteText = inv.message ? `"${inv.message}"` : "Mengajak kamu berkolaborasi di tim lomba/kegiatan.";
@@ -4641,7 +4723,7 @@ function renderSmartMatch() {
           matchScore: `${c.match_score ?? 75}% Cocok`,
           skills: Array.isArray(c.skills) ? c.skills : [],
           goal: reasons.length ? reasons.join(" · ") : "Siap berkolaborasi lintas kampus untuk lomba dan event.",
-          photoUrl: c.photoUrl || "",
+          photoUrl: resolveLeaderPhoto(emailKey, c.photoUrl || c.photo_url || ""),
           friend_status: c.friend_status || "none",
           friend_request_id: c.friend_request_id ?? null,
           invited: Boolean(c.invited)
@@ -4722,6 +4804,7 @@ function renderSmartMatch() {
         name: cand.name,
         univ: cand.univ,
         major: cand.major,
+        photoUrl: cand.photoUrl || "",
         skills: cand.skills,
         friend_status: cand.friend_status,
         friend_request_id: cand.friend_request_id
@@ -4935,10 +5018,10 @@ function renderProfile() {
   document.getElementById("profile-photo-badge-trigger")?.addEventListener("click", triggerPhotoPicker);
   document.getElementById("profile-btn-upload-photo")?.addEventListener("click", triggerPhotoPicker);
 
-  document.getElementById("profile-btn-remove-photo")?.addEventListener("click", () => {
+  document.getElementById("profile-btn-remove-photo")?.addEventListener("click", async () => {
     if (!state.user) return;
     state.user.photoUrl = "";
-    saveUserSession();
+    await saveUserSession();
     syncNavbarAuthUI();
     renderProfile();
     showToast("Foto profil dihapus.");
@@ -5458,21 +5541,38 @@ function openJoinLetterModal(target) {
   let targetTitle = "";
   let targetMeta = "";
   let roles = [];
+  let targetLeaderName = "Ketua Tim";
+  let targetLeaderEmail = "";
+  let targetLeaderPhoto = "";
 
   if (target.type === "room" && target.room) {
     targetTitle = target.room.roomName;
     targetMeta = `Ketua: ${formatShortLeaderName(target.room.leaderName)} (${formatShortUniv(target.room.leaderUniv)}) · ${target.room.oppTitle}`;
     roles = Array.isArray(target.room.neededRoles) ? target.room.neededRoles : [];
+    targetLeaderName = target.room.leaderName || "Ketua Tim";
+    targetLeaderEmail = target.room.leaderEmail || "";
+    targetLeaderPhoto = resolveLeaderPhoto(targetLeaderEmail, target.room.leaderPhotoUrl || "");
   } else if (target.type === "opener" && target.opener && target.opp) {
     targetTitle = `Tim ${formatShortLeaderName(target.opener.name)}`;
     targetMeta = `${formatShortUniv(target.opener.univ)} · ${target.opp.title}`;
     roles = target.opener.role ? [target.opener.role] : [];
+    targetLeaderName = target.opener.name || "Pembuka Tim";
+    targetLeaderEmail = target.opener.email || "";
+    targetLeaderPhoto = resolveLeaderPhoto(targetLeaderEmail, target.opener.photoUrl || "");
   }
 
   if (box) {
     box.innerHTML = `
-      <p class="join-target-title">${escapeHTML(targetTitle)}</p>
-      <p class="join-target-meta">${escapeHTML(targetMeta)}</p>
+      ${renderSmallAvatarHTML(targetLeaderName, targetLeaderPhoto, {
+        bgColor: "#4f46e5",
+        className: "opener-avatar",
+        email: targetLeaderEmail,
+        style: "margin-left:0;width:38px;height:38px;font-size:0.8rem;"
+      })}
+      <div style="min-width:0;flex:1;">
+        <p class="join-target-title">${escapeHTML(targetTitle)}</p>
+        <p class="join-target-meta">${escapeHTML(targetMeta)}</p>
+      </div>
     `;
   }
 
@@ -6970,7 +7070,7 @@ function connectRealtimeSocket() {
           state.pendingRoomIds.delete(delRoomId);
           delete state.roomMessages[delRoomId];
           if (state.activeChat?.type === "room" && state.activeChat.targetId === delRoomId) {
-            closeModal("modal-team-chat");
+            leaveChatPage();
           }
           if (state.activeTab === "rooms") renderRooms();
           if (state.activeTab === "explore") renderOpportunities();
@@ -7699,12 +7799,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     window.location.href = authConfigState.ssoLoginUrl || "/api/auth/sso/login";
   });
 
-  // Page-Popup Back Buttons (Chat & View Profile)
+  // Page Back Buttons (Chat & View Profile)
   document.getElementById("chat-page-back-btn")?.addEventListener("click", () => {
-    closeModal("modal-team-chat");
+    leaveChatPage();
   });
   document.getElementById("view-profile-back-btn")?.addEventListener("click", () => {
-    closeModal("modal-view-profile");
+    leaveUserProfilePage();
   });
 
   // Save Tab -> Open Kalender Tenggat
@@ -7821,7 +7921,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // Category Filter Chips (Full backend filter sync)
-  document.querySelectorAll(".filter-chip").forEach((chip) => {
+  document.querySelectorAll(".filter-chip[data-cat]").forEach((chip) => {
     chip.addEventListener("click", () => {
       state.selectedCategory = chip.dataset.cat;
       syncFilterChips();
