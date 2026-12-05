@@ -1968,42 +1968,46 @@ function getDiscoverablePeers() {
     })
   );
 
-  if (!state.discoveredApiUsers.length && !state.user) {
-    SMART_MATCH_CANDIDATES.forEach((c) =>
+  // Saat login dengan backend aktif, tampilkan hanya akun mahasiswa terdaftar nyata dari database
+  // (bukan kandidat dummy atau data pembuka room non-user yang tidak bisa di-Add Friend)
+  if (!ENABLE_BACKEND_SYNC || !state.user) {
+    if (!state.discoveredApiUsers.length) {
+      SMART_MATCH_CANDIDATES.forEach((c) =>
+        register({
+          friendKey: c.id,
+          name: c.name,
+          univ: c.univ,
+          major: c.major,
+          skills: c.skills
+        })
+      );
+    }
+
+    state.rooms.forEach((r) =>
       register({
-        friendKey: c.id,
-        name: c.name,
-        univ: c.univ,
-        major: c.major,
-        skills: c.skills
+        friendKey: r.leaderEmail || r.leaderName,
+        email: r.leaderEmail,
+        name: r.leaderName,
+        univ: r.leaderUniv,
+        major: `Ketua Room: ${r.roomName}`,
+        skills: r.neededRoles || []
       })
     );
+
+    state.opportunities.forEach((opp) => {
+      (opp.roomOpeners || []).forEach((op) =>
+        register({
+          friendKey: op.email || op.name,
+          email: op.email,
+          name: op.name,
+          univ: op.univ,
+          major: op.role,
+          skills: [op.role],
+          initials: op.initials
+        })
+      );
+    });
   }
-
-  state.rooms.forEach((r) =>
-    register({
-      friendKey: r.leaderEmail || r.leaderName,
-      email: r.leaderEmail,
-      name: r.leaderName,
-      univ: r.leaderUniv,
-      major: `Ketua Room: ${r.roomName}`,
-      skills: r.neededRoles || []
-    })
-  );
-
-  state.opportunities.forEach((opp) => {
-    (opp.roomOpeners || []).forEach((op) =>
-      register({
-        friendKey: op.email || op.name,
-        email: op.email,
-        name: op.name,
-        univ: op.univ,
-        major: op.role,
-        skills: [op.role],
-        initials: op.initials
-      })
-    );
-  });
 
   return Array.from(map.values());
 }
@@ -3688,15 +3692,17 @@ function renderFriendsPage() {
 
   if (findList) {
     const query = (document.getElementById("friends-page-find-search")?.value || "").toLowerCase().trim();
-    const peers = getDiscoverablePeers().filter(
-      (p) =>
+    const peers = getDiscoverablePeers().filter((p) => {
+      if (isFriend(p.friendKey) || p.friend_status === "accepted") return false;
+      return (
         !query ||
         p.name.toLowerCase().includes(query) ||
         p.univ.toLowerCase().includes(query) ||
         p.major.toLowerCase().includes(query) ||
         p.friendKey.toLowerCase().includes(query) ||
         (p.skills || []).some((s) => s.toLowerCase().includes(query))
-    );
+      );
+    });
 
     findList.innerHTML = peers.length
       ? peers
@@ -5838,15 +5844,17 @@ function renderFriendsModalContent() {
 
   if (findList) {
     const query = (document.getElementById("find-friends-search")?.value || "").toLowerCase().trim();
-    const peers = getDiscoverablePeers().filter(
-      (p) =>
+    const peers = getDiscoverablePeers().filter((p) => {
+      if (isFriend(p.friendKey) || p.friend_status === "accepted") return false;
+      return (
         !query ||
         p.name.toLowerCase().includes(query) ||
         p.univ.toLowerCase().includes(query) ||
         p.major.toLowerCase().includes(query) ||
         p.friendKey.toLowerCase().includes(query) ||
         (p.skills || []).some((s) => s.toLowerCase().includes(query))
-    );
+      );
+    });
 
     findList.innerHTML = peers.length
       ? peers
@@ -5854,21 +5862,29 @@ function renderFriendsModalContent() {
             const btnState = getFriendActionHtmlAndClass(p, { friendLabel: "Chat", showUnread: true });
             return `
               <div class="friend-row-card">
-                <div class="friend-row-info">
-                  <span class="opener-avatar" style="margin-left:0;background:#7c3aed;">${escapeHTML(p.initials)}</span>
+                <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(p.email || p.friendKey)}">
+                  ${renderSmallAvatarHTML(p.name, p.photoUrl, {
+                    bgColor: "#7c3aed",
+                    className: "opener-avatar",
+                    email: p.email || p.friendKey,
+                    style: "margin-left:0;"
+                  })}
                   <div>
                     <p class="friend-row-name">${escapeHTML(p.name)}</p>
                     <p class="friend-row-sub">${escapeHTML(p.univ)} • ${escapeHTML(p.major)}</p>
                   </div>
                 </div>
-                <button type="button" class="btn-friend-mini ${btnState.extraClass}" data-modal-add-peer="${escapeHTML(p.friendKey)}" ${btnState.disabledAttr}>
-                  ${btnState.html}
-                </button>
+                <div class="friend-row-actions">
+                  <button type="button" class="btn-friend-mini" data-view-user-profile="${escapeHTML(p.email || p.friendKey)}">Profil</button>
+                  <button type="button" class="btn-friend-mini ${btnState.extraClass}" data-modal-add-peer="${escapeHTML(p.friendKey)}" ${btnState.disabledAttr}>
+                    ${btnState.html}
+                  </button>
+                </div>
               </div>
             `;
           })
           .join("")
-      : `<p class="empty-state-text">Tidak ditemukan rekan mahasiswa yang sesuai.</p>`;
+      : `<p class="empty-state-text">Tidak ditemukan rekan mahasiswa baru yang bisa ditambahkan.</p>`;
 
     findList.querySelectorAll("[data-modal-add-peer]").forEach((btn) => {
       btn.addEventListener("click", () => {

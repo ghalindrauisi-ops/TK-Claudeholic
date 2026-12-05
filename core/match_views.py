@@ -386,7 +386,12 @@ def api_users_discover(request):
     interest_filter = _s(request.GET.get("interest")).lower()
     limit = _parse_limit(request.GET.get("limit"), default=50)
 
-    qs = StudentProfile.objects.select_related("user").order_by("-updated_at")
+    qs = (
+        StudentProfile.objects.select_related("user")
+        .filter(user__is_active=True)
+        .exclude(user__email="")
+        .order_by("-updated_at")
+    )
     if request.user.is_authenticated:
         qs = qs.exclude(user=request.user)
 
