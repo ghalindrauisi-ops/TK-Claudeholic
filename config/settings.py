@@ -1,6 +1,6 @@
 """
 Django settings for config project.
-Siap untuk development lokal (SQLite) maupun produksi di Vercel / Render (WhiteNoise + PostgreSQL).
+Siap untuk development lokal (SQLite) maupun produksi di Vercel (WhiteNoise + Neon PostgreSQL).
 """
 
 import importlib.util
@@ -24,14 +24,11 @@ except ImportError:
             _k, _v = _line.split("=", 1)
             os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
-IS_RENDER = bool(os.environ.get("RENDER"))
-RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
 IS_VERCEL = bool(os.environ.get("VERCEL"))
 VERCEL_URL = os.environ.get("VERCEL_URL", "").strip()
 VERCEL_PROJECT_PRODUCTION_URL = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "").strip()
-IS_PRODUCTION_HOST = IS_RENDER or IS_VERCEL
 
-# Keamanan dasar (override lewat .env / Environment Variables di Vercel atau Render)
+# Keamanan dasar (override lewat .env / Environment Variables di Vercel)
 SECRET_KEY = os.environ.get(
     "SECRET_KEY",
     "django-insecure-=g&9#fwrv-(gkd9%-btee@pib!%$n@dn9&5grbjza!tun(y0@c",
@@ -41,7 +38,7 @@ _debug_env = os.environ.get("DEBUG")
 if _debug_env is not None and _debug_env.strip() != "":
     DEBUG = _debug_env.strip().lower() in ("1", "true", "yes")
 else:
-    DEBUG = not IS_PRODUCTION_HOST
+    DEBUG = not IS_VERCEL
 
 _hosts_env = os.environ.get("ALLOWED_HOSTS", "").strip()
 if _hosts_env:
@@ -49,9 +46,9 @@ if _hosts_env:
 elif DEBUG:
     ALLOWED_HOSTS = ["*"]
 else:
-    ALLOWED_HOSTS = [".vercel.app", ".onrender.com", "127.0.0.1", "localhost"]
+    ALLOWED_HOSTS = [".vercel.app", "127.0.0.1", "localhost"]
 
-for _extra_host in (RENDER_EXTERNAL_HOSTNAME, VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL):
+for _extra_host in (VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL):
     if _extra_host and _extra_host not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(_extra_host)
 
@@ -60,13 +57,6 @@ CSRF_TRUSTED_ORIGINS = [
     for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
     if origin.strip()
 ]
-if IS_RENDER:
-    if "https://*.onrender.com" not in CSRF_TRUSTED_ORIGINS:
-        CSRF_TRUSTED_ORIGINS.append("https://*.onrender.com")
-    if RENDER_EXTERNAL_HOSTNAME:
-        _render_origin = f"https://{RENDER_EXTERNAL_HOSTNAME}"
-        if _render_origin not in CSRF_TRUSTED_ORIGINS:
-            CSRF_TRUSTED_ORIGINS.append(_render_origin)
 if IS_VERCEL:
     if "https://*.vercel.app" not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append("https://*.vercel.app")
@@ -75,7 +65,6 @@ if IS_VERCEL:
             _vercel_origin = f"https://{_vercel_host}"
             if _vercel_origin not in CSRF_TRUSTED_ORIGINS:
                 CSRF_TRUSTED_ORIGINS.append(_vercel_origin)
-if IS_PRODUCTION_HOST:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Application definition
