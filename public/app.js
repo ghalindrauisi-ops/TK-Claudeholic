@@ -570,7 +570,9 @@ function showDeleteConfirmModal(title, heading = "HAPUS INFO", bodyMessage = nul
       modal.setAttribute("data-lenis-prevent", "");
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
+<<<<<<< HEAD
      modal.innerHTML = `
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
         <div class="modal-card modal-sm" style="text-align: center;">
           <button type="button" class="modal-close" id="btn-close-delete-modal" aria-label="Tutup">&times;</button>
           <div class="modal-brand-top" style="justify-content: center;">
@@ -580,7 +582,11 @@ function showDeleteConfirmModal(title, heading = "HAPUS INFO", bodyMessage = nul
           <p id="confirm-delete-text" class="modal-subtitle" style="margin-bottom: 1.35rem;"></p>
           <div style="display: flex; gap: 0.7rem; justify-content: center;">
             <button type="button" id="btn-cancel-delete" class="btn-save-card" style="flex: 1; justify-content: center;">Batal</button>
+<<<<<<< HEAD
             <button type="button" id="btn-confirm-delete" class="btn-save-card" style="flex: 1; justify-content: center; background: rgba(239, 68, 68, 0.88); border-color: rgba(252, 165, 165, 0.45); color: #ffffff;">Ya, Hapus</button>
+=======
+            <button type="button" id="btn-confirm-delete" class="btn-danger-outline" style="flex: 1; background: rgba(239, 68, 68, 0.88); border-color: rgba(252, 165, 165, 0.45); color: #ffffff;">Ya, Hapus</button>
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
           </div>
         </div>
       `;
@@ -1967,6 +1973,7 @@ function getDiscoverablePeers() {
     })
   );
 
+<<<<<<< HEAD
   if (!state.discoveredApiUsers.length && !state.user) {
     SMART_MATCH_CANDIDATES.forEach((c) =>
       register({
@@ -2004,6 +2011,49 @@ function getDiscoverablePeers() {
     );
   });
 
+=======
+  // Saat login dengan backend aktif, tampilkan hanya akun mahasiswa terdaftar nyata dari database
+  // (bukan kandidat dummy atau data pembuka room non-user yang tidak bisa di-Add Friend)
+  if (!ENABLE_BACKEND_SYNC || !state.user) {
+    if (!state.discoveredApiUsers.length) {
+      SMART_MATCH_CANDIDATES.forEach((c) =>
+        register({
+          friendKey: c.id,
+          name: c.name,
+          univ: c.univ,
+          major: c.major,
+          skills: c.skills
+        })
+      );
+    }
+
+    state.rooms.forEach((r) =>
+      register({
+        friendKey: r.leaderEmail || r.leaderName,
+        email: r.leaderEmail,
+        name: r.leaderName,
+        univ: r.leaderUniv,
+        major: `Ketua Room: ${r.roomName}`,
+        skills: r.neededRoles || []
+      })
+    );
+
+    state.opportunities.forEach((opp) => {
+      (opp.roomOpeners || []).forEach((op) =>
+        register({
+          friendKey: op.email || op.name,
+          email: op.email,
+          name: op.name,
+          univ: op.univ,
+          major: op.role,
+          skills: [op.role],
+          initials: op.initials
+        })
+      );
+    });
+  }
+
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
   return Array.from(map.values());
 }
 
@@ -3687,15 +3737,26 @@ function renderFriendsPage() {
 
   if (findList) {
     const query = (document.getElementById("friends-page-find-search")?.value || "").toLowerCase().trim();
+<<<<<<< HEAD
     const peers = getDiscoverablePeers().filter(
       (p) =>
+=======
+    const peers = getDiscoverablePeers().filter((p) => {
+      if (isFriend(p.friendKey) || p.friend_status === "accepted") return false;
+      return (
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
         !query ||
         p.name.toLowerCase().includes(query) ||
         p.univ.toLowerCase().includes(query) ||
         p.major.toLowerCase().includes(query) ||
         p.friendKey.toLowerCase().includes(query) ||
         (p.skills || []).some((s) => s.toLowerCase().includes(query))
+<<<<<<< HEAD
     );
+=======
+      );
+    });
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
 
     findList.innerHTML = peers.length
       ? peers
@@ -5837,15 +5898,26 @@ function renderFriendsModalContent() {
 
   if (findList) {
     const query = (document.getElementById("find-friends-search")?.value || "").toLowerCase().trim();
+<<<<<<< HEAD
     const peers = getDiscoverablePeers().filter(
       (p) =>
+=======
+    const peers = getDiscoverablePeers().filter((p) => {
+      if (isFriend(p.friendKey) || p.friend_status === "accepted") return false;
+      return (
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
         !query ||
         p.name.toLowerCase().includes(query) ||
         p.univ.toLowerCase().includes(query) ||
         p.major.toLowerCase().includes(query) ||
         p.friendKey.toLowerCase().includes(query) ||
         (p.skills || []).some((s) => s.toLowerCase().includes(query))
+<<<<<<< HEAD
     );
+=======
+      );
+    });
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
 
     findList.innerHTML = peers.length
       ? peers
@@ -5853,21 +5925,44 @@ function renderFriendsModalContent() {
             const btnState = getFriendActionHtmlAndClass(p, { friendLabel: "Chat", showUnread: true });
             return `
               <div class="friend-row-card">
+<<<<<<< HEAD
                 <div class="friend-row-info">
                   <span class="opener-avatar" style="margin-left:0;background:#7c3aed;">${escapeHTML(p.initials)}</span>
+=======
+                <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(p.email || p.friendKey)}">
+                  ${renderSmallAvatarHTML(p.name, p.photoUrl, {
+                    bgColor: "#7c3aed",
+                    className: "opener-avatar",
+                    email: p.email || p.friendKey,
+                    style: "margin-left:0;"
+                  })}
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
                   <div>
                     <p class="friend-row-name">${escapeHTML(p.name)}</p>
                     <p class="friend-row-sub">${escapeHTML(p.univ)} • ${escapeHTML(p.major)}</p>
                   </div>
                 </div>
+<<<<<<< HEAD
                 <button type="button" class="btn-friend-mini ${btnState.extraClass}" data-modal-add-peer="${escapeHTML(p.friendKey)}" ${btnState.disabledAttr}>
                   ${btnState.html}
                 </button>
+=======
+                <div class="friend-row-actions">
+                  <button type="button" class="btn-friend-mini" data-view-user-profile="${escapeHTML(p.email || p.friendKey)}">Profil</button>
+                  <button type="button" class="btn-friend-mini ${btnState.extraClass}" data-modal-add-peer="${escapeHTML(p.friendKey)}" ${btnState.disabledAttr}>
+                    ${btnState.html}
+                  </button>
+                </div>
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
               </div>
             `;
           })
           .join("")
+<<<<<<< HEAD
       : `<p class="empty-state-text">Tidak ditemukan rekan mahasiswa yang sesuai.</p>`;
+=======
+      : `<p class="empty-state-text">Tidak ditemukan rekan mahasiswa baru yang bisa ditambahkan.</p>`;
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
 
     findList.querySelectorAll("[data-modal-add-peer]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -6446,11 +6541,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (state.user) switchTab("profile", true);
   });
 
+<<<<<<< HEAD
   // Profile Photo Upload Handler
+=======
+  // Profile Photo Upload Handler (kompres 320x320 dulu agar ringan & tersimpan permanen di DB)
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
   document.getElementById("profile-photo-file-input")?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file || !state.user) return;
     try {
+<<<<<<< HEAD
       const uploaded = await uploadMediaFile("/api/upload/avatar", file);
       if (uploaded && uploaded.url && isSafeAvatarSrc(uploaded.url)) {
         state.user.photoUrl = uploaded.url;
@@ -6462,6 +6562,31 @@ document.addEventListener("DOMContentLoaded", async () => {
       syncNavbarAuthUI();
       if (state.activeTab === "profile") renderProfile();
       showToast("Foto profil berhasil diperbarui!");
+=======
+      let uploadTarget = file;
+      let fallbackDataUrl = "";
+      try {
+        fallbackDataUrl = await compressAvatarFile(file);
+        const blobRes = await fetch(fallbackDataUrl);
+        const blob = await blobRes.blob();
+        uploadTarget = new File([blob], "avatar.jpg", { type: "image/jpeg" });
+      } catch (_compressErr) {
+        uploadTarget = file;
+      }
+
+      const uploaded = await uploadMediaFile("/api/upload/avatar", uploadTarget);
+      if (uploaded && uploaded.url && isSafeAvatarSrc(uploaded.url)) {
+        state.user.photoUrl = uploaded.url;
+      } else if (fallbackDataUrl && isSafeAvatarSrc(fallbackDataUrl)) {
+        state.user.photoUrl = fallbackDataUrl;
+      } else {
+        throw new Error("Gagal memproses foto profil.");
+      }
+      await saveUserSession();
+      syncNavbarAuthUI();
+      if (state.activeTab === "profile") renderProfile();
+      showToast("Foto profil berhasil diperbarui & tersimpan permanen!");
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
     } catch (err) {
       showToast(err.message || "Gagal mengunggah foto profil.");
     } finally {
@@ -7070,6 +7195,43 @@ document.addEventListener("DOMContentLoaded", async () => {
     switchTab("explore", true);
   });
 
+<<<<<<< HEAD
+=======
+  // Fallback otomatis ke inisial nama jika gambar avatar lama gagal dimuat (404)
+  document.addEventListener(
+    "error",
+    (e) => {
+      const img = e.target;
+      if (!img || img.tagName !== "IMG") return;
+      const parent = img.parentElement;
+      if (!parent) return;
+      const isAvatarBox =
+        parent.classList.contains("opener-avatar") ||
+        parent.classList.contains("chat-msg-avatar") ||
+        parent.classList.contains("room-leader-avatar") ||
+        parent.classList.contains("profile-avatar-btn");
+      if (!isAvatarBox) return;
+
+      const labelName = String(img.alt || "").replace(/^Foto\s+/i, "").trim() || "MH";
+      const initials = getInitials(labelName);
+      if (parent.classList.contains("profile-avatar-btn")) {
+        img.remove();
+        let span = parent.querySelector("span");
+        if (!span) {
+          span = document.createElement("span");
+          parent.appendChild(span);
+        }
+        span.classList.remove("hidden");
+        span.textContent = initials;
+      } else {
+        parent.classList.remove("has-photo");
+        parent.textContent = initials;
+      }
+    },
+    true
+  );
+
+>>>>>>> bab508a7fd98365504799eabee026afaf7d41a7d
   // Delegated global handler: klik avatar/nama/tombol [data-view-user-profile] untuk lihat profil mahasiswa
   document.addEventListener("click", (e) => {
     const trigger = e.target.closest("[data-view-user-profile]");

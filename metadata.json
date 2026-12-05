@@ -1,0 +1,6 @@
+{
+  "name": "SI INFO — Student Information & Collaboration Hub",
+  "description": "Student Information & Collaboration Hub by Claude Holic (TK-Claudeholic, secondchoice branch).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
