@@ -7072,3 +7072,11 @@ body.light-mode .empty-state-clean p,
 [data-theme="light"] .empty-state-clean p {
     color: #1e293b; /* Hitam slate yang lembut dan kebaca jelas */
 }
+
+.sso-makara-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
