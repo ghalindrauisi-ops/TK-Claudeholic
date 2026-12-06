@@ -7621,7 +7621,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       scheduleHideRoomHoverPopout();
     });
   }
-  window.addEventListener("scroll", hideRoomHoverPopoutImmediate, { passive: true });
+ window.addEventListener("scroll", hideRoomHoverPopoutImmediate, { passive: true });
+
+  // Floating Action Button (+ Posting khusus Mobile)
+  document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
+    document.getElementById("btn-open-post-modal")?.click();
+  });
 
   // Mobile compact navbar drawer toggles
   [
