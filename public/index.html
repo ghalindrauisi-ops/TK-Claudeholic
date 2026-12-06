@@ -6,7 +6,7 @@
   <title>SI INFO — Student Information & Collaboration Hub | by Claude Holic</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wght@0,200..900;1,200..900&family=Yuyu&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Mona+Sans:ital,wght@0,200..900;1,200..900&family=Yuyu&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/vendor/lenis/lenis.css" />
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css" />
@@ -370,11 +370,7 @@
             </svg>
           </button>
           <button type="button" id="hero-mobile-menu-btn" class="mobile-menu-toggle" aria-expanded="false" aria-controls="hero-mobile-drawer" aria-label="Buka menu kategori">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-              <line x1="4" y1="7" x2="20" y2="7"></line>
-              <line x1="4" y1="12" x2="20" y2="12"></line>
-              <line x1="4" y1="17" x2="20" y2="17"></line>
-            </svg>
+            <span class="mobile-active-tab-pill">Menu</span>
           </button>
         </div>
       </div>
@@ -447,13 +443,12 @@
 
           <div class="hero-cta-group hero-fade-in">
             <button type="button" id="hero-google-btn" class="btn-google-hero">
-            <img src="/assets/asset/makara-ui.webp" alt="Makara UI" class="sso-makara-logo">
+              <img src="./assets/asset/makara-ui.webp" alt="Logo UI" class="sso-makara-logo" />
               <span>Masuk dengan SSO UI</span>
-              <span aria-hidden="true">→</span>
             </button>
 
             <button type="button" id="hero-explore-btn" class="btn-explore-hero">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="10"/>
                 <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
               </svg>
@@ -639,7 +634,7 @@
                 </p>
               </div>
               <div class="how-card-foot">
-                <span class="how-card-action">Buka Explore <span aria-hidden="true">→</span></span>
+                <span class="how-card-action">Buka Explore</span>
               </div>
             </article>
 
@@ -662,7 +657,7 @@
                 </p>
               </div>
               <div class="how-card-foot">
-                <span class="how-card-action">Lihat Team Rooms <span aria-hidden="true">→</span></span>
+                <span class="how-card-action">Lihat Team Rooms</span>
               </div>
             </article>
 
@@ -683,7 +678,7 @@
                 </p>
               </div>
               <div class="how-card-foot">
-                <span class="how-card-action">Coba Smart Match <span aria-hidden="true">→</span></span>
+                <span class="how-card-action">Coba Smart Match</span>
               </div>
             </article>
 
@@ -704,7 +699,7 @@
                 </p>
               </div>
               <div class="how-card-foot">
-                <span class="how-card-action">Pantau Daftar Save <span aria-hidden="true">→</span></span>
+                <span class="how-card-action">Pantau Daftar Save</span>
               </div>
             </article>
           </div>
@@ -788,9 +783,6 @@
       <!-- Menu Toggle Mobile (Paling Kanan: memuat Explore, Team Rooms, Teman, Smart Match, Save, dll) -->
       <button type="button" id="dash-mobile-menu-btn" class="mobile-menu-toggle" aria-expanded="false" aria-controls="dash-mobile-drawer" aria-label="Buka menu navigasi">
         <span id="dash-mobile-active-label" class="mobile-active-tab-pill">Explore</span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="6 9 12 15 18 9"></polyline>
-        </svg>
       </button>
     </div>
   </div>
@@ -970,8 +962,8 @@
             <h2 class="section-title" data-tab-heading>Info Tersimpan (Save)</h2>
             <p class="section-desc">Daftar peluang yang kamu simpan lengkap dengan penghitung waktu mundur pendaftaran.</p>
           </div>
-          <button type="button" id="btn-save-open-calendar" class="btn-friend-mini ui-ico-row">
-            <span>Buka Kalender Tenggat →</span>
+          <button type="button" id="btn-save-open-calendar" class="btn-friend-mini">
+            <span>Buka Kalender Tenggat</span>
           </button>
         </div>
         <div id="saved-grid" class="cards-grid"></div>
@@ -995,9 +987,9 @@
           <div class="calendar-month-card">
             <div class="calendar-month-toolbar">
               <div class="calendar-month-nav">
-                <button type="button" id="cal-prev-month" class="opp-other-arrow-btn" aria-label="Bulan sebelumnya">←</button>
+                <button type="button" id="cal-prev-month" class="opp-other-arrow-btn" aria-label="Bulan sebelumnya">Sebelumnya</button>
                 <h3 id="cal-month-title" class="calendar-month-title">Desember 2026</h3>
-                <button type="button" id="cal-next-month" class="opp-other-arrow-btn" aria-label="Bulan berikutnya">→</button>
+                <button type="button" id="cal-next-month" class="opp-other-arrow-btn" aria-label="Bulan berikutnya">Berikutnya</button>
               </div>
               <button type="button" id="cal-today-btn" class="btn-inline-add">Hari Ini</button>
             </div>
@@ -1043,7 +1035,6 @@
           <div class="chat-page-card">
             <div class="opp-detail-page-topbar page-popup-topbar">
               <button type="button" id="chat-page-back-btn" class="btn-opp-back">
-                <span aria-hidden="true">←</span>
                 <span>Kembali</span>
               </button>
               <div class="opp-page-breadcrumb">
@@ -1093,7 +1084,6 @@
         <div class="profile-page-shell">
           <div class="opp-detail-page-topbar">
             <button type="button" id="view-profile-back-btn" class="btn-opp-back">
-              <span aria-hidden="true">←</span>
               <span>Kembali</span>
             </button>
             <div class="opp-page-breadcrumb">
@@ -1335,7 +1325,6 @@
           <span>Sertifikat (Opsional — Gambar / PDF / Tautan)</span>
           <div class="ach-cert-upload-row">
             <label for="ach-cert-file-input" class="ach-cert-upload-btn">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               <span>Upload Gambar / PDF</span>
               <input type="file" id="ach-cert-file-input" accept="image/*,.pdf" class="hidden" />
             </label>
@@ -1602,10 +1591,7 @@
   <script src="app.js"></script>
 <!-- Floating Action Button (+ Posting khusus Mobile) -->
 <button type="button" id="mobile-fab-post" class="mobile-fab-post" aria-label="Posting Info Baru" title="Posting Info Baru">
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <line x1="12" y1="5" x2="12" y2="19"></line>
-    <line x1="5" y1="12" x2="19" y2="12"></line>
-  </svg>
+  <span aria-hidden="true">+</span>
 </button>
 </body>
 </html>

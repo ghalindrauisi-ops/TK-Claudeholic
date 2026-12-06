@@ -1126,9 +1126,9 @@ function createDeadlineCalendarController({
 
     box.innerHTML = `
       <div class="inline-cal-head">
-        <button type="button" class="inline-cal-nav" data-inline-cal-nav="-1" aria-label="Bulan sebelumnya">←</button>
+        <button type="button" class="inline-cal-nav" data-inline-cal-nav="-1" aria-label="Bulan sebelumnya">Prev</button>
         <span class="inline-cal-month">${escapeHTML(monthLabel)}</span>
-        <button type="button" class="inline-cal-nav" data-inline-cal-nav="1" aria-label="Bulan berikutnya">→</button>
+        <button type="button" class="inline-cal-nav" data-inline-cal-nav="1" aria-label="Bulan berikutnya">Next</button>
       </div>
       <div class="inline-cal-weekdays"><span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span></div>
       <div class="inline-cal-grid">${cells.join("")}</div>
@@ -2504,7 +2504,7 @@ function createOpportunityCardHTML(opp) {
     bottomInfoRowHTML = `
         <!-- INDIKATOR MINAT UNTUK WORKSHOP / SEMINAR / EVENTS (TERINTEGRASI DENGAN SAVE) -->
         <div class="room-openers-row">
-          <span class="opener-text ui-ico-row">${svgIcon("users", 14)}<span>${escapeHTML(interestLabel)}</span></span>
+          <span class="opener-text">${escapeHTML(interestLabel)}</span>
         </div>
     `;
   }
@@ -2528,7 +2528,7 @@ function createOpportunityCardHTML(opp) {
           <ul class="benefits-list">
             ${opp.benefits.map((b) => `<li>${escapeHTML(b)}</li>`).join("")}
           </ul>
-          <span class="opp-card-detail-cue">${competitive ? "Klik kartu untuk info &amp; Request to Join →" : "Klik kartu untuk lihat detail kegiatan →"}</span>
+          <span class="opp-card-detail-cue">${competitive ? "Klik kartu untuk info &amp; Request to Join" : "Klik kartu untuk lihat detail kegiatan"}</span>
         </div>
 
         ${bottomInfoRowHTML}
@@ -2544,20 +2544,20 @@ function createOpportunityCardHTML(opp) {
         <div class="card-bottom-actions">
           ${
             regUrl
-              ? `<a href="${escapeHTML(regUrl)}" target="_blank" rel="noopener noreferrer" class="btn-register-card">Daftar ↗</a>`
+              ? `<a href="${escapeHTML(regUrl)}" target="_blank" rel="noopener noreferrer" class="btn-register-card">Daftar</a>`
               : ""
           }
           <button type="button" class="btn-save-card ${isSaved ? "saved" : ""}" data-toggle-save="${escapeHTML(opp.id)}">
-            <span class="ui-ico-row">${isSaved ? `${svgIcon("starFilled", 13)}<span>Tersimpan</span>` : `${svgIcon("star", 13)}<span>Save</span>`}</span>
+            <span>${isSaved ? "Tersimpan" : "Save"}</span>
           </button>
         </div>
       </div>
       ${
         canManageOpp(opp)
           ? `<div style="display:flex;gap:0.5rem;justify-content:flex-end;flex-wrap:wrap;">
-               <button type="button" class="btn-inline-add ui-ico-row" data-edit-deadline="${escapeHTML(opp.id)}">${svgIcon("clock", 13)}<span>Atur Tenggat</span></button>
-               <button type="button" class="btn-inline-add ui-ico-row" data-edit-opp="${escapeHTML(opp.id)}">${svgIcon("edit", 13)}<span>Edit</span></button>
-               <button type="button" class="profile-photo-remove-btn ui-ico-row" data-delete-opp="${escapeHTML(opp.id)}">${svgIcon("trash", 13)}<span>Hapus</span></button>
+               <button type="button" class="btn-inline-add" data-edit-deadline="${escapeHTML(opp.id)}">Atur Tenggat</button>
+               <button type="button" class="btn-inline-add" data-edit-opp="${escapeHTML(opp.id)}">Edit</button>
+               <button type="button" class="profile-photo-remove-btn" data-delete-opp="${escapeHTML(opp.id)}">Hapus</button>
              </div>`
           : ""
       }
@@ -2757,11 +2757,11 @@ function renderCalendar() {
         <h4 class="cal-agenda-item-title">${escapeHTML(opp.title)}</h4>
         <p class="cal-agenda-item-org">${escapeHTML(opp.organizer)} · <span class="cal-agenda-countdown" data-deadline="${opp.deadline}">${formatCountdown(opp.deadline)}</span></p>
         <div class="cal-agenda-actions">
-          <button type="button" class="btn-friend-mini" data-cal-open-opp="${escapeHTML(opp.id)}">Lihat Info →</button>
+          <button type="button" class="btn-friend-mini" data-cal-open-opp="${escapeHTML(opp.id)}">Lihat Info</button>
           <button type="button" class="btn-friend-mini ${isSaved ? "is-friend" : ""}" data-cal-toggle-save="${escapeHTML(opp.id)}">${isSaved ? "Tersimpan" : "Save"}</button>
           ${
             canManage
-              ? `<button type="button" class="btn-inline-add ui-ico-row" data-cal-edit-deadline="${escapeHTML(opp.id)}">${svgIcon("edit", 12)}<span>Atur Tenggat</span></button>`
+              ? `<button type="button" class="btn-inline-add" data-cal-edit-deadline="${escapeHTML(opp.id)}">Atur Tenggat</button>`
               : ""
           }
         </div>
@@ -3404,8 +3404,8 @@ function renderIncomingFriendRequests() {
           </div>
         </div>
         <div class="invite-row-actions">
-          <button type="button" class="btn-letter-accept ui-ico-row" data-respond-friend-req="accept" data-friend-req-id="${escapeHTML(reqId)}">${svgIcon("check", 13)}<span>Terima</span></button>
-          <button type="button" class="btn-letter-reject ui-ico-row" data-respond-friend-req="reject" data-friend-req-id="${escapeHTML(reqId)}">${svgIcon("close", 13)}<span>Tolak</span></button>
+          <button type="button" class="btn-letter-accept" data-respond-friend-req="accept" data-friend-req-id="${escapeHTML(reqId)}">Terima</button>
+          <button type="button" class="btn-letter-reject" data-respond-friend-req="reject" data-friend-req-id="${escapeHTML(reqId)}">Tolak</button>
         </div>
       </div>
     `;
@@ -3740,9 +3740,7 @@ function syncRoomChatLockUI(room) {
   banner?.classList.toggle("is-locked", !isOpen);
 
   if (subbadge) {
-    subbadge.innerHTML = isOpen
-      ? `<span class="ui-ico-row">${svgIcon("chat", 12)}<span>Chat Terbuka</span></span>`
-      : `<span class="ui-ico-row">${svgIcon("lock", 12)}<span>Chat Terkunci</span></span>`;
+    subbadge.textContent = isOpen ? "Chat Terbuka" : "Chat Terkunci";
   }
 
   if (isOpen) {
@@ -3776,9 +3774,7 @@ function syncRoomChatLockUI(room) {
     if (toggleBtn) {
       toggleBtn.classList.remove("hidden");
       toggleBtn.classList.toggle("is-unlock", !isOpen);
-      toggleBtn.innerHTML = isOpen
-        ? `<span class="ui-ico-row">${svgIcon("lock", 13)}<span>Kunci Chat</span></span>`
-        : `<span class="ui-ico-row">${svgIcon("unlock", 13)}<span>Buka Chat</span></span>`;
+      toggleBtn.textContent = isOpen ? "Kunci Chat" : "Buka Chat";
     }
     if (inviteBtn) {
       inviteBtn.classList.remove("hidden");
@@ -4006,9 +4002,9 @@ function getFriendActionHtmlAndClass(personOrKey, { friendLabel = "Chat Teman", 
   if (rel.status === "accepted") {
     return {
       rel,
-      extraClass: "is-friend ui-ico-row",
+      extraClass: "is-friend",
       disabledAttr: "",
-      html: `${svgIcon("chat", 13)}<span>${escapeHTML(friendLabel)}</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}`
+      html: `<span>${escapeHTML(friendLabel)}</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}`
     };
   }
   if (rel.status === "pending_sent") {
@@ -4016,15 +4012,15 @@ function getFriendActionHtmlAndClass(personOrKey, { friendLabel = "Chat Teman", 
       rel,
       extraClass: "requested",
       disabledAttr: "disabled",
-      html: `<span class="ui-ico-row">${svgIcon("clock", 13)}<span>Menunggu</span></span>`
+      html: `<span>Menunggu</span>`
     };
   }
   if (rel.status === "pending_received") {
     return {
       rel,
-      extraClass: "is-pending-received ui-ico-row",
+      extraClass: "is-pending-received",
       disabledAttr: "",
-      html: `${svgIcon("check", 13)}<span>Terima Teman</span>`
+      html: `<span>Terima Teman</span>`
     };
   }
   return {
@@ -4134,7 +4130,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
               <span class="opp-detail-slot-pill">Slot ${room.slotsFilled}/${room.slotsTotal}</span>
               ${isClosed ? `<span class="room-chat-status-pill is-locked">Room Ditutup</span>` : ""}
               <span class="room-chat-status-pill ${chatOpen ? "is-open" : "is-locked"}">
-                <span class="ui-ico-row">${chatOpen ? `${svgIcon("chat", 12)}<span>Chat Terbuka</span>` : `${svgIcon("lock", 12)}<span>Chat Terkunci</span>`}</span>
+                <span>${chatOpen ? "Chat Terbuka" : "Chat Terkunci"}</span>
               </span>
             </div>
           </div>
@@ -4154,7 +4150,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
             </div>
             ${
               invitedList.length
-                ? `<span class="room-invited-pill ui-ico-row">${svgIcon("mail", 12)}<span>${invitedList.length} Diundang</span></span>`
+                ? `<span class="room-invited-pill">${invitedList.length} Diundang</span>`
                 : ""
             }
           </div>
@@ -4191,8 +4187,8 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
               ? `
                 <div class="room-requests-drawer">
                   <button type="button" class="btn-toggle-letters" data-toggle-room-letters="${escapeHTML(room.id)}">
-                    <span class="ui-ico-row">${svgIcon("mail", 13)}<span>${pendingRequestsCount ? `${pendingRequestsCount} Permintaan Masuk` : `${joinRequests.length} Riwayat Cover Letter`}</span></span>
-                    <span class="letters-toggle-arrow">${isExpanded ? "▲" : "▼"}</span>
+                    <span>${pendingRequestsCount ? `${pendingRequestsCount} Permintaan Masuk` : `${joinRequests.length} Riwayat Cover Letter`}</span>
+                    <span class="letters-toggle-arrow">${isExpanded ? "Tutup" : "Lihat"}</span>
                   </button>
                   <div class="room-letters-list ${isExpanded ? "" : "hidden"}">
                     ${joinRequests
@@ -4224,10 +4220,10 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
                         <div class="room-letter-actions">
                           ${
                             isDecided
-                              ? `<span class="room-letter-status-pill is-${escapeHTML(reqStatus)} ui-ico-row">${reqStatus === "accepted" ? `${svgIcon("check", 12)}<span>Disetujui</span>` : `${svgIcon("close", 12)}<span>Ditolak</span>`}</span>`
+                              ? `<span class="room-letter-status-pill is-${escapeHTML(reqStatus)}">${reqStatus === "accepted" ? "Disetujui" : "Ditolak"}</span>`
                               : `
-                                <button type="button" class="btn-letter-accept ui-ico-row" data-decide-room-req="accepted" data-room-id="${escapeHTML(room.id)}" data-req-id="${escapeHTML(req.id || "")}">${svgIcon("check", 12)}<span>Setujui</span></button>
-                                <button type="button" class="btn-letter-reject ui-ico-row" data-decide-room-req="rejected" data-room-id="${escapeHTML(room.id)}" data-req-id="${escapeHTML(req.id || "")}">${svgIcon("close", 12)}<span>Tolak</span></button>
+                                <button type="button" class="btn-letter-accept" data-decide-room-req="accepted" data-room-id="${escapeHTML(room.id)}" data-req-id="${escapeHTML(req.id || "")}">Setujui</button>
+                                <button type="button" class="btn-letter-reject" data-decide-room-req="rejected" data-room-id="${escapeHTML(room.id)}" data-req-id="${escapeHTML(req.id || "")}">Tolak</button>
                               `
                           }
                         </div>
@@ -4245,7 +4241,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
 
       <div class="room-elongated-actions">
         <button type="button" class="btn-chat-room ${chatOpen ? "" : "is-locked-btn"}" data-room-chat-btn="${escapeHTML(room.id)}">
-          <span class="ui-ico-row">${chatOpen ? `${svgIcon("chat", 13)}<span>Group Chat</span>` : `${svgIcon("lock", 13)}<span>Group Chat</span>`}</span>
+          <span>Group Chat</span>
           ${
             unreadCount > 0
               ? `<span class="chat-unread-badge" title="Pesan belum dibaca">${unreadCount}</span>`
@@ -4256,18 +4252,18 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
           isSelfLeader
             ? `
               <button type="button" class="btn-chat-lock-toggle ${chatOpen ? "" : "is-unlock"}" data-room-toggle-chat="${escapeHTML(room.id)}">
-                <span class="ui-ico-row">${chatOpen ? `${svgIcon("lock", 13)}<span>Kunci Chat</span>` : `${svgIcon("unlock", 13)}<span>Buka Chat</span>`}</span>
+                <span>${chatOpen ? "Kunci Chat" : "Buka Chat"}</span>
               </button>
               <button type="button" class="btn-friend-mini" data-room-invite-btn="${escapeHTML(room.id)}">+ Invite Teman</button>
-              <button type="button" class="btn-room-role-action ui-ico-row" data-room-edit-btn="${escapeHTML(room.id)}">${svgIcon("edit", 13)}<span>Edit Room</span></button>
-              <button type="button" class="btn-room-role-action is-danger ui-ico-row" data-room-delete-btn="${escapeHTML(room.id)}">${svgIcon("trash", 13)}<span>Hapus</span></button>
+              <button type="button" class="btn-room-role-action" data-room-edit-btn="${escapeHTML(room.id)}">Edit Room</button>
+              <button type="button" class="btn-room-role-action is-danger" data-room-delete-btn="${escapeHTML(room.id)}">Hapus</button>
             `
             : `
            ${
              joined
-               ? `<button type="button" class="btn-room-role-action is-danger ui-ico-row" data-room-leave-btn="${escapeHTML(room.id)}">${svgIcon("leave", 13)}<span>Keluar Room</span></button>`
+               ? `<button type="button" class="btn-room-role-action is-danger" data-room-leave-btn="${escapeHTML(room.id)}">Keluar Room</button>`
                : `<button type="button" class="btn-request-join ${pending ? "requested" : ""}" data-room-join-btn="${escapeHTML(room.id)}" ${pending ? "disabled" : ""}>
-                   ${pending ? `<span class="ui-ico-row">${svgIcon("clock", 13)}<span>Menunggu Persetujuan</span></span>` : "Request to Join"}
+                   ${pending ? "Menunggu Persetujuan" : "Request to Join"}
                  </button>`
            }
          `
@@ -4557,8 +4553,8 @@ function renderIncomingInvites() {
           </div>
         </div>
         <div class="invite-row-actions">
-          <button type="button" class="btn-letter-accept ui-ico-row" data-respond-invite="accept" data-invite-id="${escapeHTML(inv.id)}">${svgIcon("check", 13)}<span>Terima</span></button>
-          <button type="button" class="btn-letter-reject ui-ico-row" data-respond-invite="decline" data-invite-id="${escapeHTML(inv.id)}">${svgIcon("close", 13)}<span>Tolak</span></button>
+          <button type="button" class="btn-letter-accept" data-respond-invite="accept" data-invite-id="${escapeHTML(inv.id)}">Terima</button>
+          <button type="button" class="btn-letter-reject" data-respond-invite="decline" data-invite-id="${escapeHTML(inv.id)}">Tolak</button>
         </div>
       </div>
     `;
@@ -4734,7 +4730,7 @@ function bindElongatedRoomCardEvents(container, onUpdated) {
       const arrowEl = btn.querySelector(".letters-toggle-arrow");
       if (listEl) {
         listEl.classList.toggle("hidden", !willExpand);
-        if (arrowEl) arrowEl.textContent = willExpand ? "▲" : "▼";
+        if (arrowEl) arrowEl.textContent = willExpand ? "Tutup" : "Lihat";
       } else if (typeof onUpdated === "function") {
         onUpdated();
       }
@@ -4830,10 +4826,10 @@ function renderFriendsPage() {
                 </div>
                 <div class="friend-row-actions">
                   <button type="button" class="btn-friend-mini" data-view-user-profile="${escapeHTML(f.email || f.friendKey)}">Profil</button>
-                  <button type="button" class="btn-friend-mini ui-ico-row" data-page-chat-friend="${escapeHTML(f.friendKey)}">
-                    ${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}
+                  <button type="button" class="btn-friend-mini" data-page-chat-friend="${escapeHTML(f.friendKey)}">
+                    <span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}
                   </button>
-                  <button type="button" class="ach-delete-btn" data-page-remove-friend="${escapeHTML(f.friendKey)}" aria-label="Hapus teman">${svgIcon("close", 13)}</button>
+                  <button type="button" class="ach-delete-btn" data-page-remove-friend="${escapeHTML(f.friendKey)}" aria-label="Hapus teman">&times;</button>
                 </div>
               </div>
             `;
@@ -4997,8 +4993,8 @@ function renderIncomingMatchInvites() {
           </div>
         </div>
         <div class="invite-row-actions">
-          <button type="button" class="btn-letter-accept ui-ico-row" data-respond-match-invite="accept" data-match-invite-id="${escapeHTML(inv.id)}">${svgIcon("check", 13)}<span>Terima</span></button>
-          <button type="button" class="btn-letter-reject ui-ico-row" data-respond-match-invite="decline" data-match-invite-id="${escapeHTML(inv.id)}">${svgIcon("close", 13)}<span>Tolak</span></button>
+          <button type="button" class="btn-letter-accept" data-respond-match-invite="accept" data-match-invite-id="${escapeHTML(inv.id)}">Terima</button>
+          <button type="button" class="btn-letter-reject" data-respond-match-invite="decline" data-match-invite-id="${escapeHTML(inv.id)}">Tolak</button>
         </div>
       </div>
     `;
@@ -5159,7 +5155,7 @@ function renderSmartMatch() {
             ${friendBtn.html}
           </button>
           <button type="button" class="btn-primary-indigo" data-connect-cand="${escapeHTML(String(cand.id))}" ${connected ? "disabled" : ""}>
-            ${connected ? `<span class="ui-ico-row">${svgIcon("check", 13)}<span>Undangan Terkirim</span></span>` : "Ajak Kolaborasi"}
+            ${connected ? "Undangan Terkirim" : "Ajak Kolaborasi"}
           </button>
         </div>
       </article>
@@ -5211,7 +5207,6 @@ function renderProfile() {
     <div class="profile-page-shell">
       <div class="opp-detail-page-topbar">
         <button type="button" id="profile-page-back-btn" class="btn-opp-back">
-          <span aria-hidden="true">←</span>
           <span>Kembali</span>
         </button>
         <div class="opp-page-breadcrumb">
@@ -5231,13 +5226,13 @@ function renderProfile() {
                 : `<span>${escapeHTML(getInitials(u.name))}</span>`
             }
           </button>
-          <button type="button" id="profile-photo-badge-trigger" class="profile-photo-badge-btn" title="Unggah Foto Profil" aria-label="Unggah Foto Profil">${svgIcon("camera", 14)}</button>
+          <button type="button" id="profile-photo-badge-trigger" class="profile-photo-badge-btn" title="Unggah Foto Profil" aria-label="Unggah Foto Profil">+</button>
         </div>
         <div>
           <h3 class="section-title">${escapeHTML(u.name)}</h3>
           <p class="section-desc">${escapeHTML(u.email)}</p>
           <div class="profile-photo-actions">
-            <button type="button" id="profile-btn-upload-photo" class="btn-inline-add ui-ico-row">${hasPhoto ? `${svgIcon("camera", 13)}<span>Ganti Foto</span>` : "+ Tambah Foto Profil"}</button>
+            <button type="button" id="profile-btn-upload-photo" class="btn-inline-add">${hasPhoto ? "Ganti Foto" : "+ Tambah Foto Profil"}</button>
             ${
               hasPhoto
                 ? `<button type="button" id="profile-btn-remove-photo" class="profile-photo-remove-btn">Hapus Foto</button>`
@@ -5266,7 +5261,7 @@ function renderProfile() {
                     (interest, idx) =>
                       `<span class="skill-tag skill-tag-removable">
                         <span>${escapeHTML(interest)}</span>
-                        <button type="button" class="tag-remove-x" data-remove-interest="${idx}" aria-label="Hapus minat ${escapeHTML(interest)}">${svgIcon("close", 11)}</button>
+                        <button type="button" class="tag-remove-x" data-remove-interest="${idx}" aria-label="Hapus minat ${escapeHTML(interest)}">&times;</button>
                       </span>`
                   )
                   .join("")}
@@ -5302,7 +5297,7 @@ function renderProfile() {
                             ${ach.meta ? `<p class="ach-meta">${escapeHTML(ach.meta)}</p>` : ""}
                           </div>
                         </div>
-                        <button type="button" class="ach-delete-btn" data-remove-ach="${escapeHTML(ach.id)}" aria-label="Hapus achievement">${svgIcon("close", 12)}</button>
+                        <button type="button" class="ach-delete-btn" data-remove-ach="${escapeHTML(ach.id)}" aria-label="Hapus achievement">&times;</button>
                       </div>
                       <div class="ach-cert-profile-box">
                         ${
@@ -5310,9 +5305,9 @@ function renderProfile() {
                             ? isImg
                               ? `<button type="button" class="ach-cert-thumb-btn" data-view-cert="${escapeHTML(ach.id)}">
                                    <img src="${escapeHTML(src)}" alt="Sertifikat ${escapeHTML(ach.title)}" class="ach-cert-thumb" loading="lazy" />
-                                   <span class="ui-ico-row">${svgIcon("search", 13)}<span>Lihat Sertifikat</span></span>
+                                   <span>Lihat Sertifikat</span>
                                  </button>`
-                              : `<button type="button" class="ach-cert-pill-btn ui-ico-row" data-view-cert="${escapeHTML(ach.id)}">${svgIcon("award", 13)}<span>Lihat Sertifikat</span></button>`
+                              : `<button type="button" class="ach-cert-pill-btn" data-view-cert="${escapeHTML(ach.id)}">Lihat Sertifikat</button>`
                             : `<button type="button" class="ach-cert-attach-btn" data-attach-cert="${escapeHTML(ach.id)}">+ Lampirkan Sertifikat</button>`
                         }
                       </div>
@@ -5358,8 +5353,8 @@ function renderProfile() {
                         <p class="friend-row-sub">${escapeHTML(f.univ)} • ${escapeHTML(f.major)}</p>
                       </div>
                     </div>
-                    <button type="button" class="btn-friend-mini ui-ico-row" data-profile-chat-friend="${escapeHTML(f.friendKey)}">
-                      ${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}
+                    <button type="button" class="btn-friend-mini" data-profile-chat-friend="${escapeHTML(f.friendKey)}">
+                      <span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}
                     </button>
                   </div>
                 `;
@@ -5589,14 +5584,14 @@ function openCertPreview(ach) {
     stageEl.innerHTML = `
       <img src="${escapeHTML(src)}" alt="Sertifikat ${escapeHTML(ach.title)}" />
       <div class="cert-preview-actions">
-        <a href="${escapeHTML(src)}" download="${escapeHTML(ach.certName || "sertifikat.jpg")}" target="_blank" rel="noopener noreferrer" class="btn-primary-indigo" style="text-decoration:none;font-size:0.78rem;padding:0.45rem 0.9rem;">Unduh / Buka Penuh ↗</a>
+        <a href="${escapeHTML(src)}" download="${escapeHTML(ach.certName || "sertifikat.jpg")}" target="_blank" rel="noopener noreferrer" class="btn-primary-indigo" style="text-decoration:none;font-size:0.78rem;padding:0.45rem 0.9rem;">Unduh / Buka Penuh</a>
       </div>
     `;
   } else if (ach.certType === "pdf" || src.startsWith("data:application/pdf")) {
     stageEl.innerHTML = `
       <iframe src="${escapeHTML(src)}" title="Sertifikat PDF"></iframe>
       <div class="cert-preview-actions">
-        <a href="${escapeHTML(src)}" download="${escapeHTML(ach.certName || "sertifikat.pdf")}" class="btn-primary-indigo" style="text-decoration:none;font-size:0.78rem;padding:0.45rem 0.9rem;">Unduh PDF ↓</a>
+        <a href="${escapeHTML(src)}" download="${escapeHTML(ach.certName || "sertifikat.pdf")}" class="btn-primary-indigo" style="text-decoration:none;font-size:0.78rem;padding:0.45rem 0.9rem;">Unduh PDF</a>
       </div>
     `;
   } else {
@@ -5604,7 +5599,7 @@ function openCertPreview(ach) {
       <div style="padding:1.5rem 1rem;text-align:center;">
         <p class="ach-title" style="margin-bottom:0.35rem;">Tautan Sertifikat Eksternal</p>
         <p class="ach-meta" style="word-break:break-all;margin-bottom:0.9rem;">${escapeHTML(src)}</p>
-        <a href="${escapeHTML(src)}" target="_blank" rel="noopener noreferrer" class="btn-primary-indigo" style="text-decoration:none;font-size:0.8rem;padding:0.5rem 1rem;">Buka Sertifikat ↗</a>
+        <a href="${escapeHTML(src)}" target="_blank" rel="noopener noreferrer" class="btn-primary-indigo" style="text-decoration:none;font-size:0.8rem;padding:0.5rem 1rem;">Buka Sertifikat</a>
       </div>
     `;
   }
@@ -5646,12 +5641,12 @@ function renderAchIntModalLists() {
                   ${ach.meta ? `<p class="ach-meta">${escapeHTML(ach.meta)}</p>` : ""}
                   ${
                     hasCert
-                      ? `<button type="button" class="ach-cert-pill-btn ui-ico-row" style="margin-top:0.3rem;" data-modal-view-cert="${escapeHTML(ach.id)}">${svgIcon("award", 13)}<span>Lihat Sertifikat</span></button>`
+                      ? `<button type="button" class="ach-cert-pill-btn" style="margin-top:0.3rem;" data-modal-view-cert="${escapeHTML(ach.id)}">Lihat Sertifikat</button>`
                       : ""
                   }
                 </div>
               </div>
-              <button type="button" class="ach-delete-btn" data-modal-remove-ach="${escapeHTML(ach.id)}" aria-label="Hapus achievement">${svgIcon("close", 12)}</button>
+              <button type="button" class="ach-delete-btn" data-modal-remove-ach="${escapeHTML(ach.id)}" aria-label="Hapus achievement">&times;</button>
             </div>
           `;
           })
@@ -5682,7 +5677,7 @@ function renderAchIntModalLists() {
             (interest, idx) => `
             <span class="skill-tag skill-tag-removable">
               <span>${escapeHTML(interest)}</span>
-              <button type="button" class="tag-remove-x" data-modal-remove-int="${idx}" aria-label="Hapus minat ${escapeHTML(interest)}">${svgIcon("close", 11)}</button>
+              <button type="button" class="tag-remove-x" data-modal-remove-int="${idx}" aria-label="Hapus minat ${escapeHTML(interest)}">&times;</button>
             </span>
           `
           )
@@ -6249,7 +6244,7 @@ function renderInviteFriendsList() {
                       </div>
                     </div>
                     <button type="button" class="btn-request-join ${isInvited ? "requested" : ""}" data-invite-friend-key="${escapeHTML(key)}" ${isInvited ? "disabled" : ""}>
-                      ${isInvited ? `<span class="ui-ico-row">${svgIcon("check", 13)}<span>${label}</span></span>` : "Invite ke Tim"}
+                      ${isInvited ? escapeHTML(label) : "Invite ke Tim"}
                     </button>
                   </div>
                 `;
@@ -6408,7 +6403,6 @@ function showRoomHoverPopout(anchorEl, opp) {
     }
     <div class="room-popout-foot">
       <span>Lihat detail &amp; Request to Join</span>
-      <span>→</span>
     </div>
   `;
 
@@ -6493,7 +6487,7 @@ return `
               !isSelf
                 ? `
                   <button type="button" class="btn-request-join ${requested ? "requested" : ""}" data-detail-request-opener="${idx}">
-                    ${requested ? `<span class="ui-ico-row">${svgIcon("check", 13)}<span>Sudah Request</span></span>` : "Request to Join"}
+                    ${requested ? "Sudah Request" : "Request to Join"}
                   </button>
                 `
                 : `<span class="skill-tag">Profil Kamu</span>`
@@ -6641,8 +6635,8 @@ function openOpportunityDetailPage(opp, opts = {}) {
               </ul>
             </div>
             <div class="opp-other-card-foot">
-              <span class="opp-other-card-rooms ui-ico-row">${svgIcon("users", 13)}<span>${escapeHTML(footStatLabel)}</span></span>
-              <span class="opp-other-card-cta">Lihat Info →</span>
+              <span class="opp-other-card-rooms">${escapeHTML(footStatLabel)}</span>
+              <span class="opp-other-card-cta">Lihat Info</span>
             </div>
           </article>
         `;
@@ -6652,8 +6646,7 @@ function openOpportunityDetailPage(opp, opts = {}) {
     container.innerHTML = `
       <div class="opp-detail-page-topbar">
         <button type="button" id="opp-page-back-btn" class="btn-opp-back">
-          <span aria-hidden="true">←</span>
-          <span>Back ke Beranda</span>
+          <span>Kembali ke Beranda</span>
         </button>
         <div class="opp-page-breadcrumb">
           <span>Explore</span>
@@ -6689,23 +6682,23 @@ function openOpportunityDetailPage(opp, opts = {}) {
         <div class="opp-detail-actions">
           ${
             sanitizeExternalUrl(opp.registrationUrl)
-              ? `<a href="${escapeHTML(sanitizeExternalUrl(opp.registrationUrl))}" target="_blank" rel="noopener noreferrer" class="btn-register-card">Daftar ↗</a>`
+              ? `<a href="${escapeHTML(sanitizeExternalUrl(opp.registrationUrl))}" target="_blank" rel="noopener noreferrer" class="btn-register-card">Daftar</a>`
               : ""
           }
           <button type="button" class="btn-save-card ${isSaved ? "saved" : ""}" id="detail-btn-save">
-            <span class="ui-ico-row">${isSaved ? `${svgIcon("starFilled", 14)}<span>Tersimpan</span>` : `${svgIcon("star", 14)}<span>Save Info Ini</span>`}</span>
+            <span>${isSaved ? "Tersimpan" : "Save Info Ini"}</span>
           </button>
           ${
             competitive
               ? `<button type="button" class="btn-primary-indigo" id="detail-btn-create-room">+ Buka Room Baru</button>`
-              : `<span id="detail-interested-pill" class="opp-detail-slot-pill ui-ico-row">${svgIcon("users", 13)}<span>${Number(opp.interestedCount || 0)} orang tertarik</span></span>`
+              : `<span id="detail-interested-pill" class="opp-detail-slot-pill">${Number(opp.interestedCount || 0)} orang tertarik</span>`
           }
           <span id="detail-views-pill" class="opp-detail-slot-pill">${Number(opp.viewsCount || 0)} dilihat</span>
           ${
             canManageOpp(opp)
-              ? `<button type="button" class="btn-inline-add ui-ico-row" id="detail-btn-deadline">${svgIcon("clock", 13)}<span>Atur Tenggat</span></button>
-                 <button type="button" class="btn-inline-add ui-ico-row" id="detail-btn-edit">${svgIcon("edit", 13)}<span>Edit Info</span></button>
-                 <button type="button" class="profile-photo-remove-btn ui-ico-row" id="detail-btn-delete">${svgIcon("trash", 13)}<span>Hapus Info</span></button>`
+              ? `<button type="button" class="btn-inline-add" id="detail-btn-deadline">Atur Tenggat</button>
+                 <button type="button" class="btn-inline-add" id="detail-btn-edit">Edit Info</button>
+                 <button type="button" class="profile-photo-remove-btn" id="detail-btn-delete">Hapus Info</button>`
               : ""
           }
         </div>
@@ -6728,12 +6721,12 @@ function openOpportunityDetailPage(opp, opts = {}) {
               <div>
                 <span class="opp-other-kicker">Lanjutkan Eksplorasi</span>
                 <h3 class="opp-other-heading">Info Lomba &amp; Kegiatan Lainnya</h3>
-                <p class="opp-other-sub">Section terkunci saat kamu scroll — terus gulir ke bawah atau klik panah untuk menggeser kartu secara horizontal.</p>
+                <p class="opp-other-sub">Section terkunci saat kamu scroll — terus gulir ke bawah atau klik tombol navigasi untuk menggeser kartu secara horizontal.</p>
               </div>
               <div class="opp-other-controls-cluster">
                 <div class="opp-other-nav-btns">
-                  <button type="button" id="opp-other-prev-btn" class="opp-other-arrow-btn" aria-label="Kartu sebelumnya">←</button>
-                  <button type="button" id="opp-other-next-btn" class="opp-other-arrow-btn" aria-label="Kartu berikutnya">→</button>
+                  <button type="button" id="opp-other-prev-btn" class="opp-other-arrow-btn" aria-label="Kartu sebelumnya">Sebelumnya</button>
+                  <button type="button" id="opp-other-next-btn" class="opp-other-arrow-btn" aria-label="Kartu berikutnya">Berikutnya</button>
                 </div>
                 <div class="opp-other-progress-wrap">
                   <span id="opp-other-active-counter" class="opp-other-counter">1 / ${otherOpps.length}</span>
@@ -6759,7 +6752,7 @@ function openOpportunityDetailPage(opp, opts = {}) {
                   )
                   .join("")}
               </div>
-              <span class="opp-other-scroll-hint">Scroll ke bawah untuk menggeser →</span>
+              <span class="opp-other-scroll-hint">Scroll ke bawah untuk menggeser</span>
             </div>
           </div>
         </section>
@@ -6793,18 +6786,18 @@ function openOpportunityDetailPage(opp, opts = {}) {
           state.savedIds.delete(oid);
           adjustInterestedCount(oid, -1, opp);
           btn.classList.remove("saved");
-          btn.innerHTML = `<span class="ui-ico-row">${svgIcon("star", 14)}<span>Save Info Ini</span></span>`;
+          btn.innerHTML = `<span>Save Info Ini</span>`;
           showToast("Dihapus dari daftar Save.");
         } else {
           state.savedIds.add(oid);
           adjustInterestedCount(oid, 1, opp);
           btn.classList.add("saved");
-          btn.innerHTML = `<span class="ui-ico-row">${svgIcon("starFilled", 14)}<span>Tersimpan</span></span>`;
+          btn.innerHTML = `<span>Tersimpan</span>`;
           showToast("Berhasil disimpan ke daftar Save!");
         }
         const intPill = document.getElementById("detail-interested-pill");
         if (intPill) {
-          intPill.innerHTML = `${svgIcon("users", 13)}<span>${Number(opp.interestedCount || 0)} orang tertarik</span>`;
+          intPill.textContent = `${Number(opp.interestedCount || 0)} orang tertarik`;
         }
         syncUserToServer();
         syncNavbarAuthUI();
@@ -6928,7 +6921,7 @@ function openCreateRoomModal(opp = null) {
       </label>
       <label class="pill-check room-chat-toggle-check">
         <input type="checkbox" id="new-room-chat-open" />
-        <span class="ui-ico-row">${svgIcon("unlock", 14)}<span>Langsung buka Group Room Chat agar anggota bisa mengirim pesan sekarang</span></span>
+        <span>Langsung buka Group Room Chat agar anggota bisa mengirim pesan sekarang</span>
       </label>
       <p class="modal-subtitle" style="margin-bottom:0.2rem;font-size:0.75rem;">
         Otomatis membuat Group Room Chat tim &amp; kamu bisa langsung mengundang teman setelah room terbit.
@@ -7090,10 +7083,10 @@ function renderFriendsModalContent() {
             </div>
             <div class="friend-row-actions">
               <button type="button" class="btn-friend-mini" data-view-user-profile="${escapeHTML(f.email || f.friendKey)}">Profil</button>
-              <button type="button" class="btn-friend-mini ui-ico-row" data-modal-chat-friend="${escapeHTML(f.friendKey)}">
-                ${svgIcon("chat", 13)}<span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}
+              <button type="button" class="btn-friend-mini" data-modal-chat-friend="${escapeHTML(f.friendKey)}">
+                <span>Chat</span>${unreadDm > 0 ? `<span class="chat-unread-badge">${unreadDm}</span>` : ""}
               </button>
-              <button type="button" class="ach-delete-btn" data-modal-remove-friend="${escapeHTML(f.friendKey)}" aria-label="Hapus teman">${svgIcon("close", 13)}</button>
+              <button type="button" class="ach-delete-btn" data-modal-remove-friend="${escapeHTML(f.friendKey)}" aria-label="Hapus teman">&times;</button>
             </div>
           </div>
         `;
