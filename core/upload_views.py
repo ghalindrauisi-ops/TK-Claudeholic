@@ -14,7 +14,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from .views import _get_or_create_profile_for_user, _s
+from .views import _get_or_create_profile_for_user, _is_admin_only_user, _s
 
 AVATAR_EXT_TO_MIMES = {
     ".png": {"image/png"},
@@ -121,6 +121,8 @@ def api_upload_avatar(request):
     """
     if not request.user.is_authenticated:
         return JsonResponse({"ok": False, "error": "Login terlebih dahulu untuk mengunggah avatar."}, status=401)
+    if _is_admin_only_user(request.user):
+        return JsonResponse({"ok": False, "error": "Akun admin/superuser tidak digunakan sebagai profil mahasiswa."}, status=403)
 
     uploaded = request.FILES.get("file") or request.FILES.get("avatar")
     ext, mime, err = _validate_upload(uploaded, AVATAR_EXT_TO_MIMES, "PNG, JPG, atau WebP")
@@ -159,6 +161,8 @@ def api_upload_certificate(request):
     """
     if not request.user.is_authenticated:
         return JsonResponse({"ok": False, "error": "Login terlebih dahulu untuk mengunggah sertifikat."}, status=401)
+    if _is_admin_only_user(request.user):
+        return JsonResponse({"ok": False, "error": "Akun admin/superuser tidak digunakan sebagai profil mahasiswa."}, status=403)
 
     uploaded = request.FILES.get("file") or request.FILES.get("certificate")
     ext, mime, err = _validate_upload(uploaded, CERTIFICATE_EXT_TO_MIMES, "PNG, JPG, WebP, atau PDF")
