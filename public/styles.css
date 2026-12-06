@@ -7051,3 +7051,19 @@ html.light .calendar-legend,
 html.light .calendar-agenda-head {
   border-color: rgba(15, 23, 42, 0.08);
 }
+
+.empty-state-clean {
+    grid-column: 1 / -1; /* Rentangkan selebar seluruh kolom grid */
+    width: 100%;
+    text-align: center;
+    padding: 40px 16px 24px; /* Jarak pas dari bar filter atas, tidak terlalu turun */
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.empty-state-clean p {
+    margin: 0 auto;
+    font-size: 0.95rem;
+    color: rgba(255, 255, 255, 0.55); /* Menyatu rapi dengan tema gelap */
+}

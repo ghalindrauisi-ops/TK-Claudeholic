@@ -2577,11 +2577,15 @@ function renderOpportunities() {
       state.selectedCategory === "Semua" &&
       (!state.selectedMode || state.selectedMode === "all") &&
       (!state.selectedFee || state.selectedFee === "all");
-    grid.innerHTML = `<div class="section-header-glass"><p class="empty-state-text">${
-      isUnfilteredEmptyDb
-        ? "Belum ada informasi kegiatan yang dipublikasikan. Klik tombol <strong>+ Posting Info</strong> untuk membagikan lomba, workshop, atau event pertama!"
-        : "Tidak ada kegiatan yang cocok dengan filter pencarianmu."
-    }</p></div>`;
+    grid.innerHTML = `
+      <div class="empty-state-clean">
+        <p>${
+          isUnfilteredEmptyDb
+            ? "Belum ada informasi kegiatan yang dipublikasikan. Klik tombol <strong>+ Posting Info</strong> untuk membagikan lomba, workshop, atau event pertama!"
+            : "Tidak ada kegiatan yang cocok dengan filter pencarianmu."
+        }</p>
+      </div>
+    `;
     return;
   }
 
@@ -4086,7 +4090,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
         </div>
 
         <div class="room-elongated-info">
-          <div class="room-elongated-top">
+          <div class="room-elongated-top" style="justify-content: flex-start; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
             <div class="room-elongated-title-wrap">
               <h3 class="room-elongated-name">${escapeHTML(room.roomName)}</h3>
               <span class="room-elongated-leader-inline ${room.leaderEmail ? "is-profile-clickable" : ""}" ${room.leaderEmail ? `data-view-user-profile="${escapeHTML(room.leaderEmail)}"` : ""} title="Lihat profil ${escapeHTML(room.leaderName)}">
@@ -4232,17 +4236,14 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
               <button type="button" class="btn-room-role-action is-danger ui-ico-row" data-room-delete-btn="${escapeHTML(room.id)}">${svgIcon("trash", 13)}<span>Hapus</span></button>
             `
             : `
-              <button type="button" class="btn-friend-mini ${leaderBtnState.extraClass}" data-room-friend-btn="${escapeHTML(room.id)}" ${leaderBtnState.disabledAttr}>
-                ${leaderBtnState.html}
-              </button>
-              ${
-                joined
-                  ? `<button type="button" class="btn-room-role-action is-danger ui-ico-row" data-room-leave-btn="${escapeHTML(room.id)}">${svgIcon("leave", 13)}<span>Keluar Room</span></button>`
-                  : `<button type="button" class="btn-request-join ${pending ? "requested" : ""}" data-room-join-btn="${escapeHTML(room.id)}" ${pending ? "disabled" : ""}>
-                      ${pending ? `<span class="ui-ico-row">${svgIcon("clock", 13)}<span>Menunggu Persetujuan</span></span>` : "Request to Join"}
-                    </button>`
-              }
-            `
+           ${
+             joined
+               ? `<button type="button" class="btn-room-role-action is-danger ui-ico-row" data-room-leave-btn="${escapeHTML(room.id)}">${svgIcon("leave", 13)}<span>Keluar Room</span></button>`
+               : `<button type="button" class="btn-request-join ${pending ? "requested" : ""}" data-room-join-btn="${escapeHTML(room.id)}" ${pending ? "disabled" : ""}>
+                   ${pending ? `<span class="ui-ico-row">${svgIcon("clock", 13)}<span>Menunggu Persetujuan</span></span>` : "Request to Join"}
+                 </button>`
+           }
+         `
         }
       </div>
     </article>
@@ -6427,7 +6428,7 @@ function buildOppRoomsHTML(opp) {
       const shortUniv = formatShortUniv(op.univ);
       const opPhoto = resolveLeaderPhoto(op.email, op.photoUrl);
 
-      return `
+return `
         <article class="room-elongated-card room-elongated-opener">
           <div class="room-elongated-main">
             <div class="room-elongated-avatar-col ${op.email ? "is-profile-clickable" : ""}" ${op.email ? `data-view-user-profile="${escapeHTML(op.email)}"` : ""} title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})">
@@ -6435,16 +6436,14 @@ function buildOppRoomsHTML(opp) {
             </div>
 
             <div class="room-elongated-info">
-              <div class="room-elongated-top">
+              <div class="room-elongated-top" style="justify-content: flex-start; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
                 <div class="room-elongated-title-wrap">
                   <h3 class="room-elongated-name">Tim ${escapeHTML(shortName)}</h3>
                   <span class="room-elongated-leader-inline ${op.email ? "is-profile-clickable" : ""}" ${op.email ? `data-view-user-profile="${escapeHTML(op.email)}"` : ""} title="${escapeHTML(op.name)} • ${escapeHTML(op.univ)}">
                     Ketua: <strong>${escapeHTML(shortName)}</strong> · ${escapeHTML(shortUniv)}
                   </span>
                 </div>
-                <div class="room-elongated-badges">
-                  <span class="opp-detail-slot-pill">Mencari Tim</span>
-                </div>
+                <span class="opp-detail-slot-pill">Mencari Tim</span>
               </div>
 
               <p class="room-elongated-bio">Terbuka untuk kolaborasi tim dan penyusunan strategi di kegiatan ini.</p>
@@ -6462,9 +6461,6 @@ function buildOppRoomsHTML(opp) {
             ${
               !isSelf
                 ? `
-                  <button type="button" class="btn-friend-mini ${opFriendBtn.extraClass}" data-detail-friend-opener="${idx}" ${opFriendBtn.disabledAttr}>
-                    ${opFriendBtn.html}
-                  </button>
                   <button type="button" class="btn-request-join ${requested ? "requested" : ""}" data-detail-request-opener="${idx}">
                     ${requested ? `<span class="ui-ico-row">${svgIcon("check", 13)}<span>Sudah Request</span></span>` : "Request to Join"}
                   </button>
