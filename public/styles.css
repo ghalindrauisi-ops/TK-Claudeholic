@@ -155,13 +155,20 @@ button, input, select, textarea {
   margin: 14px auto 0;
   border-radius: 9999px;
   overflow: visible;
-  background: rgba(18, 26, 64, 0.68);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  border: 1px solid rgba(199, 210, 254, 0.2);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(24, 34, 82, 0.72) 42%,
+    rgba(15, 22, 56, 0.78) 100%
+  );
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  border: 1px solid rgba(199, 210, 254, 0.28);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 10px 28px rgba(4, 7, 26, 0.34);
+    inset 0 1px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 1px rgba(129, 140, 248, 0.18),
+    0 12px 32px rgba(4, 7, 26, 0.44),
+    0 0 24px rgba(99, 102, 241, 0.13);
 }
 
 .navbar-inner {
@@ -279,14 +286,6 @@ button, input, select, textarea {
   font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
-}
-
-.mobile-drawer-creator-row {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding-top: 0.45rem;
-  border-top: 1px solid rgba(199, 210, 254, 0.14);
 }
 
 .navbar-left-cluster {
@@ -2506,11 +2505,16 @@ html.light .pixel-star.cross::after {
 }
 
 html.light .white-glass-navbar {
-  background: rgba(255, 255, 255, 0.8);
-  border-color: rgba(99, 102, 241, 0.18);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(244, 247, 255, 0.82) 100%
+  );
+  border-color: rgba(99, 102, 241, 0.22);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 10px 28px rgba(79, 70, 229, 0.09);
+    inset 0 1px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 1px rgba(99, 102, 241, 0.1),
+    0 10px 28px rgba(79, 70, 229, 0.12);
 }
 
 html.light .mobile-menu-toggle {
@@ -2537,8 +2541,7 @@ html.light .mobile-drawer-links .mobile-drawer-link.active {
   color: #ffffff;
 }
 
-html.light .mobile-drawer-auth,
-html.light .mobile-drawer-creator-row {
+html.light .mobile-drawer-auth {
   border-top-color: rgba(15, 23, 42, 0.08);
 }
 
@@ -6999,8 +7002,8 @@ body.light-mode .empty-state-clean p,
 
   .navbar-inner {
     flex-wrap: nowrap;
-    min-height: 46px;
-    padding: 0.36rem clamp(0.55rem, 2.4vw, 0.95rem);
+    min-height: 54px;
+    padding: 0.46rem clamp(0.65rem, 2.4vw, 1rem);
     gap: clamp(0.35rem, 1.5vw, 0.6rem);
     min-width: 0;
   }
@@ -7079,49 +7082,51 @@ body.light-mode .empty-state-clean p,
   }
 }
 
-/* All Smartphones (<= 768px): fluid sizing, zero overlap */
+/* All Smartphones (<= 768px): keep "by Claude Holic" & glass depth with zero overlap */
 @media (max-width: 768px) {
   .white-glass-navbar {
     top: 8px;
-    width: calc(100% - clamp(0.75rem, 3vw, 1.25rem));
+    width: calc(100% - clamp(0.75rem, 2.8vw, 1.25rem));
     margin: 8px auto 0;
     padding: 0;
   }
 
   .navbar-inner {
-    min-height: 44px;
-    padding: 0.34rem clamp(0.5rem, 2.5vw, 0.85rem);
-    gap: clamp(0.3rem, 1.4vw, 0.5rem);
+    min-height: 52px;
+    padding: 0.45rem clamp(0.58rem, 2.5vw, 0.92rem);
+    gap: clamp(0.28rem, 1.3vw, 0.5rem);
   }
 
   .navbar-left-cluster {
     flex: 1 1 auto;
     min-width: 0;
-    overflow: hidden;
-    gap: 0.3rem;
+    gap: clamp(0.26rem, 1.1vw, 0.45rem);
   }
 
   .brand-wordmark {
-    font-size: clamp(0.84rem, 3.8vw, 0.98rem);
+    font-size: clamp(13px, 3.55vw, 16px);
     padding: 0.08rem 0;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex-shrink: 0;
   }
 
-  /* Sembunyikan badge kreator khusus di topbar mobile agar tidak menabrak ikon kanan;
-     tetap tampil di modal/chat/profil & tersedia di dalam mobile drawer */
+  /* Pertahankan badge "by Claude Holic" tetap tampil & berkilau di mobile tanpa tabrakan */
   .navbar-left-cluster .creator-badge,
   .navbar-left-cluster .creator-badge-sm {
-    display: none;
-  }
-
-  .mobile-drawer-creator-row {
-    display: flex;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem clamp(0.36rem, 1.15vw, 0.52rem);
+    font-size: clamp(7.5px, 2.05vw, 9.5px);
+    letter-spacing: 0.01em;
+    line-height: 1.25;
+    flex-shrink: 0;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 3px 12px rgba(147, 51, 234, 0.42);
   }
 
   .navbar-right {
-    gap: clamp(0.32rem, 1.4vw, 0.48rem);
+    gap: clamp(0.26rem, 1.2vw, 0.46rem);
     flex-shrink: 0;
   }
 
@@ -7137,22 +7142,22 @@ body.light-mode .empty-state-clean p,
   .navbar-right .notif-bell-btn,
   .navbar-right .theme-toggle-btn,
   .navbar-right .profile-avatar-btn {
-    width: clamp(30px, 8.2vw, 34px);
-    height: clamp(30px, 8.2vw, 34px);
-    min-width: clamp(30px, 8.2vw, 34px);
+    width: clamp(28px, 7.6vw, 34px);
+    height: clamp(28px, 7.6vw, 34px);
+    min-width: clamp(28px, 7.6vw, 34px);
     padding: 0;
-    font-size: clamp(0.66rem, 2vw, 0.76rem);
+    font-size: clamp(10.5px, 2.7vw, 12.5px);
   }
 
   .navbar-right .notif-bell-btn svg,
   .navbar-right .theme-toggle-btn svg {
-    width: clamp(14px, 3.8vw, 16px);
-    height: clamp(14px, 3.8vw, 16px);
+    width: clamp(13px, 3.6vw, 16px);
+    height: clamp(13px, 3.6vw, 16px);
   }
 
   .btn-nav-login {
-    padding: 0.34rem clamp(0.56rem, 2.4vw, 0.82rem);
-    font-size: clamp(0.7rem, 2.2vw, 0.78rem);
+    padding: 0.3rem clamp(0.5rem, 2.1vw, 0.8rem);
+    font-size: clamp(10.5px, 2.8vw, 12.5px);
     line-height: 1.2;
   }
 
@@ -7161,11 +7166,11 @@ body.light-mode .empty-state-clean p,
   }
 
   .mobile-menu-toggle {
-    min-height: clamp(30px, 8.2vw, 34px);
-    padding: 0.24rem clamp(0.46rem, 2vw, 0.66rem);
-    font-size: clamp(0.7rem, 2.2vw, 0.78rem);
-    gap: 0.26rem;
-    max-width: clamp(78px, 28vw, 130px);
+    min-height: clamp(28px, 7.6vw, 34px);
+    padding: 0.22rem clamp(0.42rem, 1.6vw, 0.65rem);
+    font-size: clamp(10.5px, 2.8vw, 12.5px);
+    gap: 0.22rem;
+    max-width: clamp(66px, 21vw, 126px);
   }
 
   /* Jangkar popover notifikasi tepat sejajar navbar (konsisten di semua browser) */
@@ -7183,33 +7188,51 @@ body.light-mode .empty-state-clean p,
   }
 }
 
-/* Extra-Narrow Screens & Large OS Font Scaling (<= 360px, e.g. 320px / Galaxy Fold) */
-@media (max-width: 360px) {
+/* Extra-Narrow Screens (<= 355px, e.g. 320px iPhone SE / 280px Galaxy Fold):
+   stack SI INFO & badge neatly so "by Claude Holic" stays visible without crowding */
+@media (max-width: 355px) {
   .white-glass-navbar {
     width: calc(100% - 0.65rem);
+    border-radius: 28px;
   }
 
   .navbar-inner {
-    min-height: 42px;
-    padding: 0.28rem 0.44rem;
-    gap: 0.24rem;
+    min-height: 50px;
+    padding: 0.36rem 0.56rem;
+    gap: 0.28rem;
+  }
+
+  .navbar-left-cluster {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
   }
 
   .brand-wordmark {
-    font-size: 0.78rem;
+    font-size: 12.5px;
+    line-height: 1.05;
+    padding: 0;
+  }
+
+  .navbar-left-cluster .creator-badge,
+  .navbar-left-cluster .creator-badge-sm {
+    padding: 0.08rem 0.34rem;
+    font-size: 7.2px;
+    line-height: 1.2;
   }
 
   .navbar-right {
-    gap: 0.26rem;
+    gap: 0.24rem;
   }
 
   .navbar-right .notif-bell-btn,
   .navbar-right .theme-toggle-btn,
   .navbar-right .profile-avatar-btn {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    font-size: 0.64rem;
+    width: 27px;
+    height: 27px;
+    min-width: 27px;
+    font-size: 10px;
   }
 
   .navbar-right .notif-bell-btn svg,
@@ -7219,16 +7242,16 @@ body.light-mode .empty-state-clean p,
   }
 
   .btn-nav-login {
-    padding: 0.28rem 0.48rem;
-    font-size: 0.66rem;
+    padding: 0.26rem 0.46rem;
+    font-size: 10px;
   }
 
   .mobile-menu-toggle {
-    min-height: 28px;
-    padding: 0.2rem 0.44rem;
-    font-size: 0.68rem;
-    gap: 0.2rem;
-    max-width: clamp(68px, 27vw, 96px);
+    min-height: 27px;
+    padding: 0.18rem 0.4rem;
+    font-size: 10px;
+    gap: 0.18rem;
+    max-width: clamp(62px, 24vw, 88px);
   }
 
   .mobile-drawer-links .mobile-drawer-link {
