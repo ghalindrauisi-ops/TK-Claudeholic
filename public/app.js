@@ -5318,7 +5318,7 @@ function renderProfile() {
 
       <div class="profile-card motion-card profile-accent-${escapeHTML(accent)}">
       <div class="profile-header-top-actions">
-        <span class="creator-badge creator-badge-sm">Profil Manual Aktif</span>
+        <span class="creator-badge creator-badge-sm">Profil</span>
         <button type="button" id="profile-btn-edit-manual" class="btn-primary-indigo" style="padding:0.42rem 0.9rem;font-size:0.78rem;">Edit Profil</button>
       </div>
       <div class="profile-avatar-header">
@@ -5339,7 +5339,7 @@ function renderProfile() {
             <button type="button" id="profile-btn-upload-photo" class="btn-inline-add">${hasPhoto ? "Ganti Foto" : "+ Tambah Foto Profil"}</button>
             ${
               hasPhoto
-                ? `<button type="button" id="profile-btn-adjust-photo" class="btn-inline-add">Sesuaikan Posisi</button>
+                ? `<button type="button" id="profile-btn-adjust-photo" class="btn-inline-add">Sesuaikan Foto</button>
                    <button type="button" id="profile-btn-remove-photo" class="profile-photo-remove-btn">Hapus Foto</button>`
                 : ""
             }
