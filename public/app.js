@@ -1600,6 +1600,33 @@ function saveRequestedOpenerKeys() {
 }
 
 // Application State
+const FILTER_STORAGE_KEY = "siinfo_opp_filters_v1";
+
+function loadSavedFilters() {
+  try {
+    return JSON.parse(localStorage.getItem(FILTER_STORAGE_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveCurrentFilters() {
+  try {
+    localStorage.setItem(
+      FILTER_STORAGE_KEY,
+      JSON.stringify({
+        category: state.selectedCategory,
+        mode: state.selectedMode,
+        fee: state.selectedFee,
+        sort: state.selectedSort,
+        query: state.searchQuery || ""
+      })
+    );
+  } catch {}
+}
+
+const savedFilters = loadSavedFilters();
+
 const state = {
   user: loadUserSession(), // hydrated from localStorage when logged in
   activeTab: "explore",
@@ -1607,11 +1634,11 @@ const state = {
   chatReturnTab: "rooms",
   profileReturnTarget: null,
   selectedOppId: null,
-  selectedCategory: "Semua",
-  selectedMode: "all",
-  selectedFee: "all",
-  selectedSort: "latest",
-  searchQuery: "",
+  selectedCategory: savedFilters.category || "Semua",
+  selectedMode: savedFilters.mode || "all",
+  selectedFee: savedFilters.fee || "all",
+  selectedSort: savedFilters.sort || "latest",
+  searchQuery: savedFilters.query || "",
   opportunities: getPreparedFallbackOpportunities(),
   allOpportunities: getPreparedFallbackOpportunities(),
   opportunitiesLoadedFromApi: false,
@@ -4750,7 +4777,11 @@ function renderRooms({ animate = true } = {}) {
   const approvedRooms = state.rooms.filter((room) => isRoomApprovedForUser(room));
   grid.innerHTML = approvedRooms.length
     ? approvedRooms.map((room) => buildElongatedActiveRoomCardHTML(room, { showTargetOpp: true })).join("")
-    : `<p class="empty-state-text">Belum ada Team Room yang disetujui untuk akunmu. Ajukan Request to Join pada detail lomba atau buat room baru.</p>`;
+    : `
+      <div class="empty-state-clean">
+        <p>Belum ada Team Room yang disetujui untuk akunmu. Ajukan Request to Join pada detail lomba atau buat room baru.</p>
+      </div>
+    `;
 
   if (animate && window.SinfoMotion) window.SinfoMotion.animateCards(grid, ".motion-card", true);
   bindElongatedRoomCardEvents(grid, () => renderRooms({ animate: false }));
@@ -8265,6 +8296,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.querySelectorAll(".filter-chip[data-cat]").forEach((chip) => {
     chip.addEventListener("click", () => {
       state.selectedCategory = chip.dataset.cat;
+      saveCurrentFilters(); 
       syncFilterChips();
       renderOpportunities();
       loadOpportunitiesFromApi();
@@ -8272,28 +8304,44 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // Format (Online/Offline/Hybrid), Biaya (Gratis/Berbayar), & Sort (Latest/Popular/Deadline)
-  document.getElementById("explore-filter-mode")?.addEventListener("change", (e) => {
+  const modeSelect = document.getElementById("explore-filter-mode");
+  const feeSelect = document.getElementById("explore-filter-fee");
+  const sortSelect = document.getElementById("explore-sort-by");
+
+  if (modeSelect) modeSelect.value = state.selectedMode;
+  if (feeSelect) feeSelect.value = state.selectedFee;
+  if (sortSelect) sortSelect.value = state.selectedSort;
+
+  modeSelect?.addEventListener("change", (e) => {
     state.selectedMode = e.target.value || "all";
+    saveCurrentFilters();
     renderOpportunities();
     loadOpportunitiesFromApi();
   });
 
-  document.getElementById("explore-filter-fee")?.addEventListener("change", (e) => {
+  feeSelect?.addEventListener("change", (e) => {
     state.selectedFee = e.target.value || "all";
+    saveCurrentFilters();
     renderOpportunities();
     loadOpportunitiesFromApi();
   });
 
-  document.getElementById("explore-sort-by")?.addEventListener("change", (e) => {
+  sortSelect?.addEventListener("change", (e) => {
     state.selectedSort = e.target.value || "latest";
+    saveCurrentFilters();
     renderOpportunities();
     loadOpportunitiesFromApi();
   });
 
   // Search Input (Full backend search sync)
+  const exploreSearchInput = document.getElementById("explore-search");
+  if (exploreSearchInput && state.searchQuery) {
+    exploreSearchInput.value = state.searchQuery;
+  }
   let oppSearchDebounce = null;
-  document.getElementById("explore-search").addEventListener("input", (e) => {
+  exploreSearchInput?.addEventListener("input", (e) => {
     state.searchQuery = e.target.value;
+    saveCurrentFilters(); // <-- tambahkan baris ini
     renderOpportunities();
     clearTimeout(oppSearchDebounce);
     oppSearchDebounce = setTimeout(() => {
