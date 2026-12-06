@@ -109,13 +109,8 @@ function renderCreatorsGrid() {
           href="${escapeHtmlSafe(creator.instagramUrl)}"
           target="_blank"
           rel="noopener noreferrer"
-          class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-50 hover:bg-gradient-to-r hover:from-indigo-600 hover:via-purple-600 hover:to-pink-600 dark:bg-white/10 text-indigo-900 dark:text-slate-100 hover:text-white text-xs sm:text-sm font-bold border border-indigo-200 dark:border-white/15 transition">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <rect x="2" y="2" width="20" height="20" rx="5" />
-            <circle cx="12" cy="12" r="4" />
-            <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
-          </svg>
-          <span class="truncate">${escapeHtmlSafe(creator.instagram)}</span>
+          class="w-full inline-flex items-center justify-center min-h-[40px] py-2.5 px-4 rounded-xl bg-indigo-50 hover:bg-gradient-to-r hover:from-indigo-600 hover:via-purple-600 hover:to-pink-600 dark:bg-white/10 text-indigo-900 dark:text-slate-100 hover:text-white text-xs sm:text-sm font-bold border border-indigo-200 dark:border-white/15 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
+          <span class="truncate">@${escapeHtmlSafe(creator.instagram)}</span>
         </a>
       </article>
     `
@@ -366,14 +361,14 @@ function openChCertPreview(ach) {
     bodyEl.innerHTML = `
       <img src="${escapeHtmlSafe(src)}" alt="Sertifikat ${escapeHtmlSafe(ach.title)}" class="max-h-[65vh] w-auto object-contain rounded-xl" />
       <div class="w-full flex items-center justify-end gap-2 pt-3 px-1">
-        <a href="${escapeHtmlSafe(src)}" download="${escapeHtmlSafe(ach.certName || "sertifikat.jpg")}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Unduh / Buka Penuh ↗</a>
+        <a href="${escapeHtmlSafe(src)}" download="${escapeHtmlSafe(ach.certName || "sertifikat.jpg")}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Unduh / Buka Penuh</a>
       </div>
     `;
   } else if (ach.certType === "pdf" || src.startsWith("data:application/pdf")) {
     bodyEl.innerHTML = `
       <iframe src="${escapeHtmlSafe(src)}" title="Sertifikat PDF" class="w-full h-[60vh] rounded-xl border-0 bg-white"></iframe>
       <div class="w-full flex items-center justify-end gap-2 pt-3 px-1">
-        <a href="${escapeHtmlSafe(src)}" download="${escapeHtmlSafe(ach.certName || "sertifikat.pdf")}" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Unduh PDF ↓</a>
+        <a href="${escapeHtmlSafe(src)}" download="${escapeHtmlSafe(ach.certName || "sertifikat.pdf")}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Unduh PDF</a>
       </div>
     `;
   } else {
@@ -381,7 +376,7 @@ function openChCertPreview(ach) {
       <div class="py-8 px-4 text-center space-y-3">
         <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Tautan Sertifikat Eksternal</p>
         <p class="text-xs text-slate-500 dark:text-slate-400 break-all">${escapeHtmlSafe(src)}</p>
-        <a href="${escapeHtmlSafe(src)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold shadow">Buka Sertifikat ↗</a>
+        <a href="${escapeHtmlSafe(src)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold shadow">Buka Sertifikat</a>
       </div>
     `;
   }

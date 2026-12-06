@@ -20,6 +20,7 @@ from .room_views import _email, _err, _members, _serialize_invite, _serialize_ro
 from .views import (
     _compute_saved_counts_map,
     _get_actor_email,
+    _is_admin_only_user,
     _parse_json_body,
     _s,
     _serialize_opportunity,
@@ -100,7 +101,7 @@ def api_bootstrap(request):
     pending_room_ids = []
     joined_room_ids = []
     pending_invites = []
-    if request.user.is_authenticated:
+    if request.user.is_authenticated and not _is_admin_only_user(request.user):
         actor = _get_actor_email(request)
         profile = StudentProfile.objects.filter(user=request.user).first()
         if profile:
@@ -113,6 +114,8 @@ def api_bootstrap(request):
         )
         for row in accepted:
             other = row.to_user if row.from_user_id == request.user.id else row.from_user
+            if _is_admin_only_user(other):
+                continue
             friends.append(_serialize_user_mini(other))
 
         if actor:
@@ -273,7 +276,7 @@ def api_user_profile(request):
 
     User = get_user_model()
     target_user = User.objects.filter(email__iexact=target_email).first()
-    if not target_user:
+    if not target_user or _is_admin_only_user(target_user):
         return _err("Profil mahasiswa tidak ditemukan.", 404)
 
     profile = StudentProfile.objects.filter(user=target_user).first()

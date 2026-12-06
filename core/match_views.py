@@ -11,7 +11,14 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from .models import Friendship, MatchInvite, Notification, StudentProfile
-from .views import _get_or_create_profile_for_user, _parse_json_body, _s, _serialize_user_mini
+from .views import (
+    ADMIN_ONLY_PROFILE_Q,
+    _get_or_create_profile_for_user,
+    _is_admin_only_user,
+    _parse_json_body,
+    _s,
+    _serialize_user_mini,
+)
 
 User = get_user_model()
 
@@ -178,13 +185,21 @@ def api_match(request):
     """
     if not request.user.is_authenticated:
         return JsonResponse({"error": "Login terlebih dahulu untuk melihat Smart Match."}, status=401)
+    if _is_admin_only_user(request.user):
+        return JsonResponse({"error": "Akun admin/superuser tidak digunakan di fitur Smart Match."}, status=403)
 
     me_profile = _get_or_create_profile_for_user(request.user)
     category_filter = _s(request.GET.get("category")).lower()
     query = _s(request.GET.get("q")).lower()
     limit = _parse_limit(request.GET.get("limit"), default=30)
 
-    candidates = StudentProfile.objects.select_related("user").exclude(user=request.user)
+    candidates = (
+        StudentProfile.objects.select_related("user")
+        .filter(user__is_active=True)
+        .exclude(user=request.user)
+        .exclude(user__email="")
+        .exclude(ADMIN_ONLY_PROFILE_Q)
+    )
     friendship_map = _build_friendship_map(request.user)
     invite_map = _build_sent_match_invite_map(request.user)
 
@@ -239,6 +254,8 @@ def api_match_invite(request):
     """
     if not request.user.is_authenticated:
         return JsonResponse({"error": "Login terlebih dahulu untuk mengirim ajakan kolaborasi."}, status=401)
+    if _is_admin_only_user(request.user):
+        return JsonResponse({"error": "Akun admin/superuser tidak dapat mengirim ajakan kolaborasi mahasiswa."}, status=403)
 
     data, err = _parse_json_body(request)
     if err:
@@ -257,7 +274,7 @@ def api_match_invite(request):
     else:
         return JsonResponse({"error": "Pilih kandidat tujuan (user_id atau email)."}, status=400)
 
-    if not target_user:
+    if not target_user or _is_admin_only_user(target_user):
         return JsonResponse({"error": "Kandidat tujuan tidak ditemukan."}, status=404)
 
     if target_user.id == request.user.id:
@@ -390,6 +407,7 @@ def api_users_discover(request):
         StudentProfile.objects.select_related("user")
         .filter(user__is_active=True)
         .exclude(user__email="")
+        .exclude(ADMIN_ONLY_PROFILE_Q)
         .order_by("-updated_at")
     )
     if request.user.is_authenticated:

@@ -40,6 +40,20 @@ button, input, select, textarea {
   font-family: inherit;
 }
 
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
 .hidden {
   display: none !important;
 }
@@ -188,17 +202,17 @@ button, input, select, textarea {
   align-items: center;
   justify-content: center;
   gap: 0.28rem;
-  min-height: 30px;
-  padding: 0.22rem 0.56rem;
-  border-radius: 999px;
+  min-height: 34px;
+  padding: 0.28rem 0.72rem;
+  border-radius: 10px;
   border: 1px solid rgba(199, 210, 254, 0.28);
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
-  font-size: 0.7rem;
+  font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.18s ease, transform 0.18s ease;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
 }
 
 .mobile-menu-toggle:hover {
@@ -206,7 +220,7 @@ button, input, select, textarea {
 }
 
 .mobile-active-tab-pill {
-  max-width: 72px;
+  max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -424,18 +438,22 @@ a.creator-badge:hover {
 }
 
 .btn-post-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
   background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.34);
   backdrop-filter: blur(8px);
-  padding: 0.45rem 0.88rem;
-  border-radius: 999px;
+  padding: 0.44rem 0.92rem;
+  border-radius: 10px;
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36);
-  transition: transform 0.15s ease, background 0.15s ease;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
 .btn-post-info:hover {
@@ -444,11 +462,15 @@ a.creator-badge:hover {
 }
 
 .btn-nav-login {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
   background: rgba(255, 255, 255, 0.94);
   color: #0f172a;
   border: 1px solid rgba(255, 255, 255, 0.95);
-  padding: 0.44rem 0.92rem;
-  border-radius: 999px;
+  padding: 0.44rem 0.96rem;
+  border-radius: 10px;
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
@@ -546,8 +568,11 @@ a.creator-badge:hover {
 }
 
 .profile-photo-remove-btn {
-  padding: 0.28rem 0.65rem;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem 0.72rem;
+  border-radius: 10px;
   border: 1px solid rgba(251, 113, 133, 0.36);
   background: rgba(244, 63, 94, 0.12);
   color: #fda4af;
@@ -664,17 +689,21 @@ html.light .profile-photo-remove-btn:hover {
 .btn-google-hero {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.88rem 1.75rem;
-  border-radius: 999px;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 46px;
+  padding: 0.84rem 1.75rem;
+  border-radius: 14px;
   background: #ffffff;
   color: #0f172a;
   font-size: 0.94rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
   border: none;
   cursor: pointer;
+  white-space: nowrap;
   box-shadow: 0 12px 32px rgba(4, 7, 26, 0.45);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background 0.18s ease;
 }
 
 .btn-google-hero:hover {
@@ -685,16 +714,20 @@ html.light .profile-photo-remove-btn:hover {
 .btn-explore-hero {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.88rem 1.7rem;
-  border-radius: 999px;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0.84rem 1.7rem;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.11);
   color: #ffffff;
   font-size: 0.94rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
   border: 1px solid rgba(255, 255, 255, 0.28);
   backdrop-filter: blur(12px);
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1031,12 +1064,11 @@ html.light .profile-photo-remove-btn:hover {
   font-size: 0.82rem;
   font-weight: 700;
   color: #c7d2fe;
-  transition: color 0.18s ease, transform 0.18s ease;
+  transition: color 0.18s ease;
 }
 
 .how-card:hover .how-card-action {
   color: #ffffff;
-  transform: translateX(3px);
 }
 
 /* =========================================================
@@ -1526,11 +1558,15 @@ html.light .profile-photo-remove-btn:hover {
 }
 
 .btn-open-room-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
   background: rgba(99, 102, 241, 0.16);
   color: #c7d2fe;
   border: 1px solid rgba(165, 180, 252, 0.28);
-  border-radius: 999px;
-  padding: 0.34rem 0.74rem;
+  border-radius: 10px;
+  padding: 0.34rem 0.78rem;
   font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
@@ -1582,9 +1618,11 @@ html.light .profile-photo-remove-btn:hover {
 .btn-save-card {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.38rem;
-  padding: 0.5rem 0.98rem;
-  border-radius: 999px;
+  min-height: 36px;
+  padding: 0.48rem 0.98rem;
+  border-radius: 10px;
   font-size: 0.81rem;
   font-weight: 700;
   border: 1px solid rgba(199, 210, 254, 0.26);
@@ -1619,8 +1657,9 @@ html.light .profile-photo-remove-btn:hover {
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  padding: 0.5rem 0.98rem;
-  border-radius: 999px;
+  min-height: 36px;
+  padding: 0.48rem 0.98rem;
+  border-radius: 10px;
   font-size: 0.81rem;
   font-weight: 700;
   text-decoration: none;
@@ -1661,12 +1700,16 @@ html.light .btn-register-card {
 }
 
 .btn-primary-indigo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
   background: linear-gradient(135deg, #4f46e5, #7c3aed);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
-  padding: 0.66rem 1.2rem;
-  font-size: 0.86rem;
+  border-radius: 10px;
+  padding: 0.6rem 1.15rem;
+  font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -1684,14 +1727,19 @@ html.light .btn-register-card {
 }
 
 .btn-danger-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
   background: rgba(244, 63, 94, 0.12);
   color: #fda4af;
   border: 1px solid rgba(251, 113, 133, 0.32);
-  border-radius: 12px;
-  padding: 0.62rem 1.1rem;
-  font-size: 0.85rem;
+  border-radius: 10px;
+  padding: 0.58rem 1.05rem;
+  font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .btn-danger-outline:hover {
@@ -2030,12 +2078,17 @@ body.modal-scroll-locked {
   right: 1.1rem;
   width: 34px;
   height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.08);
   color: #e2e8f0;
   font-weight: 700;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .modal-close:hover {
@@ -2426,14 +2479,19 @@ body.modal-scroll-locked {
 }
 
 .btn-inline-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
   background: rgba(99, 102, 241, 0.16);
   color: #c7d2fe;
   border: 1px solid rgba(165, 180, 252, 0.28);
-  border-radius: 999px;
-  padding: 0.26rem 0.68rem;
+  border-radius: 10px;
+  padding: 0.26rem 0.72rem;
   font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -2468,6 +2526,15 @@ html.light {
   --text-primary: #0f172a;
   --text-secondary: #1e293b;
   --text-muted: #475569;
+}
+
+html.light button:focus-visible,
+html.light a:focus-visible,
+html.light input:focus-visible,
+html.light select:focus-visible,
+html.light textarea:focus-visible,
+html.light [tabindex]:focus-visible {
+  outline-color: #4f46e5;
 }
 
 html.light,
@@ -3157,9 +3224,10 @@ html.light .footer-link:hover {
   align-items: center;
   justify-content: center;
   gap: 0.38rem;
-  padding: 0.64rem 0.9rem;
-  border-radius: 12px;
-  font-size: 0.83rem;
+  min-height: 38px;
+  padding: 0.56rem 0.92rem;
+  border-radius: 10px;
+  font-size: 0.82rem;
   font-weight: 700;
   border: 1px solid rgba(165, 180, 252, 0.3);
   background: rgba(99, 102, 241, 0.16);
@@ -3189,9 +3257,10 @@ html.light .footer-link:hover {
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  padding: 0.64rem 0.9rem;
-  border-radius: 12px;
-  font-size: 0.83rem;
+  min-height: 38px;
+  padding: 0.56rem 0.92rem;
+  border-radius: 10px;
+  font-size: 0.82rem;
   font-weight: 700;
   border: 1px solid rgba(199, 210, 254, 0.28);
   background: rgba(255, 255, 255, 0.08);
@@ -3213,11 +3282,15 @@ html.light .footer-link:hover {
 }
 
 .btn-friend-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
   background: rgba(99, 102, 241, 0.16);
   color: #c7d2fe;
   border: 1px solid rgba(165, 180, 252, 0.28);
-  border-radius: 999px;
-  padding: 0.24rem 0.64rem;
+  border-radius: 10px;
+  padding: 0.24rem 0.68rem;
   font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
@@ -3692,9 +3765,10 @@ html.light .friend-row-name {
 .ach-cert-pill-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
-  padding: 0.32rem 0.72rem;
-  border-radius: 999px;
+  padding: 0.32rem 0.74rem;
+  border-radius: 10px;
   background: rgba(16, 185, 129, 0.15);
   border: 1px solid rgba(52, 211, 153, 0.34);
   color: #6ee7b7;
@@ -3712,9 +3786,10 @@ html.light .friend-row-name {
 .ach-cert-attach-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.3rem;
-  padding: 0.24rem 0.62rem;
-  border-radius: 999px;
+  padding: 0.26rem 0.66rem;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px dashed rgba(165, 180, 252, 0.28);
   color: #c7d2fe;
@@ -4296,13 +4371,15 @@ html.light .btn-request-join:disabled {
 .btn-opp-back {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.45rem;
-  padding: 0.55rem 1.05rem;
-  border-radius: 12px;
+  min-height: 38px;
+  padding: 0.52rem 1.05rem;
+  border-radius: 10px;
   border: 1px solid rgba(199, 210, 254, 0.22);
   background: rgba(19, 27, 64, 0.82);
   color: #f8fafc;
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   font-weight: 700;
   cursor: pointer;
   backdrop-filter: blur(12px);
@@ -4310,7 +4387,7 @@ html.light .btn-request-join:disabled {
 }
 
 .btn-opp-back:hover {
-  transform: translateX(-2px);
+  transform: translateY(-1px);
   background: rgba(79, 70, 229, 0.32);
   border-color: rgba(165, 180, 252, 0.5);
 }
@@ -4588,15 +4665,18 @@ html.light .btn-request-join:disabled {
 .btn-toggle-letters {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.45rem;
-  padding: 0.28rem 0.7rem;
-  border-radius: 999px;
+  min-height: 30px;
+  padding: 0.28rem 0.74rem;
+  border-radius: 10px;
   background: rgba(99, 102, 241, 0.16);
   border: 1px solid rgba(165, 180, 252, 0.28);
   color: #c7d2fe;
   font-size: 0.73rem;
   font-weight: 700;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .btn-toggle-letters:hover {
@@ -4651,8 +4731,12 @@ html.light .btn-request-join:disabled {
 
 .btn-letter-accept,
 .btn-letter-reject {
-  padding: 0.32rem 0.72rem;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0.32rem 0.76rem;
+  border-radius: 10px;
   font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
@@ -5050,14 +5134,17 @@ html.light body.opp-pinned-bg-pressed::after {
 }
 
 .opp-other-arrow-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
+  width: auto;
+  min-width: 96px;
+  min-height: 34px;
+  padding: 0.38rem 0.92rem;
+  border-radius: 10px;
   border: 1px solid rgba(165, 180, 252, 0.28);
   background: rgba(255, 255, 255, 0.07);
   color: #e0e7ff;
-  font-size: 0.92rem;
-  font-weight: 800;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5073,7 +5160,7 @@ html.light body.opp-pinned-bg-pressed::after {
 }
 
 .opp-other-arrow-btn:disabled {
-  opacity: 0.35;
+  opacity: 0.38;
   cursor: not-allowed;
 }
 
@@ -5321,7 +5408,6 @@ html.light body.opp-pinned-bg-pressed::after {
 .opp-other-card.is-scroll-hovered .opp-other-card-cta,
 .opp-other-card:hover .opp-other-card-cta {
   color: #f8fafc;
-  transform: translateX(3px);
 }
 
 /* Light Mode Overrides for Detail Page + Pinned Lomba Lainnya */
@@ -5516,9 +5602,9 @@ html.light .opp-other-card:hover .opp-other-card-cta {
   justify-content: center;
   gap: 0.55rem;
   width: 100%;
-  min-height: 42px;
-  padding: 0.62rem 1rem;
-  border-radius: 999px;
+  min-height: 44px;
+  padding: 0.66rem 1rem;
+  border-radius: 14px;
   border: 1px solid rgba(250, 204, 21, 0.45);
   background: rgba(250, 204, 21, 0.14);
   color: #fef08a;
@@ -6027,8 +6113,12 @@ html.light .friends-panel-title {
 }
 
 .btn-room-role-action {
-  padding: 0.36rem 0.72rem;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0.36rem 0.76rem;
+  border-radius: 10px;
   font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
@@ -6407,18 +6497,27 @@ html.light .opp-other-pinned-section.is-pinned-active .opp-other-pinned-stage {
 }
 
 .inline-cal-nav {
-  width: 28px;
+  width: auto;
+  min-width: 52px;
   height: 28px;
-  border-radius: 999px;
+  padding: 0 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
   border: 1px solid rgba(165, 180, 252, 0.25);
   background: rgba(255, 255, 255, 0.06);
   color: #e0e7ff;
+  font-size: 0.72rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .inline-cal-nav:hover {
   background: #4f46e5;
+  border-color: #6366f1;
   color: #ffffff;
 }
 
@@ -6919,8 +7018,7 @@ html.light .calendar-agenda-head {
     color: var(--text-secondary, rgba(255, 255, 255, 0.65));
 }
 
-body.light-mode .empty-state-clean p,
-[data-theme="light"] .empty-state-clean p {
+html.light .empty-state-clean p {
     color: #1e293b; /* Hitam slate yang lembut dan kebaca jelas */
 }
 
@@ -7032,8 +7130,9 @@ body.light-mode .empty-state-clean p,
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 0.3rem;
     min-height: 34px;
-    padding: 0.28rem 0.65rem;
+    padding: 0.3rem 0.68rem;
     font-size: 0.76rem;
     white-space: nowrap;
     max-width: 132px;
@@ -7071,6 +7170,9 @@ body.light-mode .empty-state-clean p,
     border: 1px solid rgba(199, 210, 254, 0.45);
     background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
     color: #ffffff;
+    font-size: 1.55rem;
+    font-weight: 700;
+    line-height: 1;
     box-shadow: 0 12px 28px rgba(79, 70, 229, 0.42), 0 4px 10px rgba(15, 23, 42, 0.25);
     z-index: 95;
     cursor: pointer;

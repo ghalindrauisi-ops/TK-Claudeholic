@@ -55,12 +55,35 @@ def _serialize_student_profile(profile: StudentProfile) -> dict:
     }
 
 
+ADMIN_ONLY_PROFILE_Q = (Q(user__is_superuser=True) | Q(user__is_staff=True)) & (
+    ~Q(user__email__iendswith="@ui.ac.id") | ~Q(auth_provider="sso_ui")
+)
+
+
+def _is_admin_only_user(user) -> bool:
+    """
+    True untuk akun admin/superuser Django murni (dibuat via createsuperuser)
+    yang bukan akun mahasiswa SSO UI (@ui.ac.id), sehingga sesi /admin/ tidak
+    otomatis masuk sebagai mahasiswa di web utama, Cari Teman, atau Smart Match.
+    """
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if not (user.is_staff or user.is_superuser):
+        return False
+    email = (user.email or "").strip().lower()
+    if not email.endswith("@ui.ac.id"):
+        return True
+    profile = StudentProfile.objects.filter(user=user).only("auth_provider").first()
+    return not (profile and profile.auth_provider == "sso_ui")
+
+
 def _get_or_create_profile_for_user(user, defaults=None) -> StudentProfile:
     defaults = defaults or {}
+    default_provider = "admin" if (user.is_staff or user.is_superuser) else "sso_ui"
     profile, _ = StudentProfile.objects.get_or_create(
         user=user,
         defaults={
-            "name": defaults.get("name") or user.get_full_name() or user.email.split("@")[0],
+            "name": defaults.get("name") or user.get_full_name() or (user.email.split("@")[0] if user.email else user.username),
             "univ": defaults.get("univ", "Universitas Indonesia"),
             "major": defaults.get("major", ""),
             "batch": defaults.get("batch", "2024"),
@@ -70,7 +93,7 @@ def _get_or_create_profile_for_user(user, defaults=None) -> StudentProfile:
             "achievements": defaults.get("achievements", []),
             "saved_ids": defaults.get("saved_ids", ["opp-1"]),
             "onboarding_completed": defaults.get("onboarding_completed", False),
-            "auth_provider": defaults.get("auth_provider", "sso_ui"),
+            "auth_provider": defaults.get("auth_provider", default_provider),
         },
     )
     return profile
@@ -91,7 +114,7 @@ def auth_config(request):
 
 @require_http_methods(["GET"])
 def auth_me(request):
-    if not request.user.is_authenticated:
+    if not request.user.is_authenticated or _is_admin_only_user(request.user):
         return JsonResponse({"authenticated": False, "user": None}, status=200)
 
     profile = _get_or_create_profile_for_user(request.user)
@@ -118,6 +141,8 @@ def auth_logout(request):
 def user_sync(request):
     if not request.user.is_authenticated:
         return JsonResponse({"ok": False, "error": "Harus login terlebih dahulu untuk menyinkronkan profil."}, status=401)
+    if _is_admin_only_user(request.user):
+        return JsonResponse({"ok": False, "error": "Akun admin/superuser tidak digunakan sebagai profil mahasiswa."}, status=403)
 
     data, err = _parse_json_body(request)
     if err:
@@ -307,7 +332,7 @@ def _is_competitive_category(category: str) -> bool:
 def _compute_saved_counts_map() -> dict:
     """Hitung jumlah user berbeda yang menyimpan (save) tiap opportunity ID."""
     counts = {}
-    for saved_ids in StudentProfile.objects.values_list("saved_ids", flat=True):
+    for saved_ids in StudentProfile.objects.exclude(ADMIN_ONLY_PROFILE_Q).values_list("saved_ids", flat=True):
         if not isinstance(saved_ids, list):
             continue
         for oid in {str(x).strip() for x in saved_ids if x is not None and str(x).strip()}:
@@ -662,6 +687,8 @@ def _serialize_user_mini(u) -> dict:
 def api_friends(request):
     if not request.user.is_authenticated:
         return JsonResponse({"error": "Login dulu untuk melihat teman."}, status=401)
+    if _is_admin_only_user(request.user):
+        return JsonResponse({"error": "Akun admin/superuser tidak digunakan di fitur pertemanan mahasiswa."}, status=403)
 
     accepted = (
         Friendship.objects.filter(status=Friendship.Status.ACCEPTED)
@@ -672,6 +699,8 @@ def api_friends(request):
     friends = []
     for item in accepted:
         other = item.to_user if item.from_user_id == request.user.id else item.from_user
+        if _is_admin_only_user(other):
+            continue
         friends.append(_serialize_user_mini(other))
 
     incoming = Friendship.objects.filter(
@@ -686,6 +715,7 @@ def api_friends(request):
             "created_at": req.created_at.isoformat() if req.created_at else None,
         }
         for req in incoming
+        if not _is_admin_only_user(req.from_user)
     ]
 
     outgoing = Friendship.objects.filter(
@@ -700,6 +730,7 @@ def api_friends(request):
             "created_at": req.created_at.isoformat() if req.created_at else None,
         }
         for req in outgoing
+        if not _is_admin_only_user(req.to_user)
     ]
 
     return JsonResponse({
@@ -714,6 +745,8 @@ def api_friends(request):
 def api_friend_request(request):
     if not request.user.is_authenticated:
         return JsonResponse({"error": "Harus punya akun dan login dulu."}, status=401)
+    if _is_admin_only_user(request.user):
+        return JsonResponse({"error": "Akun admin/superuser tidak dapat mengirim permintaan pertemanan mahasiswa."}, status=403)
 
     data, err = _parse_json_body(request)
     if err:
@@ -733,7 +766,7 @@ def api_friend_request(request):
     else:
         return JsonResponse({"error": "Pilih user target (user_id / email / username)."}, status=400)
 
-    if not target_user:
+    if not target_user or _is_admin_only_user(target_user):
         return JsonResponse({"error": "Akun tujuan tidak ditemukan di database."}, status=404)
 
     if target_user.id == request.user.id:

@@ -856,4 +856,116 @@ class BugFixRegressionTests(TestCase):
         self.assertEqual(inv["leader_photo_url"], "https://example.com/sindi.jpg")
 
 
+class AdminOnlyAccountIsolationTests(TestCase):
+    def setUp(self):
+        self.student, self.student_prof = _create_student(
+            email="mahasiswa@ui.ac.id",
+            name="Mahasiswa UI",
+            major="Sistem Informasi",
+            interests=["Lomba & Kompetisi"],
+            skills=["Python"],
+        )
+        self.friend, self.friend_prof = _create_student(
+            email="teman@ui.ac.id",
+            name="Teman UI",
+            major="Ilmu Komputer",
+            interests=["Lomba & Kompetisi"],
+            skills=["Figma"],
+        )
+        self.superuser = User.objects.create_superuser(
+            username="ghali",
+            email="ghali@gmail.com",
+            password="adminpassword123",
+        )
+
+    def test_superuser_admin_session_does_not_auto_create_student_profile(self):
+        self.client.force_login(self.superuser)
+
+        me_res = self.client.get("/api/auth/me")
+        self.assertEqual(me_res.status_code, 200)
+        self.assertFalse(me_res.json()["authenticated"])
+        self.assertIsNone(me_res.json()["user"])
+        self.assertFalse(StudentProfile.objects.filter(user=self.superuser).exists())
+
+        boot_res = self.client.get("/api/bootstrap")
+        self.assertEqual(boot_res.status_code, 200)
+        self.assertIsNone(boot_res.json()["savedProfile"])
+
+        sync_res = self.client.post(
+            "/api/user/sync",
+            data=json.dumps({"user": {"name": "Ghali Admin"}}),
+            content_type="application/json",
+        )
+        self.assertEqual(sync_res.status_code, 403)
+        self.assertFalse(StudentProfile.objects.filter(user=self.superuser).exists())
+
+    def test_legacy_superuser_profile_hidden_from_discover_match_friends_and_profile(self):
+        # Simulasikan akun superuser lama yang sempat terlanjur punya StudentProfile & pending Friendship
+        StudentProfile.objects.create(
+            user=self.superuser,
+            name="Ghalindra Arkan Zia",
+            univ="Universitas Indonesia",
+            major="Sistem Informasi",
+            interests=["Lomba & Kompetisi"],
+            skills=["UI/UX"],
+            auth_provider="sso_ui",
+        )
+        Friendship.objects.create(
+            from_user=self.superuser,
+            to_user=self.friend,
+            status=Friendship.Status.PENDING,
+        )
+        Friendship.objects.create(
+            from_user=self.student,
+            to_user=self.friend,
+            status=Friendship.Status.PENDING,
+        )
+
+        # Tetap dianggap bukan akun mahasiswa di /api/auth/me
+        self.client.force_login(self.superuser)
+        self.assertFalse(self.client.get("/api/auth/me").json()["authenticated"])
+        self.assertEqual(self.client.get("/api/friends/").status_code, 403)
+        self.assertEqual(self.client.get("/api/match").status_code, 403)
+
+        # Dari sisi mahasiswa lain: superuser tidak muncul di Discover, Smart Match, Friends, maupun Profile
+        self.client.force_login(self.friend)
+        discover_emails = [u["email"] for u in self.client.get("/api/users/discover").json()["results"]]
+        self.assertNotIn("ghali@gmail.com", discover_emails)
+        self.assertIn("mahasiswa@ui.ac.id", discover_emails)
+
+        match_emails = [u["email"] for u in self.client.get("/api/match").json()["results"]]
+        self.assertNotIn("ghali@gmail.com", match_emails)
+        self.assertIn("mahasiswa@ui.ac.id", match_emails)
+
+        friends_data = self.client.get("/api/friends/").json()
+        pending_emails = [req["from_user"]["email"] for req in friends_data["pending_requests"]]
+        self.assertNotIn("ghali@gmail.com", pending_emails)
+        self.assertIn("mahasiswa@ui.ac.id", pending_emails)
+
+        add_admin_res = self.client.post(
+            "/api/friends/request/",
+            data=json.dumps({"user_id": self.superuser.id}),
+            content_type="application/json",
+        )
+        self.assertEqual(add_admin_res.status_code, 404)
+
+        prof_res = self.client.get("/api/users/profile?email=ghali@gmail.com")
+        self.assertEqual(prof_res.status_code, 404)
+
+    def test_sso_ui_student_promoted_to_staff_still_works_as_student(self):
+        self.student.is_staff = True
+        self.student.save(update_fields=["is_staff"])
+
+        self.client.force_login(self.student)
+        me_res = self.client.get("/api/auth/me")
+        self.assertEqual(me_res.status_code, 200)
+        self.assertTrue(me_res.json()["authenticated"])
+        self.assertEqual(me_res.json()["user"]["email"], "mahasiswa@ui.ac.id")
+
+        self.client.force_login(self.friend)
+        discover_emails = [u["email"] for u in self.client.get("/api/users/discover").json()["results"]]
+        self.assertIn("mahasiswa@ui.ac.id", discover_emails)
+
+
+
 
