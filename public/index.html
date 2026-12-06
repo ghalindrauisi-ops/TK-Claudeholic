@@ -725,91 +725,95 @@
   <!-- ========================================================= -->
   <div id="dashboard-view" class="app-shell hidden">
     <header class="white-glass-navbar">
-      <div class="navbar-inner">
-        <div class="navbar-left-cluster">
-          <button type="button" id="dash-brand-btn" class="brand-wordmark">SI INFO</button>
-          <a href="ClaudeHolic.html" class="creator-badge creator-badge-sm">by Claude Holic</a>
-        </div>
+  <div class="navbar-inner">
+    <div class="navbar-left-cluster">
+      <button type="button" id="dash-brand-btn" class="brand-wordmark">SI INFO</button>
+      <a href="ClaudeHolic.html" class="creator-badge creator-badge-sm">by Claude Holic</a>
+    </div>
 
-        <nav class="dash-nav-links" aria-label="Menu Utama">
-          <button type="button" class="dash-nav-btn active" data-tab="explore">Explore</button>
-          <button type="button" class="dash-nav-btn" data-tab="rooms">Team Rooms</button>
-          <button type="button" class="dash-nav-btn" data-tab="friends">
-            Teman <span id="nav-friends-count-pill" class="count-badge">0</span>
-          </button>
-          <button type="button" class="dash-nav-btn" data-tab="match">Smart Match</button>
-          <button type="button" class="dash-nav-btn" data-tab="save">
-            Save <span id="saved-count-pill" class="count-badge">0</span>
-          </button>
-        </nav>
+    <nav class="dash-nav-links" aria-label="Menu Utama">
+      <button type="button" class="dash-nav-btn active" data-tab="explore">Explore</button>
+      <button type="button" class="dash-nav-btn" data-tab="rooms">Team Rooms</button>
+      <button type="button" class="dash-nav-btn" data-tab="friends">
+        Teman <span id="nav-friends-count-pill" class="count-badge">0</span>
+      </button>
+      <button type="button" class="dash-nav-btn" data-tab="match">Smart Match</button>
+      <button type="button" class="dash-nav-btn" data-tab="save">
+        Save <span id="saved-count-pill" class="count-badge">0</span>
+      </button>
+    </nav>
 
-        <div class="navbar-right">
-          <button type="button" id="dash-btn-add-ach" class="btn-add-ach desktop-only-btn hidden" title="Tambah Pencapaian &amp; Minat">+ Pencapaian</button>
-          <button type="button" id="btn-post-info" class="btn-post-info">+ Posting<span class="hide-xs-text"> Info</span></button>
+    <div class="navbar-right">
+      <button type="button" id="dash-btn-add-ach" class="btn-add-ach desktop-only-btn hidden" title="Tambah Pencapaian &amp; Minat">+ Pencapaian</button>
+      <!-- Tambahkan class desktop-only-btn agar di mobile pindah ke tombol + bawah -->
+      <button type="button" id="btn-post-info" class="btn-post-info desktop-only-btn">+ Posting<span class="hide-xs-text"> Info</span></button>
 
-          <!-- Notification Bell & Popover (Shown when logged in) -->
-          <div id="notif-bell-wrap" class="notif-bell-wrap hidden">
-            <button type="button" id="btn-notifications" class="notif-bell-btn" aria-label="Notifikasi" aria-expanded="false" aria-controls="notifications-popover" title="Notifikasi">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-              </svg>
-              <span id="notif-unread-badge" class="notif-badge hidden">0</span>
-            </button>
-            <div id="notifications-popover" class="notifications-popover hidden" role="dialog" aria-label="Daftar Notifikasi">
-              <div class="notif-popover-head">
-                <span class="notif-popover-title">Notifikasi</span>
-                <button type="button" id="btn-mark-all-notifs-read" class="btn-mark-all-read">Tandai semua dibaca</button>
-              </div>
-              <div id="notifications-list" class="notifications-list"></div>
-            </div>
+      <!-- Notifikasi -->
+      <div id="notif-bell-wrap" class="notif-bell-wrap hidden">
+        <button type="button" id="btn-notifications" class="notif-bell-btn" aria-label="Notifikasi" aria-expanded="false" aria-controls="notifications-popover" title="Notifikasi">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span id="notif-unread-badge" class="notif-badge hidden">0</span>
+        </button>
+        <div id="notifications-popover" class="notifications-popover hidden" role="dialog" aria-label="Daftar Notifikasi">
+          <div class="notif-popover-head">
+            <span class="notif-popover-title">Notifikasi</span>
+            <button type="button" id="btn-mark-all-notifs-read" class="btn-mark-all-read">Tandai semua dibaca</button>
           </div>
-
-          <!-- Shown ONLY when logged out (Guest Explore mode) -->
-          <button type="button" id="btn-nav-login" class="btn-nav-login">Masuk<span class="hide-xs-text"> SSO UI</span></button>
-
-          <!-- Shown ONLY after logged in -->
-          <button type="button" id="btn-profile-icon" class="profile-avatar-btn hidden" title="Profil Mahasiswa" aria-label="Profil Mahasiswa">
-            <span id="nav-avatar-initials">MH</span>
-          </button>
-
-          <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Ganti tema tampilan" title="Beralih ke Light Mode">
-            <svg data-icon-sun width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-            </svg>
-            <svg data-icon-moon class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-            </svg>
-          </button>
-
-          <button type="button" id="dash-mobile-menu-btn" class="mobile-menu-toggle" aria-expanded="false" aria-controls="dash-mobile-drawer" aria-label="Buka menu navigasi">
-            <span id="dash-mobile-active-label" class="mobile-active-tab-pill">Explore</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
-          </button>
+          <div id="notifications-list" class="notifications-list"></div>
         </div>
       </div>
 
-      <!-- Compact Mobile Floating Drawer (Dashboard) -->
-      <div id="dash-mobile-drawer" class="mobile-nav-drawer hidden" aria-label="Menu Navigasi Mobile">
-        <div class="mobile-drawer-links">
-          <button type="button" class="mobile-drawer-link dash-nav-btn active" data-tab="explore">Explore</button>
-          <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="rooms">Team Rooms</button>
-          <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="friends">
-            Teman <span id="mobile-friends-count-pill" class="count-badge">0</span>
-          </button>
-          <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="match">Smart Match</button>
-          <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="save">
-            Save <span id="mobile-saved-count-pill" class="count-badge">0</span>
-          </button>
-        </div>
-        <div id="dash-mobile-auth-actions" class="mobile-drawer-auth hidden">
-          <button type="button" id="dash-mobile-add-ach-btn" class="mobile-drawer-action">+ Pencapaian &amp; Minat</button>
-        </div>
-      </div>
-    </header>
+      <!-- Login Guest -->
+      <button type="button" id="btn-nav-login" class="btn-nav-login">Masuk<span class="hide-xs-text"> SSO UI</span></button>
+
+      <!-- Avatar Profil -->
+      <button type="button" id="btn-profile-icon" class="profile-avatar-btn hidden" title="Profil Mahasiswa" aria-label="Profil Mahasiswa">
+        <span id="nav-avatar-initials">MH</span>
+      </button>
+
+      <!-- Theme Toggle -->
+      <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Ganti tema tampilan" title="Beralih ke Light Mode">
+        <svg data-icon-sun width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <svg data-icon-moon class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+      </button>
+
+      <!-- Menu Toggle Mobile (Paling Kanan: memuat Explore, Team Rooms, Teman, Smart Match, Save, dll) -->
+      <button type="button" id="dash-mobile-menu-btn" class="mobile-menu-toggle" aria-expanded="false" aria-controls="dash-mobile-drawer" aria-label="Buka menu navigasi">
+        <span id="dash-mobile-active-label" class="mobile-active-tab-pill">Explore</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Compact Mobile Floating Drawer (Dashboard) -->
+  <div id="dash-mobile-drawer" class="mobile-nav-drawer hidden" aria-label="Menu Navigasi Mobile">
+    <div class="mobile-drawer-links">
+      <button type="button" class="mobile-drawer-link dash-nav-btn active" data-tab="explore">Explore</button>
+      <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="rooms">Team Rooms</button>
+      <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="friends">
+        Teman <span id="mobile-friends-count-pill" class="count-badge">0</span>
+      </button>
+      <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="match">Smart Match</button>
+      <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="save">
+        Save <span id="mobile-saved-count-pill" class="count-badge">0</span>
+      </button>
+      <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="calendar">Kalender Tenggat</button>
+    </div>
+    <div id="dash-mobile-auth-actions" class="mobile-drawer-auth hidden">
+      <button type="button" id="dash-mobile-add-ach-btn" class="mobile-drawer-action">+ Pencapaian &amp; Minat</button>
+    </div>
+  </div>
+</header>
 
     <!-- Guest Read-Only Banner -->
     <div id="guest-mode-banner" class="guest-banner hidden">
@@ -1597,8 +1601,8 @@
   <script src="motion.js"></script>
   <script src="app.js"></script>
 <!-- Floating Action Button (+ Posting khusus Mobile) -->
-<button type="button" id="mobile-fab-post" class="mobile-fab-post" aria-label="Buat Posting Baru">
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<button type="button" id="mobile-fab-post" class="mobile-fab-post" aria-label="Posting Info Baru" title="Posting Info Baru">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <line x1="12" y1="5" x2="12" y2="19"></line>
     <line x1="5" y1="12" x2="19" y2="12"></line>
   </svg>

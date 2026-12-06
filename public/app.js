@@ -7623,10 +7623,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
  window.addEventListener("scroll", hideRoomHoverPopoutImmediate, { passive: true });
 
-  // Floating Action Button (+ Posting khusus Mobile)
-  document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
-    document.getElementById("btn-open-post-modal")?.click();
+
+// Floating Action Button (+ Posting khusus Mobile)
+document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
+  closeAllPagePopups();
+  closeMobileDrawers();
+  requireAuth("Masuk dengan SSO UI untuk mempublikasikan informasi kegiatan baru.", () => {
+    resetPostFormMode();
+    openModal("modal-post-info");
   });
+});
 
   // Mobile compact navbar drawer toggles
   [

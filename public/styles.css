@@ -7086,55 +7086,106 @@ body.light-mode .empty-state-clean p,
   display: none;
 }
 
-/* Aturan khusus layar HP (<= 768px) */
-@media (max-width: 768px) {
-  /* 1. Pastikan halaman tidak melebar ke samping (anti kepotong kiri-kanan) */
-  html, body {
-    max-width: 100vw;
-    overflow-x: hidden;
-  }
+/* =========================================================
+   MOBILE NAVBAR & FLOATING POST BUTTON (+)
+   ========================================================= */
+.mobile-fab-post {
+  display: none;
+}
 
-  /* 2. Sembunyikan badge 'by Claude Holic' & tombol '+ Posting' dari navbar atas */
-  .navbar-brand-badge, /* sesuaikan class pill ungu 'by Claude Holic' */
-  .btn-navbar-post,    /* sesuaikan class/ID tombol '+ Posting' di navbar */
-  #btn-open-post-modal {
+@media (max-width: 768px) {
+  .desktop-only-btn {
     display: none !important;
   }
 
-  /* 3. Rapikan jarak item kanan navbar (Notifikasi, Profil, Tema, Teman) agar muat semua */
-  .navbar-actions,
-  .nav-right {
-    gap: 6px !important;
+  .white-glass-navbar {
+    padding: 0.55rem 0.75rem;
   }
 
-  .navbar-actions button,
-  .nav-right button {
-    width: 36px;
-    height: 36px;
-    padding: 0;
+  .navbar-inner {
+    gap: 0.4rem;
+    min-width: 0;
   }
 
-  /* 4. Tampilkan tombol Floating '+' di pojok kanan bawah (di atas bar Safari/Chrome) */
-  .mobile-fab-post {
+  .navbar-left-cluster {
+    gap: 0.35rem;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .brand-wordmark {
+    font-size: 1.05rem;
+    white-space: nowrap;
+  }
+
+  .creator-badge-sm {
+    display: none; /* Sembunyikan badge di mobile agar kanan tidak terpotong */
+  }
+
+  .navbar-right {
     display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+  }
+
+  .notif-bell-btn,
+  .theme-toggle-btn,
+  .profile-avatar-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    padding: 0;
+    font-size: 0.75rem;
+  }
+
+  .mobile-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
+    max-width: 118px;
+  }
+
+  .mobile-active-tab-pill {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Posisi popover notifikasi agar tidak keluar layar HP */
+  .notifications-popover {
+    position: fixed;
+    top: 62px;
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+    max-width: none;
+  }
+
+  /* Floating Action Button (+) di bawah layar mobile */
+  body.dashboard-active .mobile-fab-post {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     position: fixed;
-    right: 20px;
-    bottom: calc(24px + env(safe-area-inset-bottom));
+    right: 1.15rem;
+    bottom: 1.25rem;
     width: 54px;
     height: 54px;
-    border-radius: 50%;
-    border: none;
-    background: linear-gradient(135deg, #8b5cf6, #6366f1);
+    border-radius: 9999px;
+    border: 1px solid rgba(199, 210, 254, 0.45);
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
     color: #ffffff;
-    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.45);
-    z-index: 999;
+    box-shadow: 0 12px 28px rgba(79, 70, 229, 0.42), 0 4px 10px rgba(15, 23, 42, 0.25);
+    z-index: 95;
     cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
   }
 
-  .mobile-fab-post:active {
-    transform: scale(0.92);
+  body.dashboard-active .mobile-fab-post:active {
+    transform: scale(0.93);
   }
 }
