@@ -23,13 +23,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Total Uang Pembinaan Rp 45.000.000",
       "Fast-track magang mitra teknologi BUMN"
     ],
-    roomOpeners: [
-      { name: "Nadia Putri", univ: "Universitas Indonesia", role: "UI/UX Designer", initials: "NP", color: "#4f46e5" },
-      { name: "Dimas Arya", univ: "ITB", role: "Fullstack Dev", initials: "DA", color: "#9333ea" },
-      { name: "Salsa Aulia", univ: "UGM", role: "Product Researcher", initials: "SA", color: "#db2777" },
-      { name: "Rizky Fadillah", univ: "ITS", role: "Backend Engineer", initials: "RF", color: "#0284c7" },
-      { name: "Clara Wijaya", univ: "Binus University", role: "Pitching & Deck", initials: "CW", color: "#059669" }
-    ]
   },
   {
     id: "opp-2",
@@ -47,12 +40,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Hadiah Utama Rp 25.000.000 + Trofi",
       "Networking Dinner bersama C-Level"
     ],
-    roomOpeners: [
-      { name: "Farhan Hakim", univ: "Universitas Indonesia", role: "Financial Modeler", initials: "FH", color: "#4f46e5" },
-      { name: "Alya Kartika", univ: "Unair", role: "Market Strategy", initials: "AK", color: "#db2777" },
-      { name: "Kevin Tan", univ: "UGM", role: "Slide & Storytelling", initials: "KT", color: "#9333ea" },
-      { name: "Mira Lestari", univ: "Undip", role: "ESG Analyst", initials: "ML", color: "#0d9488" }
-    ]
   },
   {
     id: "opp-3",
@@ -70,10 +57,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Hands-on membangun aplikasi RAG & Agent",
       "Portfolio Project Review langsung oleh GDE"
     ],
-    roomOpeners: [
-      { name: "Bima Sakti", univ: "ITB", role: "ML Enthusiast", initials: "BS", color: "#7c3aed" },
-      { name: "Putri Maharani", univ: "Universitas Brawijaya", role: "Frontend Dev", initials: "PM", color: "#db2777" }
-    ]
   },
   {
     id: "opp-4",
@@ -91,9 +74,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Sertifikat SKP & Modul Panduan Studi",
       "Sesi Tanya Jawab Awardee Top 20 Dunia"
     ],
-    roomOpeners: [
-      { name: "Zahra Nabila", univ: "UGM", role: "Peserta Study Group", initials: "ZN", color: "#4f46e5" }
-    ]
   },
   {
     id: "opp-5",
@@ -111,12 +91,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Demo Day Startup Mahasiswa & Booth Inkubator",
       "Free CV Review & LinkedIn Headshot Studio"
     ],
-    roomOpeners: [
-      { name: "Gilang Ramadhan", univ: "Universitas Indonesia", role: "Co-Founder Hunt", initials: "GR", color: "#0284c7" },
-      { name: "Tasya Kamila", univ: "Telkom University", role: "UI Designer", initials: "TK", color: "#db2777" },
-      { name: "Bagas Kara", univ: "IPB University", role: "AgriTech Builder", initials: "BK", color: "#059669" },
-      { name: "Dina Oktaviani", univ: "UNPAD", role: "Business Dev", initials: "DO", color: "#9333ea" }
-    ]
   },
   {
     id: "opp-6",
@@ -134,10 +108,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Merchandise Eksklusif & E-Certificate",
       "Kolaborasi Lintas Kampus Se-Indonesia"
     ],
-    roomOpeners: [
-      { name: "Arif Budiman", univ: "ITS", role: "Cloud Architect", initials: "AB", color: "#4f46e5" },
-      { name: "Siti Rahma", univ: "Universitas Indonesia", role: "Data Analyst", initials: "SR", color: "#db2777" }
-    ]
   },
   {
     id: "opp-7",
@@ -155,10 +125,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Mentoring Teknis dari Praktisi Tech Unicorn",
       "Akses Academy & Networking Eksklusif COMPFEST"
     ],
-    roomOpeners: [
-      { name: "Nadia Putri", univ: "Universitas Indonesia", role: "UI/UX Designer", initials: "NP", color: "#4f46e5" },
-      { name: "Dimas Arya", univ: "ITB", role: "Fullstack Dev", initials: "DA", color: "#9333ea" }
-    ]
   },
   {
     id: "opp-8",
@@ -176,10 +142,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Workshop Persiapan & Feedback Juri Industri",
       "Sertifikat Finalis dan Pemenang Nasional"
     ],
-    roomOpeners: [
-      { name: "Dimas Arya", univ: "ITB", role: "Fullstack Dev", initials: "DA", color: "#9333ea" },
-      { name: "Bima Sakti", univ: "ITB", role: "ML Enthusiast", initials: "BS", color: "#7c3aed" }
-    ]
   },
   {
     id: "opp-9",
@@ -197,10 +159,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Webinar Persiapan Karier & Teknologi Gratis",
       "Babak Final Luring di Kampus UGM Yogyakarta"
     ],
-    roomOpeners: [
-      { name: "Salsa Aulia", univ: "UGM", role: "Product Researcher", initials: "SA", color: "#db2777" },
-      { name: "Zahra Nabila", univ: "UGM", role: "Data Storyteller", initials: "ZN", color: "#4f46e5" }
-    ]
   },
   {
     id: "opp-10",
@@ -218,10 +176,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Tryout & Pembahasan Soal Pemrograman Kompetitif",
       "Akses Rangkaian Seminar Teknologi Schematics REEVA"
     ],
-    roomOpeners: [
-      { name: "Rizky Fadillah", univ: "ITS", role: "Backend Engineer", initials: "RF", color: "#0284c7" },
-      { name: "Arif Budiman", univ: "ITS", role: "Algorithm Lead", initials: "AB", color: "#4f46e5" }
-    ]
   },
   {
     id: "opp-11",
@@ -239,10 +193,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Mentorship 1-on-1 bersama Engineer Global",
       "Gratis Makan, Swag Eksklusif & Sertifikat"
     ],
-    roomOpeners: [
-      { name: "Clara Wijaya", univ: "Binus University", role: "Pitching & Deck", initials: "CW", color: "#059669" },
-      { name: "Gilang Ramadhan", univ: "Universitas Indonesia", role: "Product Builder", initials: "GR", color: "#0284c7" }
-    ]
   },
   {
     id: "opp-12",
@@ -260,9 +210,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Kurikulum AI, Cloud & Data Engineering Berstandar Industri",
       "Peluang Konversi SKS & Jejaring Rekrutmen Mitra"
     ],
-    roomOpeners: [
-      { name: "Bima Sakti", univ: "ITB", role: "ML Enthusiast", initials: "BS", color: "#7c3aed" }
-    ]
   },
   {
     id: "opp-13",
@@ -280,10 +227,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Akses Komunitas Talenta Muda & Peluang Magang",
       "Sesi Bedah Portofolio UI/UX, Data, & Software"
     ],
-    roomOpeners: [
-      { name: "Tasya Kamila", univ: "Telkom University", role: "UI Designer", initials: "TK", color: "#db2777" },
-      { name: "Alya Kartika", univ: "Unair", role: "Product Strategy", initials: "AK", color: "#db2777" }
-    ]
   },
   {
     id: "opp-14",
@@ -301,9 +244,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Studi Kasus Implementasi AI untuk Industri Indonesia",
       "Sesi Diskusi Terbuka dengan Praktisi & Akademisi"
     ],
-    roomOpeners: [
-      { name: "Alya Kartika", univ: "Unair", role: "Event Participant", initials: "AK", color: "#db2777" }
-    ]
   },
   {
     id: "opp-15",
@@ -321,10 +261,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Sertifikat Resmi & Rekaman Sesi Pembicara Industri",
       "Peluang Kolaborasi Tim Hackathon Lintas Kampus"
     ],
-    roomOpeners: [
-      { name: "Clara Wijaya", univ: "Binus University", role: "Tech Ambassador", initials: "CW", color: "#059669" },
-      { name: "Putri Maharani", univ: "Universitas Brawijaya", role: "Frontend Dev", initials: "PM", color: "#db2777" }
-    ]
   },
   {
     id: "opp-16",
@@ -342,10 +278,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Kesempatan Pitching di Hadapan Angel Investor & Mitra",
       "Akses Co-Working Space & Jejaring Founder Kampus"
     ],
-    roomOpeners: [
-      { name: "Kevin Tan", univ: "UGM", role: "Startup Pitcher", initials: "KT", color: "#9333ea" },
-      { name: "Bagas Kara", univ: "IPB University", role: "AgriTech Builder", initials: "BK", color: "#059669" }
-    ]
   },
   {
     id: "opp-17",
@@ -363,10 +295,6 @@ const FALLBACK_OPPORTUNITIES = [
       "Portfolio Review oleh Senior Product Designer",
       "Sertifikat Nasional Seluruh Peserta Terdaftar"
     ],
-    roomOpeners: [
-      { name: "Nadia Putri", univ: "Universitas Indonesia", role: "UI/UX Designer", initials: "NP", color: "#4f46e5" },
-      { name: "Dina Oktaviani", univ: "UNPAD", role: "Product Research", initials: "DO", color: "#9333ea" }
-    ]
   },
   {
     id: "opp-18",
@@ -384,123 +312,10 @@ const FALLBACK_OPPORTUNITIES = [
       "Sesi Klinik Proposal Hibah & Pengabdian Masyarakat",
       "E-Sertifikat Partisipasi & Networking Dinner"
     ],
-    roomOpeners: [
-      { name: "Mira Lestari", univ: "Undip", role: "Social Impact Lead", initials: "ML", color: "#0d9488" },
-      { name: "Siti Rahma", univ: "Universitas Indonesia", role: "Research Analyst", initials: "SR", color: "#db2777" }
-    ]
   }
 ];
 
-const FALLBACK_ROOMS = [
-  {
-    id: "room-101",
-    oppId: "opp-1",
-    oppTitle: "GEMASTIK XVIII — Divisi Pengembangan Perangkat Lunak & UX",
-    category: "Lomba & Kompetisi",
-    roomName: "Tim Garuda UX & AI",
-    leaderName: "Nadia Putri",
-    leaderUniv: "Universitas Indonesia",
-    neededRoles: ["Backend Engineer", "Pitching & Deck"],
-    slotsFilled: 2,
-    slotsTotal: 3,
-    note: "Sudah ada UI/UX dan Frontend. Mencari 1 backend / pitch deck yang siap sprint 2 minggu!"
-  },
-  {
-    id: "room-102",
-    oppId: "opp-2",
-    oppTitle: "National Business Case Competition: Sustainable Green Economy",
-    category: "Lomba & Kompetisi",
-    roomName: "Astra Green Strategy",
-    leaderName: "Farhan Hakim",
-    leaderUniv: "Universitas Indonesia",
-    neededRoles: ["ESG Analyst", "Slide Designer"],
-    slotsFilled: 2,
-    slotsTotal: 3,
-    note: "Fokus pada solusi transisi energi kampus & industri manufaktur."
-  },
-  {
-    id: "room-103",
-    oppId: "opp-3",
-    oppTitle: "Intensive Workshop: Applied AI & LLM Product Engineering",
-    category: "Workshop & Seminar",
-    roomName: "Study Buddy LLM Builder",
-    leaderName: "Bima Sakti",
-    leaderUniv: "ITB",
-    neededRoles: ["Frontend Dev", "Prompt Engineer"],
-    slotsFilled: 1,
-    slotsTotal: 4,
-    note: "Yuk bareng-bareng kerjakan capstone project workshop biar lolos review GDE!"
-  },
-  {
-    id: "room-104",
-    oppId: "opp-7",
-    oppTitle: "COMPFEST — Business-IT Case, AI Innovation & Software Engineering",
-    category: "Lomba & Kompetisi",
-    roomName: "Fasilkom x ITB AI Innovation Squad",
-    leaderName: "Dimas Arya",
-    leaderUniv: "ITB",
-    neededRoles: ["UI/UX Designer", "Business Strategist"],
-    slotsFilled: 1,
-    slotsTotal: 3,
-    note: "Menyiapkan solusi AI Innovation Challenge COMPFEST, terbuka untuk rekan UI/UX atau Business Case."
-  },
-  {
-    id: "room-105",
-    oppId: "opp-8",
-    oppTitle: "ARKAVIDIA — Hackvidia, Datavidia & UXvidia Nasional",
-    category: "Lomba & Kompetisi",
-    roomName: "Tim Datavidia & Hackvidia ITB-UGM",
-    leaderName: "Salsa Aulia",
-    leaderUniv: "UGM",
-    neededRoles: ["Data Scientist", "Backend Engineer"],
-    slotsFilled: 1,
-    slotsTotal: 3,
-    note: "Yuk kolaborasi cabang Hackvidia/UXvidia Arkavidia! Sudah siap konsep riset awal dan wireframe."
-  }
-];
 
-const SMART_MATCH_CANDIDATES = [
-  {
-    id: "cand-1",
-    name: "Nadia Putri",
-    univ: "Universitas Indonesia",
-    major: "Sistem Informasi • 2023",
-    category: "Lomba & Kompetisi",
-    matchScore: "96% Cocok",
-    skills: ["UI/UX Design", "User Research", "Figma Prototyping"],
-    goal: "Mencari rekan Frontend & Business Analyst untuk GEMASTIK & Hackathon."
-  },
-  {
-    id: "cand-2",
-    name: "Dimas Arya",
-    univ: "Institut Teknologi Bandung",
-    major: "Teknik Informatika • 2023",
-    category: "Lomba & Kompetisi",
-    matchScore: "93% Cocok",
-    skills: ["Fullstack React", "Node.js", "AI Integration"],
-    goal: "Terbuka bergabung ke tim lomba software development lintas universitas."
-  },
-  {
-    id: "cand-3",
-    name: "Alya Kartika",
-    univ: "Universitas Airlangga",
-    major: "Manajemen • 2024",
-    category: "Workshop & Seminar",
-    matchScore: "91% Cocok",
-    skills: ["Business Model", "Pitch Deck", "Public Speaking"],
-    goal: "Mencari partner riset & desain presentasi untuk Business Case & Seminar."
-  },
-  {
-    id: "cand-4",
-    name: "Gilang Ramadhan",
-    univ: "Universitas Indonesia",
-    major: "Teknik Elektro • 2023",
-    category: "Events",
-    matchScore: "89% Cocok",
-    skills: ["IoT Hardware", "Product Management", "Networking"],
-    goal: "Mencari tim untuk mengikuti UI Innovation & Startup Career Expo."
-  }
-];
 
 const USER_SESSION_KEY = "sinfo_user_session";
 const ENABLE_BACKEND_SYNC = true;
