@@ -6,10 +6,3 @@ coverage/
 *.log
 .env*
 !.env.example
-venv/
-.venv/
-__pycache__/
-
-db.sqlite3
-media/
-staticfiles/

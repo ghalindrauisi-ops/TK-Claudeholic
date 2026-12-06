@@ -6,7 +6,7 @@
       "category": "Lomba & Kompetisi",
       "organizer": "Kemendikbudristek & Puspresnas",
       "format": "Hybrid • Gratis",
-      "deadline": 1796500094479,
+      "deadline": 1796968177531,
       "benefits": [
         "Sertifikat Nasional & Rekomendasi Talenta Nasional",
         "Total Uang Pembinaan Rp 45.000.000",
@@ -57,7 +57,8 @@
       "registrationUrl": "https://gemastik.kemdiktisaintek.go.id/",
       "description": "Pagelaran Mahasiswa Nasional bidang TIK resmi Kemdiktisaintek untuk inovasi perangkat lunak, UI/UX, keamanan siber, dan data mining.",
       "attendanceMode": "hybrid",
-      "feeType": "gratis"
+      "feeType": "gratis",
+      "status": "published"
     },
     {
       "id": "opp-2",
@@ -152,7 +153,7 @@
       "category": "Workshop & Seminar",
       "organizer": "BEM Universitas Gadjah Mada",
       "format": "Hybrid Yogyakarta • Gratis",
-      "deadline": 1796579294479,
+      "deadline": 1797047377531,
       "benefits": [
         "Bedah Esai & Simulasi Wawancara Beasiswa",
         "Sertifikat SKP & Modul Panduan Studi",
@@ -171,7 +172,8 @@
       "registrationUrl": "https://beasiswalpdp.kemenkeu.go.id/",
       "description": "Sesi persiapan studi lanjut dalam dan luar negeri bersama awardee LPDP meliputi strategi esai, LoA, dan wawancara substansi.",
       "attendanceMode": "hybrid",
-      "feeType": "gratis"
+      "feeType": "gratis",
+      "status": "published"
     },
     {
       "id": "opp-5",

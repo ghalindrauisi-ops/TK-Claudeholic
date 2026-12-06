@@ -562,7 +562,7 @@ function svgIcon(name, size = 14) {
     case "trash":
       return `<svg ${attrs}><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
     case "leave":
-      return `<svg ${attrs}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`;
+      return "";
     default:
       return "";
   }
@@ -1126,9 +1126,9 @@ function createDeadlineCalendarController({
 
     box.innerHTML = `
       <div class="inline-cal-head">
-        <button type="button" class="inline-cal-nav" data-inline-cal-nav="-1" aria-label="Bulan sebelumnya">Prev</button>
+        <button type="button" class="inline-cal-nav" data-inline-cal-nav="-1" aria-label="Bulan sebelumnya">Sebelumnya</button>
         <span class="inline-cal-month">${escapeHTML(monthLabel)}</span>
-        <button type="button" class="inline-cal-nav" data-inline-cal-nav="1" aria-label="Bulan berikutnya">Next</button>
+        <button type="button" class="inline-cal-nav" data-inline-cal-nav="1" aria-label="Bulan berikutnya">Berikutnya</button>
       </div>
       <div class="inline-cal-weekdays"><span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span></div>
       <div class="inline-cal-grid">${cells.join("")}</div>
@@ -1407,6 +1407,17 @@ function normalizeUserSession(raw) {
         .filter((a) => a.title)
     : [];
 
+  const validAccents = ["indigo", "violet", "sky", "emerald", "rose"];
+  const rawAccent = String(raw.avatarAccent || "indigo").toLowerCase().trim();
+  const avatarAccent = validAccents.includes(rawAccent) ? rawAccent : "indigo";
+  const avatarFrame = raw.avatarFrame === "rounded" ? "rounded" : "circle";
+  const rawLinks = raw.links && typeof raw.links === "object" ? raw.links : {};
+  const links = {
+    linkedin: sanitizeExternalUrl(rawLinks.linkedin || raw.linkedin || ""),
+    github: sanitizeExternalUrl(rawLinks.github || raw.github || ""),
+    portfolio: sanitizeExternalUrl(rawLinks.portfolio || raw.portfolio || "")
+  };
+
   return {
     id: raw.id ?? raw.user_id ?? null,
     email: String(raw.email),
@@ -1414,7 +1425,12 @@ function normalizeUserSession(raw) {
     univ: String(raw.univ || "Universitas Indonesia"),
     major: String(raw.major || "Mahasiswa"),
     batch: String(raw.batch || "2024"),
+    bio: typeof raw.bio === "string" ? raw.bio.trim().slice(0, 400) : "",
     photoUrl: typeof raw.photoUrl === "string" ? raw.photoUrl : "",
+    photoOriginalUrl: typeof raw.photoOriginalUrl === "string" ? raw.photoOriginalUrl : "",
+    avatarAccent,
+    avatarFrame,
+    links,
     authProvider: String(raw.authProvider || "demo"),
     verified: Boolean(raw.verified),
     interests,
@@ -1511,26 +1527,12 @@ async function hydrateSessionFromDjango() {
         sessionStorage.setItem("sinfo_temp_email", data.user.email || "");
         sessionStorage.setItem("sinfo_temp_photo", data.user.photoUrl || "");
         sessionStorage.setItem("sinfo_temp_provider", data.user.authProvider || "sso_ui");
-        const obName = document.getElementById("ob-name");
-        const obUniv = document.getElementById("ob-univ");
-        const obMajor = document.getElementById("ob-major");
-        const obBatch = document.getElementById("ob-batch");
-        if (obName && data.user.name) obName.value = data.user.name;
-        if (obUniv && data.user.univ) obUniv.value = data.user.univ;
-        if (obMajor && data.user.major && data.user.major !== "Mahasiswa") obMajor.value = data.user.major;
-        if (obBatch && data.user.batch) {
-          const hasOpt = Array.from(obBatch.options).some((opt) => opt.value === String(data.user.batch));
-          if (!hasOpt) {
-            const opt = document.createElement("option");
-            opt.value = String(data.user.batch);
-            opt.textContent = String(data.user.batch);
-            obBatch.insertBefore(opt, obBatch.firstChild);
-          }
-          obBatch.value = String(data.user.batch);
+        if (typeof prepareOnboardingForm === "function") {
+          prepareOnboardingForm(data.user);
         }
         if (fromSso) {
           openModal("modal-onboarding");
-          showToast("SSO UI terverifikasi! Lengkapi profil akademikmu dulu ya.");
+          showToast("SSO UI terverifikasi! Sesuaikan profil akademikmu dulu ya.");
         }
         return;
       }
@@ -1783,12 +1785,27 @@ function renderProfileModalContent(u, { loading = false } = {}) {
   const univ = u.univ || "Universitas Indonesia";
   const major = u.major || "Mahasiswa";
   const batch = u.batch || "";
+  const bio = typeof u.bio === "string" ? u.bio.trim() : "";
+  const validAccents = ["indigo", "violet", "sky", "emerald", "rose"];
+  const rawAccent = String(u.avatarAccent || "indigo").toLowerCase().trim();
+  const avatarAccent = validAccents.includes(rawAccent) ? rawAccent : "indigo";
+  const frameClass = u.avatarFrame === "rounded" ? "profile-avatar-rounded" : "profile-avatar-circle";
+  const links = u.links && typeof u.links === "object" ? u.links : {};
+  const linkedinUrl = sanitizeExternalUrl(links.linkedin || "");
+  const githubUrl = sanitizeExternalUrl(links.github || "");
+  const portfolioUrl = sanitizeExternalUrl(links.portfolio || "");
   const photoUrl = resolveLeaderPhoto(email, u.photoUrl || u.photo_url || "");
   const hasPhoto = isSafeAvatarSrc(photoUrl);
   const interests = Array.isArray(u.interests) ? u.interests : [];
   const skills = Array.isArray(u.skills) ? u.skills : [];
   const achievements = Array.isArray(u.achievements) ? u.achievements : [];
   const isSelf = Boolean(state.user?.email && email && state.user.email.toLowerCase().trim() === email);
+
+  const profileCardEl = document.querySelector("#tab-user-profile .profile-card");
+  if (profileCardEl) {
+    validAccents.forEach((a) => profileCardEl.classList.remove(`profile-accent-${a}`));
+    profileCardEl.classList.add(`profile-accent-${avatarAccent}`);
+  }
 
   if (badge) {
     badge.textContent = u.verified ? "Terverifikasi SSO UI" : "Identitas Akademik";
@@ -1807,10 +1824,18 @@ function renderProfileModalContent(u, { loading = false } = {}) {
     `;
   }
 
+  const linksHtml = [
+    linkedinUrl ? `<a href="${escapeHTML(linkedinUrl)}" target="_blank" rel="noopener noreferrer" class="profile-link-chip">LinkedIn</a>` : "",
+    githubUrl ? `<a href="${escapeHTML(githubUrl)}" target="_blank" rel="noopener noreferrer" class="profile-link-chip">GitHub</a>` : "",
+    portfolioUrl ? `<a href="${escapeHTML(portfolioUrl)}" target="_blank" rel="noopener noreferrer" class="profile-link-chip">Portfolio</a>` : ""
+  ]
+    .filter(Boolean)
+    .join("");
+
   body.innerHTML = `
     <div class="profile-avatar-header" style="margin-top:0.15rem;margin-bottom:1.15rem;">
       <div class="profile-avatar-frame">
-        <div class="profile-avatar-btn profile-avatar-circle" style="cursor:default;">
+        <div class="profile-avatar-btn ${frameClass}" style="cursor:default;">
           ${
             hasPhoto
               ? `<img src="${escapeHTML(photoUrl)}" alt="Foto ${escapeHTML(name)}" class="profile-avatar-img" />`
@@ -1825,10 +1850,20 @@ function renderProfileModalContent(u, { loading = false } = {}) {
       </div>
     </div>
 
+    ${
+      bio
+        ? `<div class="benefits-section">
+            <p class="benefits-label">Tentang</p>
+            <p class="profile-bio-text">${escapeHTML(bio)}</p>
+          </div>`
+        : ""
+    }
+
     <div class="benefits-section">
       <p class="benefits-label">Identitas Akademik</p>
       <p class="profile-detail-line"><strong>Universitas:</strong> ${escapeHTML(univ)}</p>
       <p class="profile-detail-line"><strong>Jurusan${batch ? " &amp; Angkatan" : ""}:</strong> ${escapeHTML(major)}${batch ? ` • Angkatan ${escapeHTML(batch)}` : ""}</p>
+      ${linksHtml ? `<div class="profile-links-row" style="margin-top:0.55rem;">${linksHtml}</div>` : ""}
     </div>
 
     ${
@@ -1907,7 +1942,7 @@ function renderProfileModalContent(u, { loading = false } = {}) {
   });
 }
 
-async function openUserProfileModal(email, fallbackData = null) {
+async function openUserProfileModal(email, fallbackData = null, opts = {}) {
   const targetEmail = String(email || "").toLowerCase().trim();
   if (!targetEmail) return;
 
@@ -1930,32 +1965,47 @@ async function openUserProfileModal(email, fallbackData = null) {
     univ: fallbackData?.univ || cached?.univ || "Universitas Indonesia",
     major: fallbackData?.major || cached?.major || "Mahasiswa",
     batch: fallbackData?.batch || cached?.batch || "",
+    bio: fallbackData?.bio || cached?.bio || "",
+    links: fallbackData?.links || cached?.links || {},
+    avatarAccent: fallbackData?.avatarAccent || cached?.avatarAccent || "indigo",
+    avatarFrame: fallbackData?.avatarFrame || cached?.avatarFrame || "circle",
     photoUrl: resolveLeaderPhoto(targetEmail, fallbackData?.photoUrl || fallbackData?.photo_url || cached?.photoUrl || ""),
     skills: fallbackData?.skills || cached?.skills || [],
     interests: fallbackData?.interests || cached?.interests || [],
     achievements: fallbackData?.achievements || cached?.achievements || [],
     verified: Boolean(fallbackData?.verified ?? cached?.verified)
   };
-  renderProfileModalContent(initialUser, { loading: true });
-  switchTab("user-profile", false);
 
-  try {
-    const res = await fetch(`/api/users/profile?email=${encodeURIComponent(targetEmail)}`, {
-      credentials: "same-origin"
-    });
-    if (!res.ok) {
+  const fetchAndShowProfile = async () => {
+    renderProfileModalContent(initialUser, { loading: true });
+    switchTab("user-profile", false);
+    try {
+      const res = await fetch(`/api/users/profile?email=${encodeURIComponent(targetEmail)}`, {
+        credentials: "same-origin"
+      });
+      if (!res.ok) {
+        renderProfileModalContent(initialUser, { loading: false });
+        return;
+      }
+      const data = await res.json();
+      if (data && data.ok && data.user) {
+        renderProfileModalContent(data.user, { loading: false });
+      } else {
+        renderProfileModalContent(initialUser, { loading: false });
+      }
+    } catch (_err) {
       renderProfileModalContent(initialUser, { loading: false });
-      return;
     }
-    const data = await res.json();
-    if (data && data.ok && data.user) {
-      renderProfileModalContent(data.user, { loading: false });
-    } else {
-      renderProfileModalContent(initialUser, { loading: false });
-    }
-  } catch (_err) {
-    renderProfileModalContent(initialUser, { loading: false });
+  };
+
+  if (opts.withLoader === false) {
+    await fetchAndShowProfile();
+    return;
   }
+
+  triggerPandaTransition("user-profile", `Membuka Profil ${initialUser.name}`, fetchAndShowProfile, {
+    subtitle: `Lagi ngebuka kartu portofolio & rekam kolaborasi ${initialUser.name}...`
+  });
 }
 
 function leaveChatPage() {
@@ -1965,32 +2015,38 @@ function leaveChatPage() {
   if (target === "opp-detail" && state.selectedOppId) {
     const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
     if (opp) {
-      openOpportunityDetailPage(opp, { withLoader: false });
+      openOpportunityDetailPage(opp, { withLoader: true, scrollToRooms: true });
       return;
     }
   }
-  switchTab(target === "chat" || target === "user-profile" ? "rooms" : target, false);
+  switchTab(target === "chat" || target === "user-profile" ? "rooms" : target, true);
 }
 
 function leaveUserProfilePage() {
   const target = state.profileReturnTarget;
   state.profileReturnTarget = null;
   if (target?.tab === "chat" && target.activeChat) {
-    state.activeChat = target.activeChat;
-    if (target.activeChat.type === "room") {
-      const room = state.rooms.find((r) => r.id === target.activeChat.targetId) || null;
-      syncRoomChatLockUI(room);
-    } else {
-      syncRoomChatLockUI(null);
-    }
-    switchTab("chat", false);
-    renderActiveChatMessages();
+    const returnChat = target.activeChat;
+    const enterChatBack = () => {
+      state.activeChat = returnChat;
+      if (returnChat.type === "room") {
+        const room = state.rooms.find((r) => r.id === returnChat.targetId) || null;
+        syncRoomChatLockUI(room);
+      } else {
+        syncRoomChatLockUI(null);
+      }
+      switchTab("chat", false);
+      renderActiveChatMessages();
+    };
+    triggerPandaTransition("chat", `Kembali ke ${returnChat.title || "Chatroom"}`, enterChatBack, {
+      subtitle: "Pasang headset! Lagi balik ke ruang percakapan tim..."
+    });
     return;
   }
   if (target?.tab === "opp-detail" && state.selectedOppId) {
     const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
     if (opp) {
-      openOpportunityDetailPage(opp, { withLoader: false });
+      openOpportunityDetailPage(opp, { withLoader: true });
       return;
     }
   }
@@ -1998,7 +2054,7 @@ function leaveUserProfilePage() {
     target?.tab && target.tab !== "chat" && target.tab !== "user-profile"
       ? target.tab
       : state.returnTab || "explore";
-  switchTab(fallbackTab, false);
+  switchTab(fallbackTab, true);
 }
 
 // =====================================================================
@@ -2384,15 +2440,28 @@ function switchTab(tabName, withLoader = true) {
   if (withLoader) {
     const labels = {
       explore: "Nyam nyam... Membuka Explore",
-      rooms: "Mengibarkan bendera... Menyiapkan Team Rooms",
-      friends: "Menyiapkan Jaringan Teman Mahasiswa",
+      rooms: "Tok tok... Masuk ke Team Rooms",
+      friends: "Tos dulu... Membuka Halaman Teman",
       match: "Memindai radar... Mencocokkan Rekan Tim",
       save: "Menjaga tenggat... Membuka Daftar Save",
       calendar: "Menyusun jadwal... Membuka Kalender Tenggat",
-      profile: "Nyam nyam... Memuat Profil Mahasiswa"
+      profile: "Cek kartu... Membuka Profil Mahasiswa",
+      chat: "Pasang headset... Membuka Ruang Obrolan"
     };
-    const pandaMode = tabName === "friends" ? "match" : tabName === "calendar" ? "save" : tabName;
-    triggerPandaTransition(pandaMode, labels[tabName], executeSwitch);
+    const modeMap = {
+      explore: "explore",
+      rooms: "rooms",
+      friends: "friends",
+      match: "match",
+      save: "save",
+      calendar: "calendar",
+      profile: "profile",
+      "user-profile": "user-profile",
+      chat: "chat",
+      "opp-detail": "opp-detail"
+    };
+    const pandaMode = modeMap[tabName] || "explore";
+    triggerPandaTransition(pandaMode, labels[tabName] || "Memuat ruang...", executeSwitch);
   } else {
     executeSwitch();
   }
@@ -3877,36 +3946,42 @@ async function openRoomChatModal(roomId) {
       }
     }
 
+    const enterRoomChatNow = async () => {
+      syncRoomChatLockUI(room);
+      switchTab("chat", false);
+      renderActiveChatMessages();
+
+      try {
+        const res = await fetch(
+          `/api/rooms/${encodeURIComponent(room.id)}/messages?email=${encodeURIComponent(
+            state.user.email
+          )}&limit=${state.chatPagination.limit}&offset=0`,
+          { credentials: "same-origin" }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+          const msgs = mergeChatMessagesUnique(rawMsgs.map(normalizeChatMessage).filter(Boolean), []);
+          state.roomMessages[room.id] = msgs;
+          state.chatPagination.total = Number(data.count || msgs.length);
+          state.chatPagination.hasMore = Boolean(
+            data.has_more ?? (msgs.length < Number(data.count || 0))
+          );
+          renderActiveChatMessages();
+          refreshUnreadAwareViews();
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          setChatComposerError(errData.error || "Gagal memuat pesan room.");
+        }
+      } catch (_err) {}
+    };
+
     if (state.activeTab !== "chat" && state.activeTab !== "user-profile") {
       state.chatReturnTab = state.activeTab || "rooms";
     }
-    syncRoomChatLockUI(room);
-    switchTab("chat", false);
-    renderActiveChatMessages();
-
-    try {
-      const res = await fetch(
-        `/api/rooms/${encodeURIComponent(room.id)}/messages?email=${encodeURIComponent(
-          state.user.email
-        )}&limit=${state.chatPagination.limit}&offset=0`,
-        { credentials: "same-origin" }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
-        const msgs = mergeChatMessagesUnique(rawMsgs.map(normalizeChatMessage).filter(Boolean), []);
-        state.roomMessages[room.id] = msgs;
-        state.chatPagination.total = Number(data.count || msgs.length);
-        state.chatPagination.hasMore = Boolean(
-          data.has_more ?? (msgs.length < Number(data.count || 0))
-        );
-        renderActiveChatMessages();
-        refreshUnreadAwareViews();
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        setChatComposerError(errData.error || "Gagal memuat pesan room.");
-      }
-    } catch (_err) {}
+    triggerPandaTransition("chat", `Masuk Chat: ${room.roomName}`, enterRoomChatNow, {
+      subtitle: `Pasang headset! Menghubungkan ke Group Room Chat ${room.roomName}...`
+    });
   });
 }
 
@@ -3963,32 +4038,35 @@ async function openFriendChatModal(friend) {
     if (state.activeTab !== "chat" && state.activeTab !== "user-profile") {
       state.chatReturnTab = state.activeTab || "friends";
     }
-    switchTab("chat", false);
-    renderActiveChatMessages();
 
-    try {
-      const res = await fetch(
-        `/api/friends/dm?userEmail=${encodeURIComponent(state.user.email)}&friendKey=${encodeURIComponent(
-          friendKey
-        )}&limit=${state.chatPagination.limit}&offset=0`,
-        { credentials: "same-origin" }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
-        const msgs = mergeChatMessagesUnique(rawMsgs.map(normalizeChatMessage).filter(Boolean), []);
-        state.dmMessages[threadKey] = msgs;
-        state.chatPagination.total = Number(data.count || msgs.length);
-        state.chatPagination.hasMore = Boolean(
-          data.has_more ?? (msgs.length < Number(data.count || 0))
+    const enterFriendChatNow = async () => {
+      switchTab("chat", false);
+      renderActiveChatMessages();
+      try {
+        const res = await fetch(
+          `/api/friends/dm?userEmail=${encodeURIComponent(state.user.email)}&friendKey=${encodeURIComponent(
+            friendKey
+          )}&limit=${state.chatPagination.limit}&offset=0`,
+          { credentials: "same-origin" }
         );
-        renderActiveChatMessages();
-        refreshUnreadAwareViews();
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        setChatComposerError(errData.error || "Gagal memuat riwayat percakapan.");
-      }
-    } catch (_err) {}
+        if (res.ok) {
+          const data = await res.json();
+          const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+          const msgs = mergeChatMessagesUnique(rawMsgs.map(normalizeChatMessage).filter(Boolean), []);
+          state.dmMessages[threadKey] = msgs;
+          state.chatPagination.total = Number(data.count || msgs.length);
+          state.chatPagination.hasMore = Boolean(
+            data.has_more ?? (msgs.length < Number(data.count || 0))
+          );
+          renderActiveChatMessages();
+          refreshUnreadAwareViews();
+        }
+      } catch (_err) {}
+    };
+
+    triggerPandaTransition("chat", `Direct Chat: ${friend.name}`, enterFriendChatNow, {
+      subtitle: `Pasang headset! Membuka obrolan pribadi bersama ${friend.name}...`
+    });
   });
 }
 
@@ -4324,13 +4402,20 @@ async function deleteRoom(roomId) {
       leaveChatPage();
     }
     showToast("Team Room berhasil dihapus.");
-    renderRooms();
-    renderOpportunities();
-    if (state.activeTab === "opp-detail" && state.selectedOppId) {
-      const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
-      if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
-    }
-    fetchNotifications();
+    triggerPandaTransition(
+      "delete",
+      "Menghapus Team Room...",
+      () => {
+        renderRooms();
+        renderOpportunities();
+        if (state.activeTab === "opp-detail" && state.selectedOppId) {
+          const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
+          if (opp && typeof refreshOppRoomsSectionOnly === "function") refreshOppRoomsSectionOnly(opp);
+        }
+        fetchNotifications();
+      },
+      { subtitle: `Panda lagi beresin data room "${room.roomName}"...` }
+    );
   } catch (_err) {
     showToast("Gagal terhubung ke server.");
   }
@@ -5202,6 +5287,21 @@ function renderProfile() {
   const achievements = u.achievements || [];
   const interests = u.interests || [];
   const hasPhoto = isSafeAvatarSrc(u.photoUrl);
+  const accent = ["indigo", "violet", "sky", "emerald", "rose"].includes(u.avatarAccent)
+    ? u.avatarAccent
+    : "indigo";
+  const frameClass = u.avatarFrame === "rounded" ? "profile-avatar-rounded" : "profile-avatar-circle";
+  const links = u.links && typeof u.links === "object" ? u.links : {};
+  const linkedinUrl = sanitizeExternalUrl(links.linkedin || "");
+  const githubUrl = sanitizeExternalUrl(links.github || "");
+  const portfolioUrl = sanitizeExternalUrl(links.portfolio || "");
+  const linksHtml = [
+    linkedinUrl ? `<a href="${escapeHTML(linkedinUrl)}" target="_blank" rel="noopener noreferrer" class="profile-link-chip">LinkedIn</a>` : "",
+    githubUrl ? `<a href="${escapeHTML(githubUrl)}" target="_blank" rel="noopener noreferrer" class="profile-link-chip">GitHub</a>` : "",
+    portfolioUrl ? `<a href="${escapeHTML(portfolioUrl)}" target="_blank" rel="noopener noreferrer" class="profile-link-chip">Portfolio</a>` : ""
+  ]
+    .filter(Boolean)
+    .join("");
 
   wrap.innerHTML = `
     <div class="profile-page-shell">
@@ -5216,10 +5316,14 @@ function renderProfile() {
         </div>
       </div>
 
-      <div class="profile-card motion-card">
+      <div class="profile-card motion-card profile-accent-${escapeHTML(accent)}">
+      <div class="profile-header-top-actions">
+        <span class="creator-badge creator-badge-sm">Profil Manual Aktif</span>
+        <button type="button" id="profile-btn-edit-manual" class="btn-primary-indigo" style="padding:0.42rem 0.9rem;font-size:0.78rem;">Edit Profil</button>
+      </div>
       <div class="profile-avatar-header">
         <div class="profile-avatar-frame">
-          <button type="button" id="profile-avatar-trigger" class="profile-avatar-btn profile-avatar-circle" title="Ubah Foto Profil" aria-label="Ubah Foto Profil">
+          <button type="button" id="profile-avatar-trigger" class="profile-avatar-btn ${frameClass}" title="Ubah atau Sesuaikan Foto Profil" aria-label="Ubah atau Sesuaikan Foto Profil">
             ${
               hasPhoto
                 ? `<img src="${escapeHTML(u.photoUrl)}" alt="Foto ${escapeHTML(u.name)}" class="profile-avatar-img" />`
@@ -5228,24 +5332,38 @@ function renderProfile() {
           </button>
           <button type="button" id="profile-photo-badge-trigger" class="profile-photo-badge-btn" title="Unggah Foto Profil" aria-label="Unggah Foto Profil">+</button>
         </div>
-        <div>
+        <div style="min-width:0;flex:1;">
           <h3 class="section-title">${escapeHTML(u.name)}</h3>
           <p class="section-desc">${escapeHTML(u.email)}</p>
           <div class="profile-photo-actions">
             <button type="button" id="profile-btn-upload-photo" class="btn-inline-add">${hasPhoto ? "Ganti Foto" : "+ Tambah Foto Profil"}</button>
             ${
               hasPhoto
-                ? `<button type="button" id="profile-btn-remove-photo" class="profile-photo-remove-btn">Hapus Foto</button>`
+                ? `<button type="button" id="profile-btn-adjust-photo" class="btn-inline-add">Sesuaikan Posisi</button>
+                   <button type="button" id="profile-btn-remove-photo" class="profile-photo-remove-btn">Hapus Foto</button>`
                 : ""
             }
           </div>
         </div>
       </div>
 
+      ${
+        u.bio
+          ? `<div class="benefits-section">
+              <p class="benefits-label">Tentang Saya</p>
+              <p class="profile-bio-text">${escapeHTML(u.bio)}</p>
+            </div>`
+          : ""
+      }
+
       <div class="benefits-section">
-        <p class="benefits-label">Identitas Akademik Mahasiswa</p>
+        <div class="profile-section-head">
+          <p class="benefits-label" style="margin-bottom:0;">Identitas Akademik Mahasiswa</p>
+          <button type="button" class="btn-inline-add" data-open-edit-profile>Sesuaikan Identitas</button>
+        </div>
         <p class="profile-detail-line"><strong>Universitas:</strong> ${escapeHTML(u.univ)}</p>
         <p class="profile-detail-line"><strong>Jurusan &amp; Angkatan:</strong> ${escapeHTML(u.major)} • Angkatan ${escapeHTML(u.batch)}</p>
+        ${linksHtml ? `<div class="profile-links-row" style="margin-top:0.55rem;">${linksHtml}</div>` : ""}
       </div>
 
       <div class="benefits-section">
@@ -5321,7 +5439,10 @@ function renderProfile() {
       </div>
 
       <div class="benefits-section">
-        <p class="benefits-label" style="margin-bottom:0.5rem;">Keahlian &amp; Role Tim</p>
+        <div class="profile-section-head">
+          <p class="benefits-label" style="margin-bottom:0;">Keahlian &amp; Role Tim (${u.skills.length})</p>
+          <button type="button" class="btn-inline-add" data-open-edit-profile>Atur Keahlian</button>
+        </div>
         <div class="skills-wrap">
           ${u.skills.map((s) => `<span class="skill-tag">${escapeHTML(s)}</span>`).join("")}
         </div>
@@ -5365,7 +5486,8 @@ function renderProfile() {
         }
       </div>
 
-      <div style="display:flex;justify-content:flex-end;padding-top:0.85rem;border-top:1px solid var(--surface-hairline);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;padding-top:0.85rem;border-top:1px solid var(--surface-hairline);">
+        <button type="button" class="btn-inline-add" data-open-edit-profile>Sesuaikan Profil Lengkap</button>
         <button type="button" id="btn-logout-account" class="btn-danger-outline">Keluar Akun</button>
       </div>
     </div>
@@ -5376,6 +5498,13 @@ function renderProfile() {
 
   document.getElementById("profile-page-back-btn")?.addEventListener("click", () => {
     switchTab(state.returnTab || "explore", true);
+  });
+
+  document.getElementById("profile-btn-edit-manual")?.addEventListener("click", () => {
+    openEditProfileModal();
+  });
+  wrap.querySelectorAll("[data-open-edit-profile]").forEach((btn) => {
+    btn.addEventListener("click", () => openEditProfileModal());
   });
 
   const triggerPhotoPicker = () => {
@@ -5389,9 +5518,34 @@ function renderProfile() {
   document.getElementById("profile-photo-badge-trigger")?.addEventListener("click", triggerPhotoPicker);
   document.getElementById("profile-btn-upload-photo")?.addEventListener("click", triggerPhotoPicker);
 
+  document.getElementById("profile-btn-adjust-photo")?.addEventListener("click", () => {
+    const src = u.photoOriginalUrl || u.photoUrl;
+    if (!isSafeAvatarSrc(src)) {
+      triggerPhotoPicker();
+      return;
+    }
+    openAvatarAdjustModal({
+      srcOrFile: src,
+      frameShape: u.avatarFrame || "circle",
+      onApply: async (croppedDataUrl, originalDataUrl) => {
+        if (!state.user) return;
+        const uploaded = await uploadMediaFile("/api/upload/avatar", croppedDataUrl, {
+          originalDataUrl
+        });
+        state.user.photoUrl = uploaded?.url || croppedDataUrl;
+        if (originalDataUrl) state.user.photoOriginalUrl = originalDataUrl;
+        await saveUserSession();
+        syncNavbarAuthUI();
+        renderProfile();
+        showToast("Posisi foto profil berhasil disesuaikan!");
+      }
+    });
+  });
+
   document.getElementById("profile-btn-remove-photo")?.addEventListener("click", async () => {
     if (!state.user) return;
     state.user.photoUrl = "";
+    state.user.photoOriginalUrl = "";
     await saveUserSession();
     syncNavbarAuthUI();
     renderProfile();
@@ -5478,6 +5632,381 @@ function renderProfile() {
 }
 
 // =====================================================================
+// 7A-2. MANUAL AVATAR ADJUSTER STUDIO & PROFILE FORM HELPERS
+// =====================================================================
+const avatarAdjustState = {
+  img: null,
+  originalDataUrl: "",
+  zoom: 1,
+  rotation: 0,
+  offsetX: 0,
+  offsetY: 0,
+  frameShape: "circle",
+  isDragging: false,
+  dragStartX: 0,
+  dragStartY: 0,
+  onApply: null,
+  bound: false
+};
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) return reject(new Error("File tidak ditemukan."));
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Gagal membaca file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function drawAvatarAdjustCanvas(targetCanvas, size = 280) {
+  if (!targetCanvas || !avatarAdjustState.img) return;
+  const ctx = targetCanvas.getContext("2d");
+  if (!ctx) return;
+  const img = avatarAdjustState.img;
+  const w = img.naturalWidth || img.width || 1;
+  const h = img.naturalHeight || img.height || 1;
+
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, 0, size, size);
+
+  const baseScale = Math.max(size / w, size / h);
+  const effectiveScale = baseScale * avatarAdjustState.zoom;
+  const scaleRatio = size / 280;
+
+  ctx.save();
+  ctx.translate(
+    size / 2 + avatarAdjustState.offsetX * scaleRatio,
+    size / 2 + avatarAdjustState.offsetY * scaleRatio
+  );
+  ctx.rotate((avatarAdjustState.rotation * Math.PI) / 180);
+  ctx.scale(effectiveScale, effectiveScale);
+  ctx.drawImage(img, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
+
+function syncAvatarAdjustReadouts() {
+  const zoomRange = document.getElementById("adjust-zoom-range");
+  const zoomVal = document.getElementById("adjust-zoom-val");
+  const rotRange = document.getElementById("adjust-rot-range");
+  const rotVal = document.getElementById("adjust-rot-val");
+  const guide = document.getElementById("avatar-adjust-guide");
+
+  if (zoomRange) zoomRange.value = String(avatarAdjustState.zoom);
+  if (zoomVal) zoomVal.textContent = `${avatarAdjustState.zoom.toFixed(2)}x`;
+  if (rotRange) {
+    const sliderRot = Math.max(-45, Math.min(45, avatarAdjustState.rotation));
+    rotRange.value = String(sliderRot);
+  }
+  if (rotVal) rotVal.textContent = `${Math.round(avatarAdjustState.rotation)}°`;
+  if (guide) {
+    guide.classList.toggle("is-circle", avatarAdjustState.frameShape !== "rounded");
+    guide.classList.toggle("is-rounded", avatarAdjustState.frameShape === "rounded");
+  }
+  drawAvatarAdjustCanvas(document.getElementById("avatar-adjust-canvas"), 280);
+}
+
+function bindAvatarAdjustControlsOnce() {
+  if (avatarAdjustState.bound) return;
+  avatarAdjustState.bound = true;
+
+  const stage = document.getElementById("avatar-adjust-stage");
+  const zoomRange = document.getElementById("adjust-zoom-range");
+  const rotRange = document.getElementById("adjust-rot-range");
+
+  stage?.addEventListener("pointerdown", (e) => {
+    if (!avatarAdjustState.img) return;
+    avatarAdjustState.isDragging = true;
+    avatarAdjustState.dragStartX = e.clientX - avatarAdjustState.offsetX;
+    avatarAdjustState.dragStartY = e.clientY - avatarAdjustState.offsetY;
+    stage.setPointerCapture?.(e.pointerId);
+  });
+
+  stage?.addEventListener("pointermove", (e) => {
+    if (!avatarAdjustState.isDragging) return;
+    avatarAdjustState.offsetX = Math.max(-220, Math.min(220, e.clientX - avatarAdjustState.dragStartX));
+    avatarAdjustState.offsetY = Math.max(-220, Math.min(220, e.clientY - avatarAdjustState.dragStartY));
+    drawAvatarAdjustCanvas(document.getElementById("avatar-adjust-canvas"), 280);
+  });
+
+  const endDrag = (e) => {
+    if (!avatarAdjustState.isDragging) return;
+    avatarAdjustState.isDragging = false;
+    stage?.releasePointerCapture?.(e.pointerId);
+  };
+  stage?.addEventListener("pointerup", endDrag);
+  stage?.addEventListener("pointercancel", endDrag);
+
+  stage?.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.08 : -0.08;
+      avatarAdjustState.zoom = Math.max(1, Math.min(3, Number((avatarAdjustState.zoom + delta).toFixed(2))));
+      syncAvatarAdjustReadouts();
+    },
+    { passive: false }
+  );
+
+  zoomRange?.addEventListener("input", () => {
+    avatarAdjustState.zoom = Math.max(1, Math.min(3, Number(zoomRange.value) || 1));
+    syncAvatarAdjustReadouts();
+  });
+  document.getElementById("adjust-zoom-in")?.addEventListener("click", () => {
+    avatarAdjustState.zoom = Math.min(3, Number((avatarAdjustState.zoom + 0.15).toFixed(2)));
+    syncAvatarAdjustReadouts();
+  });
+  document.getElementById("adjust-zoom-out")?.addEventListener("click", () => {
+    avatarAdjustState.zoom = Math.max(1, Number((avatarAdjustState.zoom - 0.15).toFixed(2)));
+    syncAvatarAdjustReadouts();
+  });
+
+  rotRange?.addEventListener("input", () => {
+    avatarAdjustState.rotation = Number(rotRange.value) || 0;
+    syncAvatarAdjustReadouts();
+  });
+  document.getElementById("adjust-rot-left")?.addEventListener("click", () => {
+    avatarAdjustState.rotation = avatarAdjustState.rotation - 90;
+    syncAvatarAdjustReadouts();
+  });
+  document.getElementById("adjust-rot-right")?.addEventListener("click", () => {
+    avatarAdjustState.rotation = avatarAdjustState.rotation + 90;
+    syncAvatarAdjustReadouts();
+  });
+
+  document.getElementById("adjust-reset-btn")?.addEventListener("click", () => {
+    avatarAdjustState.zoom = 1;
+    avatarAdjustState.rotation = 0;
+    avatarAdjustState.offsetX = 0;
+    avatarAdjustState.offsetY = 0;
+    syncAvatarAdjustReadouts();
+  });
+
+  document.getElementById("adjust-apply-btn")?.addEventListener("click", async () => {
+    if (!avatarAdjustState.img) return;
+    const exportCanvas = document.createElement("canvas");
+    exportCanvas.width = 360;
+    exportCanvas.height = 360;
+    drawAvatarAdjustCanvas(exportCanvas, 360);
+    const croppedDataUrl = exportCanvas.toDataURL("image/jpeg", 0.88);
+    const cb = avatarAdjustState.onApply;
+    closeModal("modal-avatar-adjust");
+    if (typeof cb === "function") {
+      await cb(croppedDataUrl, avatarAdjustState.originalDataUrl || croppedDataUrl);
+    }
+  });
+}
+
+async function openAvatarAdjustModal({ srcOrFile, frameShape = "circle", onApply }) {
+  bindAvatarAdjustControlsOnce();
+  let sourceUrl = "";
+  try {
+    if (srcOrFile instanceof File || srcOrFile instanceof Blob) {
+      if (srcOrFile.type && !srcOrFile.type.startsWith("image/")) {
+        showToast("Pilih file gambar (PNG, JPG, atau WebP).");
+        return;
+      }
+      sourceUrl = await readFileAsDataUrl(srcOrFile);
+    } else if (typeof srcOrFile === "string") {
+      sourceUrl = srcOrFile.trim();
+    }
+  } catch (err) {
+    showToast(err?.message || "Gagal memuat foto.");
+    return;
+  }
+
+  if (!sourceUrl) {
+    showToast("Pilih foto profil terlebih dahulu.");
+    return;
+  }
+
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    avatarAdjustState.img = img;
+    avatarAdjustState.originalDataUrl = sourceUrl.startsWith("data:image/") ? sourceUrl : sourceUrl;
+    avatarAdjustState.zoom = 1;
+    avatarAdjustState.rotation = 0;
+    avatarAdjustState.offsetX = 0;
+    avatarAdjustState.offsetY = 0;
+    avatarAdjustState.frameShape = frameShape === "rounded" ? "rounded" : "circle";
+    avatarAdjustState.onApply = onApply;
+    openModal("modal-avatar-adjust");
+    syncAvatarAdjustReadouts();
+  };
+  img.onerror = () => {
+    showToast("Gagal memuat pratinjau foto untuk disesuaikan.");
+  };
+  img.src = sourceUrl;
+}
+
+const onboardingDraft = {
+  photoUrl: "",
+  photoOriginalUrl: "",
+  skills: ["UI/UX Design", "Frontend React", "Pitching"]
+};
+
+const editProfileDraft = {
+  photoUrl: "",
+  photoOriginalUrl: "",
+  skills: []
+};
+
+function renderAvatarPreviewElement(previewEl, initialsEl, photoUrl, name, frameShape = "circle") {
+  if (!previewEl) return;
+  previewEl.classList.toggle("profile-avatar-rounded", frameShape === "rounded");
+  previewEl.classList.toggle("profile-avatar-circle", frameShape !== "rounded");
+  renderAvatarButtonContent(previewEl, initialsEl, photoUrl, getInitials(name || "Mahasiswa"), name || "Profil");
+}
+
+function renderSkillChipBuilder(containerId, skillsArr, onRemove) {
+  const wrap = document.getElementById(containerId);
+  if (!wrap) return;
+  wrap.innerHTML = skillsArr.length
+    ? skillsArr
+        .map(
+          (skill, idx) => `
+          <span class="skill-tag skill-tag-removable">
+            <span>${escapeHTML(skill)}</span>
+            <button type="button" class="tag-remove-x" data-skill-rm-idx="${idx}" aria-label="Hapus keahlian ${escapeHTML(skill)}">&times;</button>
+          </span>
+        `
+        )
+        .join("")
+    : `<span class="empty-state-text" style="padding:0.2rem 0;">Tambahkan minimal 1 keahlian / role tim di bawah.</span>`;
+
+  wrap.querySelectorAll("[data-skill-rm-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.skillRmIdx);
+      if (!Number.isNaN(idx)) onRemove(idx);
+    });
+  });
+}
+
+function prepareOnboardingForm(prefillUser = {}) {
+  const nameInput = document.getElementById("ob-name");
+  const univInput = document.getElementById("ob-univ");
+  const majorInput = document.getElementById("ob-major");
+  const batchSelect = document.getElementById("ob-batch");
+  const batchCustom = document.getElementById("ob-batch-custom");
+  const bioInput = document.getElementById("ob-bio");
+  const accentSelect = document.getElementById("ob-accent");
+  const frameSelect = document.getElementById("ob-frame");
+  const linkedinInput = document.getElementById("ob-linkedin");
+  const githubInput = document.getElementById("ob-github");
+
+  const tempPhoto = prefillUser.photoUrl || sessionStorage.getItem("sinfo_temp_photo") || "";
+  onboardingDraft.photoUrl = tempPhoto;
+  onboardingDraft.photoOriginalUrl = prefillUser.photoOriginalUrl || tempPhoto;
+  onboardingDraft.skills = Array.isArray(prefillUser.skills) && prefillUser.skills.length
+    ? [...prefillUser.skills]
+    : ["UI/UX Design", "Frontend React", "Pitching"];
+
+  if (nameInput && prefillUser.name) nameInput.value = prefillUser.name;
+  if (univInput && prefillUser.univ) univInput.value = prefillUser.univ;
+  if (majorInput && prefillUser.major && prefillUser.major !== "Mahasiswa") majorInput.value = prefillUser.major;
+  if (bioInput) bioInput.value = prefillUser.bio || "";
+  if (accentSelect) accentSelect.value = prefillUser.avatarAccent || "indigo";
+  if (frameSelect) frameSelect.value = prefillUser.avatarFrame || "circle";
+  if (linkedinInput) linkedinInput.value = prefillUser.links?.linkedin || "";
+  if (githubInput) githubInput.value = prefillUser.links?.github || "";
+
+  if (batchSelect && prefillUser.batch) {
+    const valStr = String(prefillUser.batch);
+    const hasOpt = Array.from(batchSelect.options).some((opt) => opt.value === valStr && opt.value !== "custom");
+    if (hasOpt) {
+      batchSelect.value = valStr;
+      batchCustom?.classList.add("hidden");
+    } else {
+      batchSelect.value = "custom";
+      if (batchCustom) {
+        batchCustom.value = valStr;
+        batchCustom.classList.remove("hidden");
+      }
+    }
+  }
+
+  const obSkillsHidden = document.getElementById("ob-skills");
+  if (obSkillsHidden) obSkillsHidden.value = onboardingDraft.skills.join(", ");
+
+  const syncObPreview = () => {
+    const frame = frameSelect?.value || "circle";
+    const nm = nameInput?.value.trim() || prefillUser.name || "Mahasiswa";
+    renderAvatarPreviewElement(
+      document.getElementById("ob-avatar-preview"),
+      document.getElementById("ob-avatar-initials"),
+      onboardingDraft.photoUrl,
+      nm,
+      frame
+    );
+    const hasImg = isSafeAvatarSrc(onboardingDraft.photoUrl);
+    document.getElementById("ob-btn-adjust-photo")?.classList.toggle("hidden", !hasImg);
+    document.getElementById("ob-btn-remove-photo")?.classList.toggle("hidden", !hasImg);
+  };
+
+  const renderObChips = () => {
+    if (obSkillsHidden) obSkillsHidden.value = onboardingDraft.skills.join(", ");
+    renderSkillChipBuilder("ob-skills-chips", onboardingDraft.skills, (idx) => {
+      onboardingDraft.skills.splice(idx, 1);
+      renderObChips();
+    });
+  };
+
+  syncObPreview();
+  renderObChips();
+}
+
+function openEditProfileModal() {
+  if (!state.user) return;
+  const u = state.user;
+  editProfileDraft.photoUrl = u.photoUrl || "";
+  editProfileDraft.photoOriginalUrl = u.photoOriginalUrl || u.photoUrl || "";
+  editProfileDraft.skills = Array.isArray(u.skills) ? [...u.skills] : [];
+
+  const epName = document.getElementById("ep-name");
+  const epUniv = document.getElementById("ep-univ");
+  const epMajor = document.getElementById("ep-major");
+  const epBatch = document.getElementById("ep-batch");
+  const epBatchCustom = document.getElementById("ep-batch-custom");
+  const epBio = document.getElementById("ep-bio");
+  const epAccent = document.getElementById("ep-accent");
+  const epFrame = document.getElementById("ep-frame");
+  const epLinkedin = document.getElementById("ep-linkedin");
+  const epGithub = document.getElementById("ep-github");
+  const epPortfolio = document.getElementById("ep-portfolio");
+
+  if (epName) epName.value = u.name || "";
+  if (epUniv) epUniv.value = u.univ || "";
+  if (epMajor) epMajor.value = u.major || "";
+  if (epBio) epBio.value = u.bio || "";
+  if (epAccent) epAccent.value = u.avatarAccent || "indigo";
+  if (epFrame) epFrame.value = u.avatarFrame || "circle";
+  if (epLinkedin) epLinkedin.value = u.links?.linkedin || "";
+  if (epGithub) epGithub.value = u.links?.github || "";
+  if (epPortfolio) epPortfolio.value = u.links?.portfolio || "";
+
+  if (epBatch) {
+    const valStr = String(u.batch || "2024");
+    const hasOpt = Array.from(epBatch.options).some((opt) => opt.value === valStr && opt.value !== "custom");
+    if (hasOpt) {
+      epBatch.value = valStr;
+      epBatchCustom?.classList.add("hidden");
+    } else {
+      epBatch.value = "custom";
+      if (epBatchCustom) {
+        epBatchCustom.value = valStr;
+        epBatchCustom.classList.remove("hidden");
+      }
+    }
+  }
+
+  window.syncEditProfileAvatarPreview?.();
+  window.renderEditProfileSkillsChips?.();
+  openModal("modal-edit-profile");
+}
+
+// =====================================================================
 // 7B. ACHIEVEMENT & INTEREST QUICK-ADD MODAL (ACCESSIBLE ANYWHERE)
 // =====================================================================
 let pendingAchCert = null;
@@ -5495,18 +6024,30 @@ function isSafeCertSrc(src) {
   );
 }
 
-async function uploadMediaFile(endpoint, file, extraFields = {}) {
-  if (!ENABLE_BACKEND_SYNC || !file || !state.user) return null;
+async function uploadMediaFile(endpoint, fileOrDataUrl, extraFields = {}) {
+  if (!ENABLE_BACKEND_SYNC || !fileOrDataUrl || !state.user) return null;
   try {
-    const fd = new FormData();
-    fd.append("file", file);
-    Object.entries(extraFields || {}).forEach(([k, v]) => {
-      if (v !== undefined && v !== null && v !== "") fd.append(k, String(v));
-    });
+    let dataUrl = "";
+    let fileName = extraFields.name || "media";
+    if (typeof fileOrDataUrl === "string") {
+      dataUrl = fileOrDataUrl;
+    } else if (fileOrDataUrl instanceof Blob) {
+      fileName = fileOrDataUrl.name || fileName;
+      dataUrl = await readFileAsDataUrl(fileOrDataUrl);
+    }
+    if (!dataUrl) return null;
+
+    const payload = {
+      dataUrl,
+      email: state.user.email,
+      name: fileName,
+      ...extraFields
+    };
     const res = await fetch(endpoint, {
       method: "POST",
       credentials: "same-origin",
-      body: fd
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
     });
     if (!res.ok) return null;
     const data = await res.json().catch(() => null);
@@ -6857,10 +7398,10 @@ function openOpportunityDetailPage(opp, opts = {}) {
   }
 
   const shortOppTitle = opp.title.length > 56 ? `${opp.title.slice(0, 53)}...` : opp.title;
-  const loaderMode = opts.scrollToRooms ? "rooms" : "explore";
+  const loaderMode = opts.scrollToRooms ? "rooms" : "opp-detail";
   const loaderLabel = opts.scrollToRooms
-    ? "Mengibarkan bendera... Membuka Daftar Room"
-    : "Nyam nyam... Membuka Detail Kegiatan";
+    ? "Tok tok... Masuk ke Daftar Room"
+    : "Membuka Gulungan Info Kegiatan";
   triggerPandaTransition(loaderMode, loaderLabel, renderDetailPageNow, {
     subtitle: `Menyiapkan info lengkap & room tim untuk ${shortOppTitle}`
   });
@@ -7680,7 +8221,7 @@ document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
       }
       const labels = {
         explore: "Nyam nyam... Membuka Explore",
-        rooms: "Mengibarkan bendera... Menyiapkan Team Rooms",
+        rooms: "Tok tok... Masuk ke Team Rooms",
         match: "Memindai radar... Mencocokkan Rekan Tim"
       };
       triggerPandaTransition(tab, labels[tab] || "Memuat ruang...", () => {
@@ -7749,48 +8290,43 @@ document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
     if (state.user) switchTab("profile", true);
   });
 
-  // Profile Photo Upload Handler (kompres 320x320 dulu agar ringan & tersimpan permanen di DB)
-  document.getElementById("profile-photo-file-input")?.addEventListener("change", async (e) => {
+  // Profile Photo Upload Handler -> Opens interactive Manual Adjuster before saving
+  document.getElementById("profile-photo-file-input")?.addEventListener("change", (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file || !state.user) return;
-    try {
-      let uploadTarget = file;
-      let fallbackDataUrl = "";
-      try {
-        fallbackDataUrl = await compressAvatarFile(file);
-        const blobRes = await fetch(fallbackDataUrl);
-        const blob = await blobRes.blob();
-        uploadTarget = new File([blob], "avatar.jpg", { type: "image/jpeg" });
-      } catch (_compressErr) {
-        uploadTarget = file;
+    openAvatarAdjustModal({
+      srcOrFile: file,
+      frameShape: state.user.avatarFrame || "circle",
+      onApply: async (croppedDataUrl, originalDataUrl) => {
+        if (!state.user) return;
+        const uploaded = await uploadMediaFile("/api/upload/avatar", croppedDataUrl, {
+          originalDataUrl
+        });
+        if (uploaded && uploaded.url && isSafeAvatarSrc(uploaded.url)) {
+          state.user.photoUrl = uploaded.url;
+        } else if (isSafeAvatarSrc(croppedDataUrl)) {
+          state.user.photoUrl = croppedDataUrl;
+        } else {
+          showToast("Gagal memproses foto profil.");
+          return;
+        }
+        if (originalDataUrl) state.user.photoOriginalUrl = originalDataUrl;
+        await saveUserSession();
+        syncNavbarAuthUI();
+        if (state.activeTab === "profile") renderProfile();
+        if (state.activeTab === "explore") renderOpportunities();
+        if (state.activeTab === "rooms") renderRooms({ animate: false });
+        if (state.activeTab === "calendar") renderCalendar();
+        showToast("Foto profil berhasil disesuaikan & diperbarui!");
       }
-
-      const uploaded = await uploadMediaFile("/api/upload/avatar", uploadTarget);
-      if (uploaded && uploaded.url && isSafeAvatarSrc(uploaded.url)) {
-        state.user.photoUrl = uploaded.url;
-      } else if (fallbackDataUrl && isSafeAvatarSrc(fallbackDataUrl)) {
-        state.user.photoUrl = fallbackDataUrl;
-      } else {
-        throw new Error("Gagal memproses foto profil.");
-      }
-      await saveUserSession();
-      syncNavbarAuthUI();
-      if (state.activeTab === "profile") renderProfile();
-      if (state.activeTab === "explore") renderOpportunities();
-      if (state.activeTab === "rooms") renderRooms({ animate: false });
-      if (state.activeTab === "calendar") renderCalendar();
-      showToast("Foto profil berhasil diperbarui!");
-    } catch (err) {
-      showToast(err.message || "Gagal mengunggah foto profil.");
-    } finally {
-      e.target.value = "";
-    }
+    });
   });
 
   // Hero Avatar Button -> Jump to Profile View
   document.getElementById("hero-profile-btn").addEventListener("click", () => {
     if (!state.user) return;
-    triggerPandaTransition("profile", "Nyam nyam... Memuat Profil Mahasiswa", () => {
+    triggerPandaTransition("profile", "Cek kartu... Membuka Profil Mahasiswa", () => {
       enterDashboard("Semua", "profile");
     });
   });
@@ -8353,34 +8889,296 @@ document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
     }, 220);
   });
 
+  // Onboarding Manual Profile Controls (Photo + Adjust + Custom Batch + Skills Chips)
+  const obBatchSelect = document.getElementById("ob-batch");
+  const obBatchCustom = document.getElementById("ob-batch-custom");
+  const obFrameSelect = document.getElementById("ob-frame");
+  const obNameInput = document.getElementById("ob-name");
+  const obSkillAdder = document.getElementById("ob-skill-adder");
+  const syncObPreviewUI = () => {
+    const frame = obFrameSelect?.value || "circle";
+    const nm = obNameInput?.value.trim() || "Mahasiswa";
+    renderAvatarPreviewElement(
+      document.getElementById("ob-avatar-preview"),
+      document.getElementById("ob-avatar-initials"),
+      onboardingDraft.photoUrl,
+      nm,
+      frame
+    );
+    const hasImg = isSafeAvatarSrc(onboardingDraft.photoUrl);
+    document.getElementById("ob-btn-adjust-photo")?.classList.toggle("hidden", !hasImg);
+    document.getElementById("ob-btn-remove-photo")?.classList.toggle("hidden", !hasImg);
+  };
+  const renderObSkillChipsUI = () => {
+    const hiddenEl = document.getElementById("ob-skills");
+    if (hiddenEl) hiddenEl.value = onboardingDraft.skills.join(", ");
+    renderSkillChipBuilder("ob-skills-chips", onboardingDraft.skills, (idx) => {
+      onboardingDraft.skills.splice(idx, 1);
+      renderObSkillChipsUI();
+    });
+  };
+  const addObSkill = () => {
+    const raw = (obSkillAdder?.value || "").trim();
+    if (!raw) return;
+    raw.split(",").map((s) => s.trim()).filter(Boolean).forEach((s) => {
+      if (!onboardingDraft.skills.some((x) => x.toLowerCase() === s.toLowerCase())) {
+        onboardingDraft.skills.push(s);
+      }
+    });
+    if (obSkillAdder) obSkillAdder.value = "";
+    renderObSkillChipsUI();
+  };
+  obBatchSelect?.addEventListener("change", () => {
+    const isCustom = obBatchSelect.value === "custom";
+    obBatchCustom?.classList.toggle("hidden", !isCustom);
+    if (isCustom) obBatchCustom?.focus();
+  });
+  obFrameSelect?.addEventListener("change", syncObPreviewUI);
+  obNameInput?.addEventListener("input", syncObPreviewUI);
+  document.getElementById("ob-skill-add-btn")?.addEventListener("click", addObSkill);
+  obSkillAdder?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addObSkill();
+    }
+  });
+  document.getElementById("ob-btn-pick-photo")?.addEventListener("click", () => {
+    const inp = document.getElementById("ob-photo-file-input");
+    if (inp) {
+      inp.value = "";
+      inp.click();
+    }
+  });
+  document.getElementById("ob-photo-file-input")?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    openAvatarAdjustModal({
+      srcOrFile: file,
+      frameShape: obFrameSelect?.value || "circle",
+      onApply: (croppedDataUrl, originalDataUrl) => {
+        onboardingDraft.photoUrl = croppedDataUrl;
+        onboardingDraft.photoOriginalUrl = originalDataUrl;
+        syncObPreviewUI();
+        showToast("Foto profil siap disimpan!");
+      }
+    });
+  });
+  document.getElementById("ob-btn-adjust-photo")?.addEventListener("click", () => {
+    const src = onboardingDraft.photoOriginalUrl || onboardingDraft.photoUrl;
+    if (!src) return;
+    openAvatarAdjustModal({
+      srcOrFile: src,
+      frameShape: obFrameSelect?.value || "circle",
+      onApply: (croppedDataUrl, originalDataUrl) => {
+        onboardingDraft.photoUrl = croppedDataUrl;
+        onboardingDraft.photoOriginalUrl = originalDataUrl;
+        syncObPreviewUI();
+      }
+    });
+  });
+  document.getElementById("ob-btn-remove-photo")?.addEventListener("click", () => {
+    onboardingDraft.photoUrl = "";
+    onboardingDraft.photoOriginalUrl = "";
+    syncObPreviewUI();
+  });
+  renderObSkillChipsUI();
+
+  // Edit Profile Modal Controls (Manual Identity, Bio, Links, Skills Chips, Photo + Adjust)
+  const epBatchSelect = document.getElementById("ep-batch");
+  const epBatchCustom = document.getElementById("ep-batch-custom");
+  const epFrameSelect = document.getElementById("ep-frame");
+  const epNameInput = document.getElementById("ep-name");
+  const epSkillAdder = document.getElementById("ep-skill-adder");
+
+  window.syncEditProfileAvatarPreview = () => {
+    const frame = epFrameSelect?.value || "circle";
+    const nm = epNameInput?.value.trim() || state.user?.name || "Mahasiswa";
+    renderAvatarPreviewElement(
+      document.getElementById("ep-avatar-preview"),
+      document.getElementById("ep-avatar-initials"),
+      editProfileDraft.photoUrl,
+      nm,
+      frame
+    );
+    const hasImg = isSafeAvatarSrc(editProfileDraft.photoUrl);
+    document.getElementById("ep-btn-adjust-photo")?.classList.toggle("hidden", !hasImg);
+    document.getElementById("ep-btn-remove-photo")?.classList.toggle("hidden", !hasImg);
+  };
+  window.renderEditProfileSkillsChips = () => {
+    renderSkillChipBuilder("ep-skills-chips", editProfileDraft.skills, (idx) => {
+      editProfileDraft.skills.splice(idx, 1);
+      window.renderEditProfileSkillsChips();
+    });
+  };
+  const addEpSkill = (customText = null) => {
+    const raw = (customText !== null ? customText : epSkillAdder?.value || "").trim();
+    if (!raw) return;
+    raw.split(",").map((s) => s.trim()).filter(Boolean).forEach((s) => {
+      if (!editProfileDraft.skills.some((x) => x.toLowerCase() === s.toLowerCase())) {
+        editProfileDraft.skills.push(s);
+      }
+    });
+    if (customText === null && epSkillAdder) epSkillAdder.value = "";
+    window.renderEditProfileSkillsChips();
+  };
+  epBatchSelect?.addEventListener("change", () => {
+    const isCustom = epBatchSelect.value === "custom";
+    epBatchCustom?.classList.toggle("hidden", !isCustom);
+    if (isCustom) epBatchCustom?.focus();
+  });
+  epFrameSelect?.addEventListener("change", () => window.syncEditProfileAvatarPreview());
+  epNameInput?.addEventListener("input", () => window.syncEditProfileAvatarPreview());
+  document.getElementById("ep-skill-add-btn")?.addEventListener("click", () => addEpSkill(null));
+  epSkillAdder?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addEpSkill(null);
+    }
+  });
+  document.querySelectorAll("[data-ep-suggest-skill]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      addEpSkill(btn.dataset.epSuggestSkill || "");
+    });
+  });
+  document.getElementById("ep-btn-pick-photo")?.addEventListener("click", () => {
+    const inp = document.getElementById("ep-photo-file-input");
+    if (inp) {
+      inp.value = "";
+      inp.click();
+    }
+  });
+  document.getElementById("ep-photo-file-input")?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    openAvatarAdjustModal({
+      srcOrFile: file,
+      frameShape: epFrameSelect?.value || "circle",
+      onApply: (croppedDataUrl, originalDataUrl) => {
+        editProfileDraft.photoUrl = croppedDataUrl;
+        editProfileDraft.photoOriginalUrl = originalDataUrl;
+        window.syncEditProfileAvatarPreview();
+        showToast("Foto berhasil disesuaikan!");
+      }
+    });
+  });
+  document.getElementById("ep-btn-adjust-photo")?.addEventListener("click", () => {
+    const src = editProfileDraft.photoOriginalUrl || editProfileDraft.photoUrl;
+    if (!src) return;
+    openAvatarAdjustModal({
+      srcOrFile: src,
+      frameShape: epFrameSelect?.value || "circle",
+      onApply: (croppedDataUrl, originalDataUrl) => {
+        editProfileDraft.photoUrl = croppedDataUrl;
+        editProfileDraft.photoOriginalUrl = originalDataUrl;
+        window.syncEditProfileAvatarPreview();
+      }
+    });
+  });
+  document.getElementById("ep-btn-remove-photo")?.addEventListener("click", () => {
+    editProfileDraft.photoUrl = "";
+    editProfileDraft.photoOriginalUrl = "";
+    window.syncEditProfileAvatarPreview();
+  });
+
+  document.getElementById("form-edit-profile")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!state.user) return;
+    const name = document.getElementById("ep-name")?.value.trim() || state.user.name;
+    const univ = document.getElementById("ep-univ")?.value.trim() || state.user.univ;
+    const major = document.getElementById("ep-major")?.value.trim() || state.user.major;
+    const rawBatch = document.getElementById("ep-batch")?.value || "2024";
+    const batch =
+      rawBatch === "custom"
+        ? (document.getElementById("ep-batch-custom")?.value.trim() || state.user.batch || "2024")
+        : rawBatch;
+    const bio = document.getElementById("ep-bio")?.value.trim() || "";
+    const avatarAccent = document.getElementById("ep-accent")?.value || "indigo";
+    const avatarFrame = document.getElementById("ep-frame")?.value || "circle";
+
+    const rawLn = document.getElementById("ep-linkedin")?.value.trim() || "";
+    const rawGh = document.getElementById("ep-github")?.value.trim() || "";
+    const rawPf = document.getElementById("ep-portfolio")?.value.trim() || "";
+    const linkedin = sanitizeExternalUrl(rawLn);
+    const github = sanitizeExternalUrl(rawGh);
+    const portfolio = sanitizeExternalUrl(rawPf);
+    if ((rawLn && !linkedin) || (rawGh && !github) || (rawPf && !portfolio)) {
+      showToast("Pastikan URL LinkedIn, GitHub, dan Portfolio valid (http/https).");
+      return;
+    }
+
+    if (epSkillAdder?.value.trim()) addEpSkill(null);
+
+    state.user = normalizeUserSession({
+      ...state.user,
+      name,
+      univ,
+      major,
+      batch,
+      bio,
+      photoUrl: editProfileDraft.photoUrl,
+      photoOriginalUrl: editProfileDraft.photoOriginalUrl,
+      avatarAccent,
+      avatarFrame,
+      links: { linkedin, github, portfolio },
+      skills: editProfileDraft.skills.length ? [...editProfileDraft.skills] : ["Kolaborasi Tim"]
+    });
+
+    await saveUserSession();
+    syncNavbarAuthUI();
+    closeModal("modal-edit-profile");
+    if (state.activeTab === "profile") renderProfile();
+    if (state.activeTab === "match") loadSmartMatchFromApi();
+    showToast("Profil berhasil diperbarui & disesuaikan!");
+  });
+
   // Onboarding Form Submit
   document.getElementById("form-onboarding").addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = sessionStorage.getItem("sinfo_temp_email") || "mahasiswa@ui.ac.id";
-    const tempPhoto = sessionStorage.getItem("sinfo_temp_photo") || "";
+    const tempPhoto = onboardingDraft.photoUrl || sessionStorage.getItem("sinfo_temp_photo") || "";
     const tempProvider = sessionStorage.getItem("sinfo_temp_provider") || "sso_ui";
     const name = document.getElementById("ob-name").value.trim();
     const univ = document.getElementById("ob-univ").value.trim();
     const major = document.getElementById("ob-major").value.trim();
-    const batch = document.getElementById("ob-batch").value;
+    const rawBatch = document.getElementById("ob-batch").value;
+    const batch =
+      rawBatch === "custom"
+        ? (document.getElementById("ob-batch-custom")?.value.trim() || "2024")
+        : rawBatch;
+    const bio = (document.getElementById("ob-bio")?.value || "").trim();
+    const avatarAccent = document.getElementById("ob-accent")?.value || "indigo";
+    const avatarFrame = document.getElementById("ob-frame")?.value || "circle";
+    const linkedin = sanitizeExternalUrl(document.getElementById("ob-linkedin")?.value.trim() || "");
+    const github = sanitizeExternalUrl(document.getElementById("ob-github")?.value.trim() || "");
+
+    if (obSkillAdder?.value.trim()) addObSkill();
     const interests = Array.from(document.querySelectorAll('input[name="ob-interest"]:checked')).map((i) => i.value);
-    const skills = document
-      .getElementById("ob-skills")
-      .value.split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const skills = onboardingDraft.skills.length
+      ? [...onboardingDraft.skills]
+      : document
+          .getElementById("ob-skills")
+          .value.split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
     const rawAchievements = (document.getElementById("ob-achievements")?.value || "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
 
-    state.user = {
+    state.user = normalizeUserSession({
       email,
       name,
       univ,
       major,
       batch,
+      bio,
       photoUrl: tempPhoto,
+      photoOriginalUrl: onboardingDraft.photoOriginalUrl || tempPhoto,
+      avatarAccent,
+      avatarFrame,
+      links: { linkedin, github, portfolio: "" },
       authProvider: tempProvider,
       verified: tempProvider === "sso_ui",
       interests: interests.length ? interests : ["Lomba & Kompetisi"],
@@ -8390,7 +9188,7 @@ document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
         title,
         meta: univ
       }))
-    };
+    });
 
     state.savedIds = new Set();
     state.friends = [];

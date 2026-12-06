@@ -821,6 +821,22 @@
     return existing;
   }
 
+  const VALID_PANDA_MODES = [
+    "explore",
+    "rooms",
+    "friends",
+    "match",
+    "save",
+    "calendar",
+    "opp-detail",
+    "chat",
+    "profile",
+    "user-profile",
+    "delete",
+    "sleep",
+    "wake"
+  ];
+
   function playPandaTransition(mode = "explore", labelText, onMidpointCallback, options = {}) {
     // Backwards-compatible signature: playPandaTransition(labelText, callback)
     if (typeof labelText === "function" && !onMidpointCallback) {
@@ -829,9 +845,7 @@
       mode = "explore";
     }
 
-    const activeMode = ["rooms", "match", "save", "sleep", "wake"].includes(mode)
-      ? mode
-      : "explore";
+    const activeMode = VALID_PANDA_MODES.includes(mode) ? mode : "explore";
     const nativeLoader = document.getElementById("panda-loader");
     const loader = nativeLoader || ensureFallbackPageLoader();
     const isFallbackLoader = !nativeLoader && Boolean(loader);
@@ -853,9 +867,16 @@
 
     const modeSubtitles = {
       explore: "Nyam nyam~ Lagi makan sate sambil siapin info terbaru!",
-      rooms: "Ayo kumpul! Lagi ngibarin bendera & buka ruang diskusi tim...",
+      rooms: "Tok tok! Pintu Team Room dibuka, panda lagi jalan masuk ruang tim...",
+      friends: "Tos dulu! Lagi nyambungin ke daftar teman kolaborasi kampus...",
       match: "Lagi nyecan radar buat nyariin rekan tim yang paling cocok...",
       save: "Tenang! Lagi ngejagain info simpanan & hitung mundur deadline...",
+      calendar: "Cek tanggal penting! Lagi nempelin penanda jadwal lomba...",
+      "opp-detail": "Gulungan info dibuka! Lagi nyiapin detail & daftar Team Room...",
+      chat: "Pasang headset! Lagi nyiapin ruang obrolan & kirim pesan cepat...",
+      profile: "Cek kartu mahasiswa! Lagi ngerapihin profil & portofolio kamu...",
+      "user-profile": "Lagi ngebuka kartu profil & portofolio kolaborator kampus...",
+      delete: "Wush wush~ Lagi bersih-bersih daftar info pilihanmu...",
       sleep: "Hoaaam... Mata panda mulai merem dulu ya di Dark Mode zZz...",
       wake: "Hoaaam... Selamat pagi! Panda bangun segar di Light Mode!"
     };
@@ -865,24 +886,19 @@
         ? options.subtitle.trim()
         : modeSubtitles[activeMode];
     const keepOpen = Boolean(options && options.keepOpen);
+    const isBedModeGlobal = activeMode === "sleep" || activeMode === "wake";
+    const defaultHold = isBedModeGlobal ? 1.5 : 1.15;
     const holdDelay =
       options && typeof options.holdDelay === "number" && options.holdDelay >= 0
         ? options.holdDelay
-        : 1.5;
+        : defaultHold;
 
     if (label) label.textContent = labelText || "Memuat ruang...";
     if (subLabel) subLabel.textContent = customSubtitle;
     loader.classList.remove("hidden");
 
     if (card) {
-      card.classList.remove(
-        "mode-explore",
-        "mode-rooms",
-        "mode-match",
-        "mode-save",
-        "mode-sleep",
-        "mode-wake"
-      );
+      VALID_PANDA_MODES.forEach((m) => card.classList.remove(`mode-${m}`));
       card.classList.add(`mode-${activeMode}`);
     }
 
@@ -895,8 +911,23 @@
       };
       setOp("#panda-prop-satay, [data-panda-prop-satay]", effectiveFallbackMode === "explore" ? 1 : 0);
       setOp("#panda-prop-rooms", effectiveFallbackMode === "rooms" ? 1 : 0);
+      setOp("#panda-prop-rooms-paw", effectiveFallbackMode === "rooms" ? 1 : 0);
+      setOp("#panda-prop-friends", effectiveFallbackMode === "friends" ? 1 : 0);
       setOp("#panda-prop-match", effectiveFallbackMode === "match" ? 1 : 0);
       setOp("#panda-prop-save", effectiveFallbackMode === "save" ? 1 : 0);
+      setOp("#panda-prop-calendar", effectiveFallbackMode === "calendar" ? 1 : 0);
+      setOp("#panda-prop-opp-detail", effectiveFallbackMode === "opp-detail" ? 1 : 0);
+      setOp("#panda-prop-chat", effectiveFallbackMode === "chat" ? 1 : 0);
+      setOp("#panda-chat-headset", effectiveFallbackMode === "chat" ? 1 : 0);
+      setOp(
+        "#panda-prop-profile",
+        effectiveFallbackMode === "profile" || effectiveFallbackMode === "user-profile" ? 1 : 0
+      );
+      setOp(
+        "#panda-profile-glasses",
+        effectiveFallbackMode === "profile" || effectiveFallbackMode === "user-profile" ? 1 : 0
+      );
+      setOp("#panda-prop-delete", effectiveFallbackMode === "delete" ? 1 : 0);
       setOp("#panda-prop-sleep", effectiveFallbackMode === "sleep" ? 1 : 0);
       setOp("#panda-prop-wake", effectiveFallbackMode === "wake" ? 1 : 0);
       setOp("#panda-tab-ground", isBedFallback ? 0 : 0.65);
@@ -940,6 +971,8 @@
     const wakePaws = loader.querySelector("#panda-wake-paws");
     const earL = loader.querySelector("#panda-ear-l, [data-panda-ear-l]");
     const earR = loader.querySelector("#panda-ear-r, [data-panda-ear-r]");
+    const footL = loader.querySelector("#panda-foot-l");
+    const footR = loader.querySelector("#panda-foot-r");
     const eyesOpen = loader.querySelector("#panda-eyes-open, [data-panda-eyes-open]");
     const eyesHappy = loader.querySelector("#panda-eyes-happy, [data-panda-eyes-happy]");
     const eyesSleep = loader.querySelector("#panda-eyes-sleep");
@@ -958,19 +991,45 @@
     // Mode props
     const propSatay = loader.querySelector("#panda-prop-satay, [data-panda-prop-satay]");
     const propRooms = loader.querySelector("#panda-prop-rooms");
+    const propRoomsPaw = loader.querySelector("#panda-prop-rooms-paw");
+    const propFriends = loader.querySelector("#panda-prop-friends");
     const propMatch = loader.querySelector("#panda-prop-match");
     const propSave = loader.querySelector("#panda-prop-save");
+    const propCalendar = loader.querySelector("#panda-prop-calendar");
+    const propOppDetail = loader.querySelector("#panda-prop-opp-detail");
+    const propChat = loader.querySelector("#panda-prop-chat");
+    const propChatHeadset = loader.querySelector("#panda-chat-headset");
+    const propProfile = loader.querySelector("#panda-prop-profile");
+    const propProfileGlasses = loader.querySelector("#panda-profile-glasses");
+    const propDelete = loader.querySelector("#panda-prop-delete");
     const propSleep = loader.querySelector("#panda-prop-sleep");
     const propWake = loader.querySelector("#panda-prop-wake");
 
     const effectiveMode = isFallbackLoader ? "explore" : activeMode;
     const isBedMode = effectiveMode === "sleep" || effectiveMode === "wake";
+    const isProfileMode = effectiveMode === "profile" || effectiveMode === "user-profile";
 
     // Reset all prop groups visibility & positions
     if (propSatay) window.gsap.set(propSatay, { opacity: effectiveMode === "explore" ? 1 : 0 });
     if (propRooms) window.gsap.set(propRooms, { opacity: effectiveMode === "rooms" ? 1 : 0 });
+    if (propRoomsPaw) {
+      window.gsap.set(propRoomsPaw, {
+        opacity: effectiveMode === "rooms" ? 1 : 0,
+        rotation: 0,
+        y: 0,
+        transformOrigin: "10% 80%"
+      });
+    }
+    if (propFriends) window.gsap.set(propFriends, { opacity: effectiveMode === "friends" ? 1 : 0 });
     if (propMatch) window.gsap.set(propMatch, { opacity: effectiveMode === "match" ? 1 : 0 });
     if (propSave) window.gsap.set(propSave, { opacity: effectiveMode === "save" ? 1 : 0 });
+    if (propCalendar) window.gsap.set(propCalendar, { opacity: effectiveMode === "calendar" ? 1 : 0 });
+    if (propOppDetail) window.gsap.set(propOppDetail, { opacity: effectiveMode === "opp-detail" ? 1 : 0 });
+    if (propChat) window.gsap.set(propChat, { opacity: effectiveMode === "chat" ? 1 : 0 });
+    if (propChatHeadset) window.gsap.set(propChatHeadset, { opacity: effectiveMode === "chat" ? 1 : 0, y: 0 });
+    if (propProfile) window.gsap.set(propProfile, { opacity: isProfileMode ? 1 : 0 });
+    if (propProfileGlasses) window.gsap.set(propProfileGlasses, { opacity: isProfileMode ? 1 : 0, y: 0 });
+    if (propDelete) window.gsap.set(propDelete, { opacity: effectiveMode === "delete" ? 1 : 0 });
     if (propSleep) window.gsap.set(propSleep, { opacity: effectiveMode === "sleep" ? 1 : 0 });
     if (propWake) window.gsap.set(propWake, { opacity: effectiveMode === "wake" ? 1 : 0 });
     if (tabGround) window.gsap.set(tabGround, { opacity: isBedMode ? 0 : 0.65 });
@@ -983,9 +1042,11 @@
     window.gsap.set(card, { scale: 0.88, y: 20, opacity: 0 });
     if (bubble) window.gsap.set(bubble, { scale: 0.72, y: 10, opacity: 0, transformOrigin: "50% 100%" });
     if (svg) window.gsap.set(svg, { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 });
-    if (charRoot) window.gsap.set(charRoot, { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, transformOrigin: "50% 75%" });
+    if (charRoot) window.gsap.set(charRoot, { x: 0, y: 0, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, opacity: 1, transformOrigin: "50% 75%" });
     if (headGroup) window.gsap.set(headGroup, { x: 0, y: 0, rotation: 0, transformOrigin: "50% 80%" });
     if (bodyGroup) window.gsap.set(bodyGroup, { x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1, transformOrigin: "50% 0%" });
+    if (footL) window.gsap.set(footL, { y: 0 });
+    if (footR) window.gsap.set(footR, { y: 0 });
     if (eyesOpen) window.gsap.set(eyesOpen, { opacity: effectiveMode === "wake" ? 0 : 1 });
     if (eyesHappy) window.gsap.set(eyesHappy, { opacity: 0 });
     if (eyesSleep) window.gsap.set(eyesSleep, { opacity: effectiveMode === "wake" ? 1 : 0 });
@@ -1006,24 +1067,24 @@
     });
     activePandaTl = tl;
 
-    // 1. Snappy Entrance + Speech Bubble Pop (text readable by ~0.24s)
+    // 1. Snappy Entrance + Speech Bubble Pop
     tl.to(loader, { opacity: 1, duration: 0.16, ease: "power2.out" }, 0)
-      .to(card, { scale: 1, y: 0, opacity: 1, duration: 0.28, ease: "back.out(1.7)" }, 0.02);
+      .to(card, { scale: 1, y: 0, opacity: 1, duration: 0.26, ease: "back.out(1.7)" }, 0.02);
 
     if (bubble) {
-      tl.to(bubble, { scale: 1, y: 0, opacity: 1, duration: 0.28, ease: "back.out(1.8)" }, 0.05);
+      tl.to(bubble, { scale: 1, y: 0, opacity: 1, duration: 0.26, ease: "back.out(1.8)" }, 0.05);
     }
 
     if (auraRing) {
       tl.fromTo(
         auraRing,
         { scale: 0.85, opacity: 0.25 },
-        { scale: 1.15, opacity: 0.78, duration: 0.65, yoyo: true, repeat: 2, ease: "sine.inOut" },
+        { scale: 1.15, opacity: 0.78, duration: 0.58, yoyo: true, repeat: 2, ease: "sine.inOut" },
         0.1
       );
     }
 
-    // 2. Mode-Specific Pixel Choreography (spans full ~1.5s readable hold)
+    // 2. Mode-Specific Pixel Choreography
     if (effectiveMode === "explore") {
       const satayArm = loader.querySelector("#panda-satay-arm, [data-panda-satay-arm]");
       const sparkles = loader.querySelectorAll(".satay-sparkle");
@@ -1034,33 +1095,32 @@
         tl.fromTo(
           steamBars,
           { y: 6, opacity: 0 },
-          { y: -12, opacity: 0.9, duration: 0.45, stagger: 0.08, yoyo: true, repeat: 3, ease: "sine.inOut" },
+          { y: -12, opacity: 0.9, duration: 0.42, stagger: 0.08, yoyo: true, repeat: 2, ease: "sine.inOut" },
           0.1
         );
       }
       if (satayArm) {
-        tl.to(satayArm, { y: 7, rotation: 10, duration: 0.18, ease: "power2.inOut" }, 0.14)
-          .to(satayArm, { y: -6, rotation: -6, duration: 0.24, ease: "back.out(1.8)" }, 0.32)
-          .to(satayArm, { y: -2, rotation: 3, duration: 0.18, yoyo: true, repeat: 5, ease: "sine.inOut" }, 0.56);
+        tl.to(satayArm, { y: 7, rotation: 10, duration: 0.16, ease: "power2.inOut" }, 0.12)
+          .to(satayArm, { y: -6, rotation: -6, duration: 0.22, ease: "back.out(1.8)" }, 0.28)
+          .to(satayArm, { y: -2, rotation: 3, duration: 0.16, yoyo: true, repeat: 4, ease: "sine.inOut" }, 0.5);
       }
       if (svg) {
-        tl.to(svg, { scaleY: 0.95, scaleX: 1.04, y: 2, duration: 0.14, ease: "power1.inOut" }, 0.36)
-          .to(svg, { scaleY: 1.03, scaleX: 0.98, y: -4, duration: 0.16, ease: "back.out(2)" }, 0.5)
-          .to(svg, { scaleY: 1, scaleX: 1, y: 0, duration: 0.18, ease: "power2.out" }, 0.66)
-          .to(svg, { scaleY: 0.96, scaleX: 1.03, y: 1.5, duration: 0.14, ease: "power1.inOut" }, 1.04)
-          .to(svg, { scaleY: 1.02, scaleX: 0.99, y: -3, duration: 0.16, ease: "back.out(1.8)" }, 1.18)
-          .to(svg, { scaleY: 1, scaleX: 1, y: 0, duration: 0.18, ease: "power2.out" }, 1.34);
+        tl.to(svg, { scaleY: 0.95, scaleX: 1.04, y: 2, duration: 0.14, ease: "power1.inOut" }, 0.34)
+          .to(svg, { scaleY: 1.03, scaleX: 0.98, y: -4, duration: 0.16, ease: "back.out(2)" }, 0.48)
+          .to(svg, { scaleY: 1, scaleX: 1, y: 0, duration: 0.18, ease: "power2.out" }, 0.64)
+          .to(svg, { scaleY: 0.96, scaleX: 1.03, y: 1.5, duration: 0.14, ease: "power1.inOut" }, 0.92)
+          .to(svg, { scaleY: 1, scaleX: 1, y: 0, duration: 0.18, ease: "power2.out" }, 1.08);
       }
       if (earL && earR) {
-        tl.to(earL, { rotation: -10, transformOrigin: "80% 80%", duration: 0.14, yoyo: true, repeat: 7 }, 0.38)
-          .to(earR, { rotation: 10, transformOrigin: "20% 80%", duration: 0.14, yoyo: true, repeat: 7 }, 0.38);
+        tl.to(earL, { rotation: -10, transformOrigin: "80% 80%", duration: 0.14, yoyo: true, repeat: 5 }, 0.36)
+          .to(earR, { rotation: 10, transformOrigin: "20% 80%", duration: 0.14, yoyo: true, repeat: 5 }, 0.36);
       }
       if (eyesOpen && eyesHappy) {
-        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.44)
-          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.44);
+        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.42)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.42);
       }
       if (mouthOpen && mouthClosed) {
-        [0.42, 0.64, 0.86, 1.08, 1.3, 1.5].forEach((t) => {
+        [0.4, 0.6, 0.82, 1.04].forEach((t) => {
           tl.to(mouthClosed, { opacity: 0, duration: 0.05 }, t)
             .to(mouthOpen, { opacity: 1, scaleY: 1.15, duration: 0.08 }, t)
             .to(mouthOpen, { opacity: 0, scaleY: 0.5, duration: 0.07 }, t + 0.09)
@@ -1068,41 +1128,194 @@
         });
       }
       if (sparkles.length) {
-        tl.to(sparkles, { scale: 1.2, opacity: 1, y: -10, duration: 0.32, stagger: 0.07, yoyo: true, repeat: 1, ease: "power2.out" }, 0.38)
-          .to(sparkles, { scale: 1.15, opacity: 0.95, y: -12, duration: 0.3, stagger: 0.07, ease: "power2.out" }, 1.12)
-          .to(sparkles, { opacity: 0, scale: 0.4, duration: 0.22, stagger: 0.06 }, 1.48);
+        tl.to(sparkles, { scale: 1.2, opacity: 1, y: -10, duration: 0.3, stagger: 0.07, yoyo: true, repeat: 1, ease: "power2.out" }, 0.36);
       }
     } else if (effectiveMode === "rooms") {
-      // TEAM ROOMS: Waving Team Banner + Mini Buddy Panda Hopping & High-Five Sparks!
-      const flag = loader.querySelector("#panda-rooms-flag");
-      const buddy = loader.querySelector("#panda-rooms-buddy");
+      // TEAM ROOMS: Door Swings Open Glowing Warmth -> Panda Walks/Hops Inside the Door!
+      const doorLeaf = loader.querySelector("#panda-room-door-leaf");
+      const interior = loader.querySelector("#panda-room-interior");
       const sparks = loader.querySelectorAll(".room-spark");
-      if (flag) window.gsap.set(flag, { rotation: -12, transformOrigin: "30% 85%" });
-      if (buddy) window.gsap.set(buddy, { y: 4, opacity: 0, scale: 0.85, transformOrigin: "50% 90%" });
+
+      if (charRoot) window.gsap.set(charRoot, { x: -4.2, y: 0, scale: 1, opacity: 1 });
+      if (doorLeaf) window.gsap.set(doorLeaf, { scaleX: 1, transformOrigin: "100% 50%" });
+      if (interior) window.gsap.set(interior, { opacity: 0.35 });
       window.gsap.set(sparks, { scale: 0.3, opacity: 0, transformOrigin: "50% 50%" });
 
-      if (flag) {
-        tl.to(flag, { rotation: 14, duration: 0.2, ease: "power2.inOut" }, 0.14)
-          .to(flag, { rotation: -12, duration: 0.2, yoyo: true, repeat: 6, ease: "sine.inOut" }, 0.34);
+      if (doorLeaf) {
+        tl.to(doorLeaf, { scaleX: 0.16, duration: 0.36, ease: "power2.out" }, 0.14);
       }
-      if (buddy) {
-        tl.to(buddy, { y: 0, opacity: 1, scale: 1, duration: 0.24, ease: "back.out(2)" }, 0.2)
-          .to(buddy, { y: -3.5, duration: 0.18, yoyo: true, repeat: 6, ease: "power1.out" }, 0.44);
+      if (interior) {
+        tl.to(interior, { opacity: 1, duration: 0.32, ease: "power1.out" }, 0.16);
       }
-      if (svg) {
-        tl.to(svg, { y: -3, duration: 0.2, yoyo: true, repeat: 5, ease: "sine.inOut" }, 0.32);
+      if (propRoomsPaw) {
+        tl.to(propRoomsPaw, { rotation: -22, y: -1.4, duration: 0.15, yoyo: true, repeat: 4, ease: "sine.inOut" }, 0.22);
+      }
+      if (footL && footR) {
+        tl.to(footL, { y: -1.6, duration: 0.13, yoyo: true, repeat: 5, ease: "steps(2)" }, 0.26)
+          .to(footR, { y: -1.6, duration: 0.13, yoyo: true, repeat: 5, ease: "steps(2)" }, 0.39);
+      }
+      if (charRoot) {
+        tl.to(charRoot, { x: 0.5, y: -1.4, scale: 0.96, duration: 0.28, ease: "power1.inOut" }, 0.28)
+          .to(charRoot, { x: 6.8, y: -0.5, scale: 0.86, duration: 0.38, ease: "power2.inOut" }, 0.56)
+          .to(charRoot, { x: 11.2, y: 0.4, scale: 0.72, opacity: 0.12, duration: 0.34, ease: "power2.in" }, 0.94);
       }
       if (earL && earR) {
-        tl.to(earL, { rotation: -12, transformOrigin: "80% 80%", duration: 0.16, yoyo: true, repeat: 5 }, 0.24)
-          .to(earR, { rotation: 12, transformOrigin: "20% 80%", duration: 0.16, yoyo: true, repeat: 5 }, 0.24);
+        tl.to(earL, { rotation: -12, transformOrigin: "80% 80%", duration: 0.14, yoyo: true, repeat: 4 }, 0.24)
+          .to(earR, { rotation: 12, transformOrigin: "20% 80%", duration: 0.14, yoyo: true, repeat: 4 }, 0.24);
       }
       if (eyesOpen && eyesHappy) {
-        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.48)
-          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.48);
+        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.45)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.45);
       }
       if (sparks.length) {
-        tl.to(sparks, { scale: 1.35, opacity: 1, y: -5, duration: 0.3, stagger: 0.08, yoyo: true, repeat: 2, ease: "back.out(2)" }, 0.45)
-          .to(sparks, { opacity: 0, scale: 0.5, duration: 0.22 }, 1.48);
+        tl.to(sparks, { scale: 1.35, opacity: 1, y: -4, duration: 0.28, stagger: 0.07, yoyo: true, repeat: 2, ease: "back.out(2)" }, 0.28);
+      }
+    } else if (effectiveMode === "friends") {
+      // FRIENDS: Twin Panda High-Five + Floating Pixel Heart
+      const paw = loader.querySelector("#panda-friends-paw");
+      const buddy = loader.querySelector("#panda-friends-buddy");
+      const heart = loader.querySelector("#panda-friends-heart");
+      if (paw) window.gsap.set(paw, { y: 2, rotation: 0, transformOrigin: "0% 100%" });
+      if (buddy) window.gsap.set(buddy, { x: 5, y: 2, opacity: 0 });
+      if (heart) window.gsap.set(heart, { y: 4, scale: 0.3, opacity: 0, transformOrigin: "50% 50%" });
+
+      if (charRoot) {
+        tl.to(charRoot, { x: 1.8, y: -1, duration: 0.28, ease: "power2.out" }, 0.18)
+          .to(charRoot, { x: 0.8, y: 0, duration: 0.28, ease: "sine.inOut" }, 0.72);
+      }
+      if (buddy) {
+        tl.to(buddy, { x: 0, y: 0, opacity: 1, duration: 0.3, ease: "back.out(1.8)" }, 0.16)
+          .to(buddy, { y: -2.5, duration: 0.18, yoyo: true, repeat: 3, ease: "power1.out" }, 0.48);
+      }
+      if (paw) {
+        tl.to(paw, { y: -2.2, rotation: -18, duration: 0.16, ease: "back.out(2)" }, 0.4)
+          .to(paw, { y: 0, rotation: 0, duration: 0.18, yoyo: true, repeat: 2 }, 0.58);
+      }
+      if (heart) {
+        tl.to(heart, { y: -2, scale: 1.25, opacity: 1, duration: 0.3, ease: "back.out(2.2)" }, 0.46)
+          .to(heart, { y: -5, scale: 1, duration: 0.3, yoyo: true, repeat: 1 }, 0.78);
+      }
+      if (eyesOpen && eyesHappy) {
+        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.46)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.46);
+      }
+    } else if (effectiveMode === "chat") {
+      // CHATROOM: Put on Headset -> Speech Bubbles Alternate -> Paper Airplane Sent!
+      const b1 = loader.querySelector("#panda-chat-bubble-1");
+      const b2 = loader.querySelector("#panda-chat-bubble-2");
+      const plane = loader.querySelector("#panda-chat-plane");
+      if (propChatHeadset) window.gsap.set(propChatHeadset, { y: -4, opacity: 0 });
+      if (b1) window.gsap.set(b1, { scale: 0.4, opacity: 0, transformOrigin: "0% 100%" });
+      if (b2) window.gsap.set(b2, { scale: 0.4, opacity: 0, transformOrigin: "100% 100%" });
+      if (plane) window.gsap.set(plane, { x: -4, y: 3, opacity: 0, rotation: -10 });
+
+      if (propChatHeadset) {
+        tl.to(propChatHeadset, { y: 0, opacity: 1, duration: 0.24, ease: "back.out(2)" }, 0.14);
+      }
+      if (b1) {
+        tl.to(b1, { scale: 1.05, opacity: 1, duration: 0.24, ease: "back.out(2)" }, 0.26)
+          .to(b1, { y: -1.5, duration: 0.22, yoyo: true, repeat: 2 }, 0.54);
+      }
+      if (b2) {
+        tl.to(b2, { scale: 1.05, opacity: 1, duration: 0.24, ease: "back.out(2)" }, 0.46)
+          .to(b2, { y: -1.5, duration: 0.22, yoyo: true, repeat: 2 }, 0.74);
+      }
+      if (plane) {
+        tl.to(plane, { x: 0, y: 0, opacity: 1, duration: 0.2, ease: "power2.out" }, 0.52)
+          .to(plane, { x: 9, y: -7, opacity: 0.2, rotation: -22, duration: 0.52, ease: "power2.in" }, 0.74);
+      }
+      if (headGroup) {
+        tl.to(headGroup, { rotation: 4, duration: 0.2, yoyo: true, repeat: 3, ease: "sine.inOut" }, 0.28);
+      }
+      if (eyesOpen && eyesHappy) {
+        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.56)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.56);
+      }
+    } else if (effectiveMode === "calendar") {
+      // CALENDAR: Calendar Page Flips -> Golden Date Star Stamps!
+      const board = loader.querySelector("#panda-cal-board");
+      const page = loader.querySelector("#panda-cal-page");
+      const calStar = loader.querySelector("#panda-cal-star");
+      if (board) window.gsap.set(board, { scale: 0.9, y: 2 });
+      if (page) window.gsap.set(page, { y: 0, opacity: 0.9, scaleY: 1, transformOrigin: "50% 0%" });
+      if (calStar) window.gsap.set(calStar, { scale: 0.2, opacity: 0, transformOrigin: "50% 50%" });
+
+      if (board) {
+        tl.to(board, { scale: 1, y: 0, duration: 0.26, ease: "back.out(1.8)" }, 0.16);
+      }
+      if (page) {
+        tl.to(page, { scaleY: 0.15, y: -4, opacity: 0, duration: 0.36, ease: "power2.in" }, 0.32);
+      }
+      if (calStar) {
+        tl.to(calStar, { scale: 1.45, opacity: 1, duration: 0.24, ease: "back.out(2.4)" }, 0.66)
+          .to(calStar, { scale: 1, duration: 0.2, ease: "power2.out" }, 0.9);
+      }
+      if (svg) {
+        tl.to(svg, { y: -2.2, duration: 0.22, yoyo: true, repeat: 3, ease: "sine.inOut" }, 0.24);
+      }
+      if (eyesOpen && eyesHappy) {
+        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.68)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.68);
+      }
+    } else if (effectiveMode === "opp-detail") {
+      // OPPORTUNITY DETAIL: Scroll Unfurls + Trophy Seal Rises!
+      const scroll = loader.querySelector("#panda-opp-scroll");
+      const trophy = loader.querySelector("#panda-opp-trophy");
+      if (scroll) window.gsap.set(scroll, { scaleY: 0.2, opacity: 0, transformOrigin: "50% 10%" });
+      if (trophy) window.gsap.set(trophy, { y: 6, scale: 0.4, opacity: 0, transformOrigin: "50% 50%" });
+
+      if (scroll) {
+        tl.to(scroll, { scaleY: 1, opacity: 1, duration: 0.38, ease: "back.out(1.6)" }, 0.18);
+      }
+      if (trophy) {
+        tl.to(trophy, { y: -1.5, scale: 1.2, opacity: 1, duration: 0.3, ease: "back.out(2.2)" }, 0.48)
+          .to(trophy, { y: 0, scale: 1, duration: 0.22, ease: "sine.inOut" }, 0.78);
+      }
+      if (earL && earR) {
+        tl.to(earL, { rotation: -10, transformOrigin: "80% 80%", duration: 0.16, yoyo: true, repeat: 3 }, 0.34)
+          .to(earR, { rotation: 10, transformOrigin: "20% 80%", duration: 0.16, yoyo: true, repeat: 3 }, 0.34);
+      }
+      if (eyesOpen && eyesHappy) {
+        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.56)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.56);
+      }
+    } else if (isProfileMode) {
+      // PROFILE / USER PROFILE: Cool Shades Slide On + Student ID Badge Pop + Verified Seal!
+      const cardProp = loader.querySelector("#panda-profile-card");
+      const seal = loader.querySelector("#panda-profile-seal");
+      if (propProfileGlasses) window.gsap.set(propProfileGlasses, { y: -5, opacity: 0 });
+      if (cardProp) window.gsap.set(cardProp, { x: 5, scale: 0.82, opacity: 0, transformOrigin: "50% 50%" });
+      if (seal) window.gsap.set(seal, { scale: 0.2, opacity: 0, transformOrigin: "50% 50%" });
+
+      if (propProfileGlasses) {
+        tl.to(propProfileGlasses, { y: 0, opacity: 1, duration: 0.28, ease: "back.out(2)" }, 0.16);
+      }
+      if (cardProp) {
+        tl.to(cardProp, { x: 0, scale: 1, opacity: 1, duration: 0.32, ease: "back.out(1.8)" }, 0.24);
+      }
+      if (seal) {
+        tl.to(seal, { scale: 1.4, opacity: 1, duration: 0.24, ease: "back.out(2.4)" }, 0.56)
+          .to(seal, { scale: 1, duration: 0.18, ease: "power2.out" }, 0.8);
+      }
+      if (headGroup) {
+        tl.to(headGroup, { rotation: -4, duration: 0.2, ease: "sine.inOut" }, 0.26)
+          .to(headGroup, { rotation: 0, duration: 0.25, ease: "power2.out" }, 0.65);
+      }
+    } else if (effectiveMode === "delete") {
+      // DELETE: Tidy Broom Sweeping + Sparkles Fade
+      const broom = loader.querySelector("#panda-delete-broom");
+      const delSparks = loader.querySelectorAll(".del-spark");
+      if (broom) window.gsap.set(broom, { rotation: -15, transformOrigin: "30% 25%" });
+      window.gsap.set(delSparks, { opacity: 0, scale: 0.5 });
+
+      if (broom) {
+        tl.to(broom, { rotation: 22, duration: 0.18, yoyo: true, repeat: 4, ease: "sine.inOut" }, 0.18);
+      }
+      if (delSparks.length) {
+        tl.to(delSparks, { opacity: 1, scale: 1.2, x: 4, y: -3, stagger: 0.08, duration: 0.28, yoyo: true, repeat: 1 }, 0.24);
+      }
+      if (svg) {
+        tl.to(svg, { y: -1.8, duration: 0.18, yoyo: true, repeat: 3, ease: "sine.inOut" }, 0.2);
       }
     } else if (effectiveMode === "match") {
       // SMART MATCH: Sweeping Magnifier + Radar Beam + Scanning Pupils -> Match Lock Star!
@@ -1114,31 +1327,29 @@
       if (star) window.gsap.set(star, { scale: 0.2, opacity: 0, transformOrigin: "50% 50%" });
 
       if (pupilL && pupilR) {
-        tl.to([pupilL, pupilR], { x: 1.2, duration: 0.2, ease: "steps(2)" }, 0.18)
-          .to([pupilL, pupilR], { x: -1.1, duration: 0.24, ease: "steps(2)" }, 0.42)
-          .to([pupilL, pupilR], { x: 1.0, duration: 0.22, ease: "steps(2)" }, 0.7)
-          .to([pupilL, pupilR], { x: 0.6, duration: 0.2, ease: "steps(2)" }, 0.98);
+        tl.to([pupilL, pupilR], { x: 1.2, duration: 0.18, ease: "steps(2)" }, 0.16)
+          .to([pupilL, pupilR], { x: -1.1, duration: 0.2, ease: "steps(2)" }, 0.36)
+          .to([pupilL, pupilR], { x: 1.0, duration: 0.2, ease: "steps(2)" }, 0.6);
       }
       if (lens) {
-        tl.to(lens, { x: 2, y: -2, rotation: 8, duration: 0.3, ease: "power2.inOut" }, 0.18)
-          .to(lens, { x: -2, y: 1, rotation: -6, duration: 0.3, ease: "power2.inOut" }, 0.5)
-          .to(lens, { x: 2, y: -1.5, rotation: 6, duration: 0.3, ease: "power2.inOut" }, 0.82)
-          .to(lens, { x: 1, y: -1, rotation: 4, duration: 0.24, ease: "back.out(1.8)" }, 1.16);
+        tl.to(lens, { x: 2, y: -2, rotation: 8, duration: 0.26, ease: "power2.inOut" }, 0.16)
+          .to(lens, { x: -2, y: 1, rotation: -6, duration: 0.26, ease: "power2.inOut" }, 0.44)
+          .to(lens, { x: 1.5, y: -1, rotation: 5, duration: 0.24, ease: "back.out(1.8)" }, 0.74);
       }
       if (beam) {
-        tl.to(beam, { opacity: 0.9, scaleX: 1.15, duration: 0.3, yoyo: true, repeat: 3, ease: "sine.inOut" }, 0.22);
+        tl.to(beam, { opacity: 0.9, scaleX: 1.15, duration: 0.26, yoyo: true, repeat: 3, ease: "sine.inOut" }, 0.2);
       }
       if (star) {
-        tl.to(star, { scale: 1.38, opacity: 1, duration: 0.28, ease: "back.out(2.4)" }, 0.92)
-          .to(star, { scale: 1.05, duration: 0.22, yoyo: true, repeat: 1, ease: "sine.inOut" }, 1.22);
+        tl.to(star, { scale: 1.38, opacity: 1, duration: 0.26, ease: "back.out(2.4)" }, 0.68)
+          .to(star, { scale: 1.05, duration: 0.2, yoyo: true, repeat: 1, ease: "sine.inOut" }, 0.94);
       }
       if (eyesOpen && eyesHappy) {
-        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.96)
-          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.96);
+        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.72)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.72);
       }
       if (earL && earR) {
-        tl.to(earL, { rotation: -8, transformOrigin: "80% 80%", duration: 0.16, yoyo: true, repeat: 3 }, 0.92)
-          .to(earR, { rotation: 8, transformOrigin: "20% 80%", duration: 0.16, yoyo: true, repeat: 3 }, 0.92);
+        tl.to(earL, { rotation: -8, transformOrigin: "80% 80%", duration: 0.16, yoyo: true, repeat: 3 }, 0.66)
+          .to(earR, { rotation: 8, transformOrigin: "20% 80%", duration: 0.16, yoyo: true, repeat: 3 }, 0.66);
       }
     } else if (effectiveMode === "save") {
       // SAVE: Hugging Golden Bookmark Star + Flipping Deadline Hourglass!
@@ -1153,31 +1364,29 @@
       if (sandBot) window.gsap.set(sandBot, { scaleY: 0.3, transformOrigin: "50% 100%" });
 
       if (star) {
-        tl.to(star, { y: -2, scale: 1.08, duration: 0.28, ease: "back.out(1.8)" }, 0.18)
-          .to(star, { y: 0, scale: 1, duration: 0.24, yoyo: true, repeat: 4, ease: "sine.inOut" }, 0.46);
+        tl.to(star, { y: -2, scale: 1.08, duration: 0.26, ease: "back.out(1.8)" }, 0.16)
+          .to(star, { y: 0, scale: 1, duration: 0.22, yoyo: true, repeat: 3, ease: "sine.inOut" }, 0.42);
       }
       if (hourglass) {
-        tl.to(hourglass, { rotation: 180, duration: 0.48, ease: "power2.inOut" }, 0.22)
-          .to(hourglass, { rotation: 360, duration: 0.48, ease: "power2.inOut" }, 0.95);
+        tl.to(hourglass, { rotation: 180, duration: 0.44, ease: "power2.inOut" }, 0.2)
+          .to(hourglass, { rotation: 360, duration: 0.44, ease: "power2.inOut" }, 0.74);
       }
       if (sandTop && sandBot) {
-        tl.to(sandTop, { scaleY: 0.15, duration: 0.4, ease: "power1.in" }, 0.25)
-          .to(sandBot, { scaleY: 1, duration: 0.42, ease: "power1.out" }, 0.25)
-          .to(sandTop, { scaleY: 1, duration: 0.08 }, 0.92)
-          .to(sandBot, { scaleY: 0.3, duration: 0.08 }, 0.92)
-          .to(sandTop, { scaleY: 0.15, duration: 0.4, ease: "power1.in" }, 1.04)
-          .to(sandBot, { scaleY: 1, duration: 0.42, ease: "power1.out" }, 1.04);
+        tl.to(sandTop, { scaleY: 0.15, duration: 0.36, ease: "power1.in" }, 0.22)
+          .to(sandBot, { scaleY: 1, duration: 0.38, ease: "power1.out" }, 0.22)
+          .to(sandTop, { scaleY: 1, duration: 0.08 }, 0.7)
+          .to(sandBot, { scaleY: 0.3, duration: 0.08 }, 0.7)
+          .to(sandTop, { scaleY: 0.15, duration: 0.36, ease: "power1.in" }, 0.8)
+          .to(sandBot, { scaleY: 1, duration: 0.38, ease: "power1.out" }, 0.8);
       }
       if (svg) {
-        tl.to(svg, { rotation: -3, duration: 0.24, ease: "sine.inOut" }, 0.25)
-          .to(svg, { rotation: 3, duration: 0.24, ease: "sine.inOut" }, 0.49)
-          .to(svg, { rotation: -2.5, duration: 0.24, ease: "sine.inOut" }, 0.73)
-          .to(svg, { rotation: 2.5, duration: 0.24, ease: "sine.inOut" }, 0.97)
-          .to(svg, { rotation: 0, duration: 0.24, ease: "power2.out" }, 1.25);
+        tl.to(svg, { rotation: -3, duration: 0.22, ease: "sine.inOut" }, 0.22)
+          .to(svg, { rotation: 3, duration: 0.22, ease: "sine.inOut" }, 0.44)
+          .to(svg, { rotation: 0, duration: 0.22, ease: "power2.out" }, 0.7);
       }
       if (eyesOpen && eyesHappy) {
-        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.48)
-          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.48);
+        tl.to(eyesOpen, { opacity: 0, duration: 0.08 }, 0.44)
+          .to(eyesHappy, { opacity: 1, duration: 0.08 }, 0.44);
       }
     } else if (effectiveMode === "sleep") {
       // DARK MODE: Panda Yawns -> Lies Down onto Pillow -> Pulls Blanket Up (Only Head Visible!) -> zzZZ!
@@ -1201,14 +1410,12 @@
       if (pupilL && pupilR) {
         tl.to([pupilL, pupilR], { y: 0.8, duration: 0.18, ease: "power1.inOut" }, 0.14);
       }
-      // Big sleepy yawn while sitting on bed
       if (mouthClosed && mouthOpen) {
         tl.to(mouthClosed, { opacity: 0, duration: 0.06 }, 0.14)
           .to(mouthOpen, { opacity: 1, scaleY: 1.35, duration: 0.18, ease: "power2.out" }, 0.14)
           .to(mouthOpen, { opacity: 0, scaleY: 0.5, duration: 0.14 }, 0.42)
           .to(mouthClosed, { opacity: 1, duration: 0.06 }, 0.44);
       }
-      // Head lowers gently onto pillow & tilts cozily; body tucks completely inside the blanket!
       if (charRoot) {
         tl.to(
           charRoot,
@@ -1230,7 +1437,6 @@
           0.32
         );
       }
-      // Eyes droop shut into deep sleep
       if (eyesOpen && eyesSleep) {
         tl.to(eyesOpen, { opacity: 0, duration: 0.12 }, 0.5)
           .to(eyesSleep, { opacity: 1, duration: 0.16 }, 0.52);
@@ -1239,7 +1445,6 @@
         tl.to(earL, { rotation: -6, transformOrigin: "80% 80%", duration: 0.35 }, 0.44)
           .to(earR, { rotation: 6, transformOrigin: "20% 80%", duration: 0.35 }, 0.44);
       }
-      // Dreamy staggered zzZZ floating upward beside Panda's head
       if (zChars.length) {
         tl.to(
           zChars,
@@ -1248,7 +1453,7 @@
         ).to(zChars, { y: -11, x: 4, opacity: 0.38, duration: 0.36, stagger: 0.08 }, 1.16);
       }
     } else if (effectiveMode === "wake") {
-      // LIGHT MODE: Starts Tucked In Bed (Only Head Visible!) -> Sun Rises -> Blanket Folds Down -> Panda Pops Up & Stretches!
+      // LIGHT MODE: Starts Tucked In Bed -> Sun Rises -> Blanket Folds Down -> Panda Pops Up & Stretches!
       const sun = loader.querySelector("#panda-wake-sun");
       const sparks = loader.querySelectorAll(".wake-spark");
       if (sun) window.gsap.set(sun, { y: 10, scale: 0.6, opacity: 0, rotation: -22, transformOrigin: "50% 50%" });
@@ -1259,11 +1464,9 @@
       if (wakePaws) window.gsap.set(wakePaws, { y: 3, opacity: 0 });
       window.gsap.set(sparks, { scale: 0.3, opacity: 0 });
 
-      // Morning sun rises above the bed
       if (sun) {
         tl.to(sun, { y: 0, scale: 1.12, opacity: 1, rotation: 24, duration: 0.56, ease: "back.out(1.7)" }, 0.12);
       }
-      // Blanket slides down + body emerges cleanly + panda sits upright out of bed!
       if (bedBlanket) {
         tl.to(bedBlanket, { y: 6.2, scaleY: 0.36, opacity: 0.94, duration: 0.38, ease: "power2.inOut" }, 0.24);
       }
@@ -1278,7 +1481,6 @@
         tl.to(charRoot, { x: 0.3, y: -2.8, rotation: 0, scaleY: 1.04, duration: 0.42, ease: "back.out(1.9)" }, 0.28)
           .to(charRoot, { x: 0, y: 0, scaleY: 1, duration: 0.24, ease: "bounce.out" }, 0.74);
       }
-      // Big morning stretch paws & yawn!
       if (wakePaws) {
         tl.to(wakePaws, { opacity: 1, y: -2, duration: 0.22, ease: "back.out(2)" }, 0.36)
           .to(wakePaws, { y: 0, opacity: 0.85, duration: 0.26, ease: "power2.out" }, 0.68);
@@ -1289,7 +1491,6 @@
           .to(mouthOpen, { opacity: 0, scaleY: 0.5, duration: 0.14 }, 0.58)
           .to(mouthClosed, { opacity: 1, duration: 0.06 }, 0.6);
       }
-      // Eyes pop open bright -> happy morning smile!
       if (eyesSleep && eyesOpen && eyesHappy) {
         tl.to(eyesSleep, { opacity: 0, duration: 0.1 }, 0.44)
           .to(eyesOpen, { opacity: 1, duration: 0.12 }, 0.46)
@@ -1308,7 +1509,7 @@
 
     // Shared happy blush & floating hearts burst
     if (blushL && blushR && effectiveMode !== "sleep") {
-      tl.to([blushL, blushR], { opacity: 1, scale: 1.25, duration: 0.28, yoyo: true, repeat: 2 }, 0.48);
+      tl.to([blushL, blushR], { opacity: 1, scale: 1.25, duration: 0.28, yoyo: true, repeat: 2 }, 0.42);
     }
     if (hearts.length && effectiveMode !== "sleep") {
       tl.to(
@@ -1317,21 +1518,21 @@
           y: -26,
           scale: 1.15,
           opacity: 1,
-          duration: 0.5,
-          stagger: 0.12,
+          duration: 0.45,
+          stagger: 0.1,
           ease: "back.out(2)"
         },
-        0.52
-      ).to(hearts, { y: -40, opacity: 0, duration: 0.3, stagger: 0.08 }, 1.28);
+        0.44
+      ).to(hearts, { y: -40, opacity: 0, duration: 0.26, stagger: 0.08 }, 1.05);
     }
 
-    // 3. Progress bar fill & ~1.5s readable hold before switching/navigating
-    const callbackTime = isBedMode ? 0.78 : Math.max(1.5, 0.18 + holdDelay);
+    // 3. Progress bar fill & readable hold before switching/navigating
+    const callbackTime = isBedMode ? 0.78 : Math.max(1.1, 0.16 + holdDelay);
     const exitTime = isBedMode ? 1.58 : callbackTime + 0.12;
     if (progressBar) {
       tl.to(
         progressBar,
-        { scaleX: 1, duration: Math.max(0.9, exitTime - 0.1), ease: "power2.inOut" },
+        { scaleX: 1, duration: Math.max(0.85, exitTime - 0.1), ease: "power2.inOut" },
         0.08
       );
     }
@@ -1344,8 +1545,8 @@
 
     // 4. Smooth exit (skipped when keepOpen is true for full page navigations)
     if (!keepOpen) {
-      tl.to(card, { scale: 0.94, y: -14, opacity: 0, duration: 0.24, ease: "power2.in" }, exitTime)
-        .to(loader, { opacity: 0, duration: 0.2, ease: "power2.in" }, exitTime + 0.02);
+      tl.to(card, { scale: 0.94, y: -14, opacity: 0, duration: 0.22, ease: "power2.in" }, exitTime)
+        .to(loader, { opacity: 0, duration: 0.18, ease: "power2.in" }, exitTime + 0.02);
     }
   }
 

@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SI INFO — Student Information & Collaboration Hub | by Claude Holic</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Mona+Sans:ital,wght@0,200..900;1,200..900&family=Yuyu&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/vendor/lenis/lenis.css" />
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css" />
@@ -35,7 +35,51 @@
         <!-- Multi-Part Articulated Pixel Art Panda SVG (Tabs + Bedroom Sleep/Wake) -->
         <svg id="panda-satay-svg" class="panda-pixel-svg" viewBox="-4 -3 44 35" width="214" height="170" shape-rendering="crispEdges">
           <!-- Soft Ground Shadow (Tabs) -->
-          <rect id="panda-tab-ground" x="4" y="27" width="28" height="2" fill="#1e1b4b" opacity="0.65"/>
+          <rect id="panda-tab-ground" x="2" y="27" width="33" height="2" fill="#1e1b4b" opacity="0.65"/>
+
+          <!-- MODE 2 BACK LAYER (Team Rooms Doorway Scene - Panda walks through open door!) -->
+          <g id="panda-prop-rooms" opacity="0">
+            <!-- Warm Floor Threshold Glow -->
+            <rect x="20" y="26" width="16" height="2" fill="#FDE047" opacity="0.28"/>
+            <!-- ROOM Plaque Sign -->
+            <rect x="25" y="2" width="10" height="3" fill="#312E81"/>
+            <rect x="26" y="3" width="8" height="1" fill="#A5B4FC"/>
+            <!-- Wooden Door Arch Frame -->
+            <rect x="23" y="5" width="14" height="22" fill="#4338CA"/>
+            <rect x="24" y="6" width="12" height="21" fill="#1E1B4B"/>
+            <!-- Glowing Warm Room Interior (visible as door opens) -->
+            <g id="panda-room-interior">
+              <rect x="25" y="7" width="10" height="19" fill="#FEF3C7"/>
+              <rect x="25" y="7" width="10" height="7" fill="#FDE68A"/>
+              <rect x="26" y="9" width="8" height="3" fill="#38BDF8" opacity="0.35"/>
+              <!-- Tiny Buddy Panda Welcoming Inside Room -->
+              <rect x="30" y="15" width="2" height="1" fill="#09090B"/>
+              <rect x="34" y="15" width="2" height="1" fill="#09090B"/>
+              <rect x="30" y="16" width="5" height="4" fill="#FFFFFF"/>
+              <rect x="31" y="17" width="1" height="1" fill="#09090B"/>
+              <rect x="33" y="17" width="1" height="1" fill="#09090B"/>
+              <rect x="32" y="18" width="1" height="1" fill="#F48FB1"/>
+              <rect x="30" y="20" width="5" height="4" fill="#09090B"/>
+              <rect x="31" y="21" width="3" height="2" fill="#FFFFFF"/>
+              <rect x="28" y="19" width="2" height="2" fill="#18181B"/>
+            </g>
+            <!-- Articulated Swinging Door Leaf -->
+            <g id="panda-room-door-leaf">
+              <rect x="25" y="7" width="10" height="19" fill="#6366F1"/>
+              <rect x="26" y="8" width="8" height="17" fill="#4F46E5"/>
+              <rect x="27" y="9" width="6" height="5" fill="#818CF8"/>
+              <rect x="28" y="10" width="4" height="3" fill="#E0E7FF"/>
+              <rect x="27" y="16" width="6" height="7" fill="#4338CA"/>
+              <rect x="26" y="16" width="1" height="2" fill="#FDE047"/>
+            </g>
+            <!-- Doorway Welcome Sparks -->
+            <g id="panda-rooms-sparks">
+              <rect class="room-spark" x="21" y="9" width="2" height="1" fill="#FDE047"/>
+              <rect class="room-spark" x="22" y="8" width="1" height="3" fill="#FDE047"/>
+              <rect class="room-spark" x="37" y="6" width="1" height="1" fill="#38BDF8"/>
+              <rect class="room-spark" x="19" y="14" width="1" height="1" fill="#F472B6"/>
+            </g>
+          </g>
 
           <!-- BEDROOM BACK LAYER (Headboard, Pillow, Mattress, Frame - behind Panda) -->
           <g id="panda-bed-back" opacity="0">
@@ -64,7 +108,7 @@
             <rect x="30" y="28" width="3" height="2" fill="#451A03"/>
           </g>
 
-          <!-- ARTICULATED PANDA CHARACTER ROOT (moves independently into/out of bed!) -->
+          <!-- ARTICULATED PANDA CHARACTER ROOT (moves independently into/out of bed or room door!) -->
           <g id="panda-char-root">
             <g id="panda-head-group">
             <!-- Ears (exact stepped pixel shape) -->
@@ -117,6 +161,26 @@
               <rect x="17" y="10" width="3" height="1" fill="#94A3B8"/>
             </g>
 
+            <!-- Pixel Chat Headset (Mode: chat) -->
+            <g id="panda-chat-headset" opacity="0">
+              <rect x="4" y="7" width="1" height="5" fill="#38BDF8"/>
+              <rect x="3" y="8" width="2" height="3" fill="#0284C7"/>
+              <rect x="24" y="7" width="1" height="5" fill="#38BDF8"/>
+              <rect x="24" y="8" width="2" height="3" fill="#0284C7"/>
+              <rect x="9" y="2" width="11" height="1" fill="#38BDF8"/>
+              <rect x="5" y="12" width="4" height="1" fill="#38BDF8"/>
+              <rect x="8" y="13" width="2" height="1" fill="#F472B6"/>
+            </g>
+
+            <!-- Pixel Cool Shades (Mode: profile) -->
+            <g id="panda-profile-glasses" opacity="0">
+              <rect x="7" y="8" width="6" height="3" fill="#1E1B4B"/>
+              <rect x="8" y="9" width="2" height="1" fill="#38BDF8"/>
+              <rect x="13" y="9" width="3" height="1" fill="#818CF8"/>
+              <rect x="16" y="8" width="6" height="3" fill="#1E1B4B"/>
+              <rect x="17" y="9" width="2" height="1" fill="#38BDF8"/>
+            </g>
+
             <!-- Pink Blush Cheeks -->
             <rect id="panda-blush-l" x="7" y="12" width="2" height="1" fill="#F48FB1"/>
             <rect id="panda-blush-r" x="20" y="12" width="2" height="1" fill="#F48FB1"/>
@@ -143,11 +207,11 @@
             <rect x="6" y="21" width="17" height="5" fill="#09090B"/>
             <rect x="9" y="18" width="11" height="6" fill="#FFFFFF"/>
             <rect x="8" y="20" width="13" height="4" fill="#FFFFFF"/>
-            <rect x="7" y="25" width="4" height="2" fill="#09090B"/>
-            <rect x="18" y="25" width="4" height="2" fill="#09090B"/>
+            <rect id="panda-foot-l" x="7" y="25" width="4" height="2" fill="#09090B"/>
+            <rect id="panda-foot-r" x="18" y="25" width="4" height="2" fill="#09090B"/>
             <rect x="11" y="25" width="7" height="1" fill="#09090B"/>
 
-            <!-- MODE 1 (Explore / Profile): Eating Satay -->
+            <!-- MODE 1 (Explore): Eating Satay -->
             <g id="panda-prop-satay">
               <rect x="24" y="23" width="6" height="3" fill="#CBD5E1"/>
               <rect x="25" y="22" width="4" height="1" fill="#B45309"/>
@@ -169,32 +233,10 @@
               </g>
             </g>
 
-            <!-- MODE 2 (Team Rooms): Team Banner + Mini Buddy Panda -->
-            <g id="panda-prop-rooms" opacity="0">
-              <g id="panda-rooms-flag">
-                <rect x="3" y="5" width="1" height="19" fill="#E2E8F0"/>
-                <rect x="4" y="5" width="6" height="4" fill="#6366F1"/>
-                <rect x="5" y="6" width="4" height="2" fill="#A5B4FC"/>
-                <rect x="4" y="9" width="4" height="1" fill="#818CF8"/>
-                <rect x="3" y="17" width="3" height="2" fill="#18181B"/>
-              </g>
-              <g id="panda-rooms-buddy">
-                <rect x="26" y="14" width="2" height="2" fill="#09090B"/>
-                <rect x="31" y="14" width="2" height="2" fill="#09090B"/>
-                <rect x="26" y="15" width="7" height="6" fill="#FFFFFF"/>
-                <rect x="25" y="16" width="1" height="4" fill="#09090B"/>
-                <rect x="33" y="16" width="1" height="4" fill="#09090B"/>
-                <rect x="27" y="17" width="2" height="2" fill="#09090B"/>
-                <rect x="30" y="17" width="2" height="2" fill="#09090B"/>
-                <rect x="29" y="19" width="1" height="1" fill="#F48FB1"/>
-                <rect x="26" y="21" width="7" height="5" fill="#09090B"/>
-                <rect x="28" y="22" width="3" height="3" fill="#FFFFFF"/>
-              </g>
-              <g id="panda-rooms-sparks">
-                <rect class="room-spark" x="23" y="11" width="2" height="1" fill="#38BDF8"/>
-                <rect class="room-spark" x="24" y="10" width="1" height="3" fill="#A5B4FC"/>
-                <rect class="room-spark" x="1" y="4" width="1" height="1" fill="#F472B6"/>
-              </g>
+            <!-- MODE 2B (Rooms Waving Paw on Panda Character) -->
+            <g id="panda-prop-rooms-paw" opacity="0">
+              <rect x="21" y="16" width="4" height="2" fill="#18181B"/>
+              <rect x="23" y="14" width="2" height="3" fill="#09090B"/>
             </g>
 
             <!-- MODE 3 (Smart Match): Magnifying Radar & Match Star -->
@@ -240,6 +282,131 @@
                 <rect x="26" y="20" width="4" height="3" fill="#C7D2FE" opacity="0.85"/>
                 <rect id="hg-sand-top" x="27" y="16" width="2" height="1" fill="#FBBF24"/>
                 <rect id="hg-sand-bot" x="27" y="21" width="2" height="2" fill="#F59E0B"/>
+              </g>
+            </g>
+
+            <!-- MODE 7 (Chat): Animated Pixel Speech Bubbles + Paper Airplane -->
+            <g id="panda-prop-chat" opacity="0">
+              <g id="panda-chat-bubble-1">
+                <rect x="25" y="5" width="9" height="6" fill="#38BDF8"/>
+                <rect x="26" y="6" width="7" height="4" fill="#E0F2FE"/>
+                <rect x="25" y="11" width="2" height="1" fill="#38BDF8"/>
+                <rect x="27" y="8" width="1" height="1" fill="#0284C7"/>
+                <rect x="29" y="8" width="1" height="1" fill="#0284C7"/>
+                <rect x="31" y="8" width="1" height="1" fill="#0284C7"/>
+              </g>
+              <g id="panda-chat-bubble-2">
+                <rect x="26" y="13" width="8" height="5" fill="#F472B6"/>
+                <rect x="27" y="14" width="6" height="3" fill="#FCE7F3"/>
+                <rect x="29" y="15" width="2" height="1" fill="#DB2777"/>
+              </g>
+              <g id="panda-chat-plane">
+                <rect x="24" y="20" width="6" height="1" fill="#FDE047"/>
+                <rect x="25" y="19" width="4" height="1" fill="#FEF08A"/>
+                <rect x="27" y="21" width="3" height="1" fill="#F59E0B"/>
+              </g>
+            </g>
+
+            <!-- MODE 8 (Friends): Friend Panda High-Five + Connection Heart -->
+            <g id="panda-prop-friends" opacity="0">
+              <g id="panda-friends-paw">
+                <rect x="22" y="15" width="3" height="2" fill="#18181B"/>
+              </g>
+              <g id="panda-friends-buddy">
+                <rect x="27" y="11" width="2" height="2" fill="#09090B"/>
+                <rect x="33" y="11" width="2" height="2" fill="#09090B"/>
+                <rect x="27" y="12" width="8" height="7" fill="#FFFFFF"/>
+                <rect x="26" y="13" width="1" height="5" fill="#09090B"/>
+                <rect x="35" y="13" width="1" height="5" fill="#09090B"/>
+                <rect x="28" y="14" width="2" height="2" fill="#09090B"/>
+                <rect x="32" y="14" width="2" height="2" fill="#09090B"/>
+                <rect x="30" y="17" width="2" height="1" fill="#F48FB1"/>
+                <rect x="27" y="19" width="8" height="6" fill="#09090B"/>
+                <rect x="29" y="20" width="4" height="4" fill="#FFFFFF"/>
+                <rect x="25" y="16" width="2" height="2" fill="#18181B"/>
+              </g>
+              <g id="panda-friends-heart">
+                <rect x="24" y="6" width="2" height="2" fill="#F472B6"/>
+                <rect x="27" y="6" width="2" height="2" fill="#F472B6"/>
+                <rect x="24" y="8" width="5" height="1" fill="#EC4899"/>
+                <rect x="25" y="9" width="3" height="1" fill="#F472B6"/>
+                <rect x="26" y="10" width="1" height="1" fill="#FB7185"/>
+              </g>
+            </g>
+
+            <!-- MODE 9 (Calendar): Pixel Desk Calendar & Date Star Stamp -->
+            <g id="panda-prop-calendar" opacity="0">
+              <g id="panda-cal-board">
+                <rect x="24" y="10" width="10" height="13" fill="#E0E7FF"/>
+                <rect x="24" y="10" width="10" height="3" fill="#4F46E5"/>
+                <rect x="26" y="9" width="1" height="2" fill="#FDE047"/>
+                <rect x="31" y="9" width="1" height="2" fill="#FDE047"/>
+                <rect x="25" y="14" width="2" height="2" fill="#94A3B8"/>
+                <rect x="28" y="14" width="2" height="2" fill="#94A3B8"/>
+                <rect x="31" y="14" width="2" height="2" fill="#94A3B8"/>
+                <rect x="25" y="17" width="2" height="2" fill="#94A3B8"/>
+                <rect x="28" y="17" width="2" height="2" fill="#38BDF8"/>
+                <rect x="31" y="17" width="2" height="2" fill="#94A3B8"/>
+                <rect x="25" y="20" width="2" height="2" fill="#94A3B8"/>
+              </g>
+              <g id="panda-cal-page">
+                <rect x="24" y="13" width="10" height="9" fill="#FFFFFF" opacity="0.88"/>
+                <rect x="26" y="15" width="6" height="1" fill="#6366F1"/>
+                <rect x="26" y="17" width="4" height="1" fill="#A5B4FC"/>
+              </g>
+              <g id="panda-cal-star">
+                <rect x="28" y="17" width="3" height="3" fill="#FBBF24"/>
+                <rect x="29" y="16" width="1" height="5" fill="#FDE047"/>
+                <rect x="27" y="18" width="5" height="1" fill="#FDE047"/>
+              </g>
+            </g>
+
+            <!-- MODE 10 (Opp Detail): Info Scroll + Trophy Seal -->
+            <g id="panda-prop-opp-detail" opacity="0">
+              <g id="panda-opp-scroll">
+                <rect x="24" y="12" width="10" height="12" fill="#EEF2FF"/>
+                <rect x="23" y="11" width="12" height="2" fill="#6366F1"/>
+                <rect x="23" y="23" width="12" height="2" fill="#4F46E5"/>
+                <rect x="26" y="15" width="6" height="1" fill="#4F46E5"/>
+                <rect x="26" y="17" width="5" height="1" fill="#818CF8"/>
+                <rect x="26" y="19" width="6" height="1" fill="#38BDF8"/>
+              </g>
+              <g id="panda-opp-trophy">
+                <rect x="27" y="6" width="5" height="4" fill="#FBBF24"/>
+                <rect x="28" y="7" width="3" height="2" fill="#FEF08A"/>
+                <rect x="29" y="10" width="1" height="2" fill="#D97706"/>
+                <rect x="27" y="11" width="5" height="1" fill="#F59E0B"/>
+              </g>
+            </g>
+
+            <!-- MODE 11 (Profile / View Profile): Student ID Card Badge -->
+            <g id="panda-prop-profile" opacity="0">
+              <g id="panda-profile-card">
+                <rect x="24" y="12" width="11" height="11" fill="#1E1B4B"/>
+                <rect x="25" y="13" width="9" height="9" fill="#E0E7FF"/>
+                <rect x="26" y="14" width="3" height="3" fill="#4F46E5"/>
+                <rect x="30" y="14" width="3" height="1" fill="#312E81"/>
+                <rect x="30" y="16" width="3" height="1" fill="#6366F1"/>
+                <rect x="26" y="19" width="7" height="1" fill="#38BDF8"/>
+              </g>
+              <g id="panda-profile-seal">
+                <rect x="32" y="10" width="3" height="3" fill="#10B981"/>
+                <rect x="33" y="11" width="1" height="1" fill="#FFFFFF"/>
+              </g>
+            </g>
+
+            <!-- MODE 12 (Delete): Clean-up Pixel Broom + Dust Sparkles -->
+            <g id="panda-prop-delete" opacity="0">
+              <g id="panda-delete-broom">
+                <rect x="23" y="17" width="2" height="2" fill="#18181B"/>
+                <rect x="25" y="9" width="1" height="12" fill="#B45309"/>
+                <rect x="24" y="21" width="4" height="4" fill="#FBBF24"/>
+                <rect x="23" y="23" width="6" height="2" fill="#F59E0B"/>
+              </g>
+              <g id="panda-delete-sparks">
+                <rect class="del-spark" x="29" y="17" width="2" height="1" fill="#A5B4FC"/>
+                <rect class="del-spark" x="31" y="20" width="1" height="1" fill="#F472B6"/>
+                <rect class="del-spark" x="28" y="22" width="2" height="1" fill="#38BDF8"/>
               </g>
             </g>
 
@@ -1131,18 +1298,33 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- MODAL 2: ONBOARDING DATA AKADEMIK KAMPUS                  -->
+  <!-- MODAL 2: ONBOARDING DATA AKADEMIK KAMPUS (MANUAL PROFILE) -->
   <!-- ========================================================= -->
-  <div id="modal-onboarding" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true">
+  <div id="modal-onboarding" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="onboarding-modal-title">
     <div class="modal-card modal-md">
       <div class="modal-brand-top">
         <span class="modal-brand-word">SI INFO</span>
-        <span class="creator-badge creator-badge-sm">Identitas Akademik</span>
+        <span class="creator-badge creator-badge-sm">Atur Profil Manual</span>
       </div>
-      <h3 class="modal-title">Lengkapi Profil Mahasiswa</h3>
-      <p class="modal-subtitle">Data ini ditampilkan saat kamu membuka Team Room atau mencocokkan rekan tim.</p>
+      <h3 id="onboarding-modal-title" class="modal-title">Lengkapi &amp; Sesuaikan Profil Mahasiswa</h3>
+      <p class="modal-subtitle">Sesuaikan foto, identitas akademik, keahlian, dan gaya profil sesuai keinginanmu.</p>
 
       <form id="form-onboarding" class="modal-form">
+        <div class="profile-form-avatar-row">
+          <div id="ob-avatar-preview" class="profile-avatar-btn profile-avatar-circle" style="cursor:default;">
+            <span id="ob-avatar-initials">MH</span>
+          </div>
+          <div class="profile-form-avatar-controls">
+            <p class="benefits-label" style="margin-bottom:0.2rem;">Foto Profil &amp; Posisi Bingkai</p>
+            <div class="profile-photo-actions" style="margin-top:0.25rem;">
+              <button type="button" id="ob-btn-pick-photo" class="btn-inline-add">Pilih &amp; Adjust Foto</button>
+              <button type="button" id="ob-btn-adjust-photo" class="btn-inline-add hidden">Sesuaikan Posisi</button>
+              <button type="button" id="ob-btn-remove-photo" class="profile-photo-remove-btn hidden">Hapus Foto</button>
+            </div>
+            <input type="file" id="ob-photo-file-input" accept="image/*" class="hidden" />
+          </div>
+        </div>
+
         <div class="form-row-2">
           <label class="form-label">
             <span>Nama Lengkap</span>
@@ -1159,7 +1341,7 @@
             <span>Fakultas / Jurusan</span>
             <input type="text" id="ob-major" required placeholder="Contoh: Ilmu Komputer" />
           </label>
-          <label class="form-label">
+          <div class="form-label">
             <span>Angkatan</span>
             <select id="ob-batch">
               <option value="2026">2026</option>
@@ -1167,9 +1349,18 @@
               <option value="2024" selected>2024</option>
               <option value="2023">2023</option>
               <option value="2022">2022</option>
+              <option value="2021">2021</option>
+              <option value="2020">2020</option>
+              <option value="custom">Kustom...</option>
             </select>
-          </label>
+            <input type="text" id="ob-batch-custom" class="hidden" maxlength="20" placeholder="Masukkan tahun angkatan" />
+          </div>
         </div>
+
+        <label class="form-label">
+          <span>Bio / Tentang Saya (Opsional)</span>
+          <textarea id="ob-bio" rows="2" maxlength="400" placeholder="Ceritakan singkat minat kolaborasi, pengalaman proyek, atau target lombamu..."></textarea>
+        </label>
 
         <div class="form-label">
           <span>Minat Kategori Utama</span>
@@ -1180,10 +1371,46 @@
           </div>
         </div>
 
-        <label class="form-label">
-          <span>Keahlian / Role Tim (pisahkan dengan koma)</span>
-          <input type="text" id="ob-skills" required value="UI/UX Design, Frontend React, Pitching" placeholder="UI/UX Design, Data Science, Business Analyst" />
-        </label>
+        <div class="form-label">
+          <span>Keahlian / Role Tim (Tambah atau hapus manual)</span>
+          <div id="ob-skills-chips" class="skills-wrap"></div>
+          <div class="inline-input-row">
+            <input type="text" id="ob-skill-adder" placeholder="Ketik keahlian lalu klik Tambah (mis. UI/UX, Backend)" />
+            <button type="button" id="ob-skill-add-btn" class="btn-inline-add" style="min-height:38px;">Tambah</button>
+          </div>
+          <input type="hidden" id="ob-skills" value="UI/UX Design, Frontend React, Pitching" />
+        </div>
+
+        <div class="form-row-2">
+          <label class="form-label">
+            <span>Gaya Aksen Kartu Profil</span>
+            <select id="ob-accent">
+              <option value="indigo">Celestial Indigo</option>
+              <option value="violet">Royal Violet</option>
+              <option value="sky">Ocean Sky</option>
+              <option value="emerald">Emerald Mint</option>
+              <option value="rose">Sunset Rose</option>
+            </select>
+          </label>
+          <label class="form-label">
+            <span>Bentuk Bingkai Foto</span>
+            <select id="ob-frame">
+              <option value="circle">Lingkaran (Klasik)</option>
+              <option value="rounded">Kotak Membulat (Modern)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row-2">
+          <label class="form-label">
+            <span>LinkedIn / Portfolio URL (Opsional)</span>
+            <input type="url" id="ob-linkedin" placeholder="https://linkedin.com/in/username" />
+          </label>
+          <label class="form-label">
+            <span>GitHub URL (Opsional)</span>
+            <input type="url" id="ob-github" placeholder="https://github.com/username" />
+          </label>
+        </div>
 
         <label class="form-label">
           <span>Pencapaian / Achievement Awal (opsional, pisahkan koma)</span>
@@ -1192,6 +1419,183 @@
 
         <button type="submit" class="btn-primary-indigo btn-full">Simpan &amp; Masuk ke SI INFO</button>
       </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2B: EDIT PROFIL MANUAL LENGKAP                      -->
+  <!-- ========================================================= -->
+  <div id="modal-edit-profile" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="edit-profile-modal-title">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="modal-edit-profile" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">EDIT PROFIL</span>
+        <span class="creator-badge creator-badge-sm">Kustomisasi Manual</span>
+      </div>
+      <h3 id="edit-profile-modal-title" class="modal-title">Sesuaikan Profil Mahasiswa</h3>
+      <p class="modal-subtitle">Ubah foto, posisi bingkai, identitas kampus, bio, keahlian, tautan, dan gaya tampilan profilmu kapan saja.</p>
+
+      <form id="form-edit-profile" class="modal-form">
+        <div class="profile-form-avatar-row">
+          <div id="ep-avatar-preview" class="profile-avatar-btn profile-avatar-circle" style="cursor:default;">
+            <span id="ep-avatar-initials">MH</span>
+          </div>
+          <div class="profile-form-avatar-controls">
+            <p class="benefits-label" style="margin-bottom:0.2rem;">Foto Profil</p>
+            <div class="profile-photo-actions" style="margin-top:0.25rem;">
+              <button type="button" id="ep-btn-pick-photo" class="btn-inline-add">Unggah Foto Baru</button>
+              <button type="button" id="ep-btn-adjust-photo" class="btn-inline-add hidden">Sesuaikan Foto</button>
+              <button type="button" id="ep-btn-remove-photo" class="profile-photo-remove-btn hidden">Hapus</button>
+            </div>
+            <input type="file" id="ep-photo-file-input" accept="image/*" class="hidden" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <label class="form-label">
+            <span>Nama Lengkap</span>
+            <input type="text" id="ep-name" required placeholder="Nama lengkapmu" />
+          </label>
+          <label class="form-label">
+            <span>Universitas / Kampus</span>
+            <input type="text" id="ep-univ" required placeholder="Contoh: Universitas Indonesia" />
+          </label>
+        </div>
+
+        <div class="form-row-2">
+          <label class="form-label">
+            <span>Fakultas / Jurusan</span>
+            <input type="text" id="ep-major" required placeholder="Contoh: Sistem Informasi" />
+          </label>
+          <div class="form-label">
+            <span>Angkatan</span>
+            <select id="ep-batch">
+              <option value="2026">2026</option>
+              <option value="2025">2025</option>
+              <option value="2024">2024</option>
+              <option value="2023">2023</option>
+              <option value="2022">2022</option>
+              <option value="2021">2021</option>
+              <option value="2020">2020</option>
+              <option value="custom">Kustom...</option>
+            </select>
+            <input type="text" id="ep-batch-custom" class="hidden" maxlength="20" placeholder="Masukkan tahun angkatan" />
+          </div>
+        </div>
+
+        <label class="form-label">
+          <span>Bio / Tentang Saya</span>
+          <textarea id="ep-bio" rows="3" maxlength="400" placeholder="Tulis bio singkat, minat riset, atau peran tim favoritmu..."></textarea>
+        </label>
+
+        <div class="form-label">
+          <span>Keahlian &amp; Role Tim</span>
+          <div id="ep-skills-chips" class="skills-wrap"></div>
+          <div class="inline-input-row">
+            <input type="text" id="ep-skill-adder" placeholder="Tambah keahlian baru (mis. UI/UX, Python, Pitching)" />
+            <button type="button" id="ep-skill-add-btn" class="btn-inline-add" style="min-height:38px;">Tambah</button>
+          </div>
+          <div class="checkbox-pills" style="margin-top:0.35rem;">
+            <button type="button" class="pill-pick-btn" data-ep-suggest-skill="UI/UX Design">+ UI/UX Design</button>
+            <button type="button" class="pill-pick-btn" data-ep-suggest-skill="Frontend React">+ Frontend React</button>
+            <button type="button" class="pill-pick-btn" data-ep-suggest-skill="Backend API">+ Backend API</button>
+            <button type="button" class="pill-pick-btn" data-ep-suggest-skill="Data Science">+ Data Science</button>
+            <button type="button" class="pill-pick-btn" data-ep-suggest-skill="Business Case">+ Business Case</button>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <label class="form-label">
+            <span>Gaya Aksen Kartu Profil</span>
+            <select id="ep-accent">
+              <option value="indigo">Celestial Indigo</option>
+              <option value="violet">Royal Violet</option>
+              <option value="sky">Ocean Sky</option>
+              <option value="emerald">Emerald Mint</option>
+              <option value="rose">Sunset Rose</option>
+            </select>
+          </label>
+          <label class="form-label">
+            <span>Bentuk Bingkai Foto</span>
+            <select id="ep-frame">
+              <option value="circle">Lingkaran (Klasik)</option>
+              <option value="rounded">Kotak Membulat (Modern)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row-2">
+          <label class="form-label">
+            <span>LinkedIn URL</span>
+            <input type="url" id="ep-linkedin" placeholder="https://linkedin.com/in/username" />
+          </label>
+          <label class="form-label">
+            <span>GitHub URL</span>
+            <input type="url" id="ep-github" placeholder="https://github.com/username" />
+          </label>
+        </div>
+
+        <label class="form-label">
+          <span>Website / Portfolio URL</span>
+          <input type="url" id="ep-portfolio" placeholder="https://portfoliomu.com" />
+        </label>
+
+        <button type="submit" class="btn-primary-indigo btn-full">Simpan Perubahan Profil</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2C: MANUAL PHOTO / AVATAR ADJUSTER STUDIO           -->
+  <!-- ========================================================= -->
+  <div id="modal-avatar-adjust" class="modal-backdrop hidden" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="avatar-adjust-title">
+    <div class="modal-card modal-sm">
+      <button type="button" class="modal-close" data-close-modal="modal-avatar-adjust" aria-label="Tutup">&times;</button>
+      <div class="modal-brand-top">
+        <span class="modal-brand-word">ADJUST FOTO</span>
+        <span class="creator-badge creator-badge-sm">Presisi Manual</span>
+      </div>
+      <h3 id="avatar-adjust-title" class="modal-title">Sesuaikan Foto Profil</h3>
+      <p class="modal-subtitle">Geser foto secara manual, atur zoom, dan rotasi agar komposisi pas di bingkai profil.</p>
+
+      <div class="avatar-adjust-workspace">
+        <div id="avatar-adjust-stage" class="avatar-adjust-stage" title="Seret foto untuk menggeser posisi">
+          <canvas id="avatar-adjust-canvas" width="280" height="280"></canvas>
+          <div id="avatar-adjust-guide" class="avatar-adjust-guide is-circle" aria-hidden="true"></div>
+        </div>
+        <p class="avatar-adjust-hint">Seret area foto dengan mouse atau sentuh untuk menggeser posisi.</p>
+      </div>
+
+      <div class="avatar-adjust-controls">
+        <div class="adjust-slider-row">
+          <div class="adjust-slider-head">
+            <span>Perbesaran (Zoom)</span>
+            <span id="adjust-zoom-val" class="tabular-num">1.00x</span>
+          </div>
+          <div class="adjust-slider-line">
+            <button type="button" id="adjust-zoom-out" class="btn-inline-add" aria-label="Perkecil">-</button>
+            <input type="range" id="adjust-zoom-range" min="1" max="3" step="0.02" value="1" />
+            <button type="button" id="adjust-zoom-in" class="btn-inline-add" aria-label="Perbesar">+</button>
+          </div>
+        </div>
+
+        <div class="adjust-slider-row">
+          <div class="adjust-slider-head">
+            <span>Rotasi Sudut</span>
+            <span id="adjust-rot-val" class="tabular-num">0°</span>
+          </div>
+          <div class="adjust-slider-line">
+            <button type="button" id="adjust-rot-left" class="btn-inline-add">-90°</button>
+            <input type="range" id="adjust-rot-range" min="-45" max="45" step="1" value="0" />
+            <button type="button" id="adjust-rot-right" class="btn-inline-add">+90°</button>
+          </div>
+        </div>
+
+        <div class="adjust-bottom-actions">
+          <button type="button" id="adjust-reset-btn" class="btn-save-card">Reset</button>
+          <button type="button" id="adjust-apply-btn" class="btn-primary-indigo" style="flex:1;">Terapkan Foto</button>
+        </div>
+      </div>
     </div>
   </div>
 

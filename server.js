@@ -988,9 +988,28 @@ function getActorEmail(req) {
 
 function sanitizePhotoUrl(raw) {
   const str = typeof raw === 'string' ? raw.trim() : '';
-  return str.startsWith('data:image/') || str.startsWith('https://') || str.startsWith('http://')
+  return str.startsWith('data:image/') || str.startsWith('https://') || str.startsWith('http://') || str.startsWith('/media/')
     ? str
     : '';
+}
+
+function sanitizeProfileLinks(rawLinks) {
+  const obj = rawLinks && typeof rawLinks === 'object' ? rawLinks : {};
+  return {
+    github: sanitizeExternalUrl(obj.github || ''),
+    linkedin: sanitizeExternalUrl(obj.linkedin || ''),
+    portfolio: sanitizeExternalUrl(obj.portfolio || '')
+  };
+}
+
+function sanitizeAvatarAccent(raw) {
+  const val = String(raw || '').trim().toLowerCase();
+  return ['indigo', 'violet', 'sky', 'emerald', 'rose'].includes(val) ? val : 'indigo';
+}
+
+function sanitizeAvatarFrame(raw) {
+  const val = String(raw || '').trim().toLowerCase();
+  return val === 'rounded' ? 'rounded' : 'circle';
 }
 
 function sanitizeExternalUrl(raw) {
@@ -1348,6 +1367,195 @@ app.post('/api/auth/login', (req, res) => {
   });
 });
 
+function escapeServerHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+app.get('/api/auth/sso/login', (req, res) => {
+  const quickEmail = String(req.query.email || '').toLowerCase().trim();
+  if (quickEmail && store.usersByEmail[quickEmail]) {
+    setSessionCookie(res, quickEmail);
+    return res.redirect('/?sso=1');
+  }
+  const sampleUsers = Object.values(store.usersByEmail || {})
+    .slice(0, 6)
+    .map((u) => ({
+      email: String(u.email || '').toLowerCase().trim(),
+      name: String(u.name || 'Mahasiswa').trim(),
+      univ: String(u.univ || 'Universitas Indonesia').trim(),
+      major: String(u.major || 'Mahasiswa').trim()
+    }));
+
+  const cardsHtml = sampleUsers
+    .map(
+      (u) => `
+        <form method="POST" action="/api/auth/sso/complete" style="margin:0;">
+          <input type="hidden" name="email" value="${escapeServerHtml(u.email)}" />
+          <input type="hidden" name="mode" value="existing" />
+          <button type="submit" class="sso-account-btn">
+            <div class="sso-avatar">${escapeServerHtml(getInitials(u.name))}</div>
+            <div class="sso-acc-meta">
+              <strong>${escapeServerHtml(u.name)}</strong>
+              <span>${escapeServerHtml(u.univ)} &bull; ${escapeServerHtml(u.major)}</span>
+              <small>${escapeServerHtml(u.email)}</small>
+            </div>
+            <span class="sso-go-text">Masuk</span>
+          </button>
+        </form>
+      `
+    )
+    .join('');
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(`<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Masuk SSO UI — SI INFO</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(155deg, #070b24 0%, #12164a 45%, #221659 80%, #35165a 100%);
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .sso-card {
+      width: 100%;
+      max-width: 520px;
+      background: rgba(15, 23, 56, 0.9);
+      border: 1px solid rgba(199, 210, 254, 0.22);
+      border-radius: 22px;
+      padding: 1.75rem;
+      box-shadow: 0 28px 72px rgba(3, 6, 22, 0.72);
+    }
+    .sso-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+    .sso-brand { display: flex; align-items: center; gap: 0.55rem; font-weight: 800; font-size: 1rem; }
+    .sso-back { color: #c7d2fe; text-decoration: none; font-size: 0.82rem; font-weight: 700; padding: 0.4rem 0.8rem; border-radius: 10px; border: 1px solid rgba(199,210,254,0.22); background: rgba(255,255,255,0.06); }
+    .sso-back:hover { background: rgba(255,255,255,0.14); color: #fff; }
+    h1 { font-size: 1.32rem; font-weight: 800; margin-bottom: 0.35rem; }
+    p.sub { font-size: 0.86rem; color: #94a3b8; line-height: 1.5; margin-bottom: 1.15rem; }
+    .sso-section-title { font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #a5b4fc; margin-bottom: 0.55rem; }
+    .sso-accounts { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.25rem; max-height: 250px; overflow-y: auto; }
+    .sso-account-btn {
+      width: 100%; display: flex; align-items: center; gap: 0.75rem; text-align: left;
+      padding: 0.7rem 0.9rem; border-radius: 12px; cursor: pointer;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(199,210,254,0.16); color: #f8fafc;
+      transition: all 0.16s ease;
+    }
+    .sso-account-btn:hover { background: rgba(99,102,241,0.22); border-color: #818cf8; }
+    .sso-avatar {
+      width: 38px; height: 38px; border-radius: 999px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.82rem;
+      background: linear-gradient(135deg, #4f46e5, #9333ea); color: #fff;
+    }
+    .sso-acc-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.08rem; }
+    .sso-acc-meta strong { font-size: 0.88rem; }
+    .sso-acc-meta span, .sso-acc-meta small { font-size: 0.74rem; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sso-go-text { font-size: 0.78rem; font-weight: 700; color: #c7d2fe; padding: 0.35rem 0.75rem; border-radius: 9px; background: rgba(99,102,241,0.24); }
+    .sso-divider { border-top: 1px solid rgba(199,210,254,0.16); padding-top: 1.15rem; margin-top: 0.25rem; }
+    .sso-form { display: flex; flex-direction: column; gap: 0.75rem; }
+    label { display: flex; flex-direction: column; gap: 0.32rem; font-size: 0.78rem; font-weight: 700; color: #cbd5e1; }
+    input { padding: 0.65rem 0.85rem; border-radius: 10px; border: 1px solid rgba(199,210,254,0.24); background: rgba(7,11,32,0.75); color: #f8fafc; font-size: 0.86rem; }
+    input:focus { outline: none; border-color: #818cf8; box-shadow: 0 0 0 3px rgba(99,102,241,0.24); }
+    .sso-submit {
+      padding: 0.75rem 1.2rem; border-radius: 12px; border: none; cursor: pointer;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; font-weight: 700; font-size: 0.88rem;
+    }
+    .sso-submit:hover { filter: brightness(1.08); }
+  </style>
+</head>
+<body>
+  <div class="sso-card">
+    <div class="sso-top">
+      <div class="sso-brand">SI INFO &bull; Portal SSO Mahasiswa</div>
+      <a href="/" class="sso-back">Kembali</a>
+    </div>
+    <h1>Masuk ke Akun Mahasiswa</h1>
+    <p class="sub">Pilih akun mahasiswa aktif untuk masuk instan atau buat profil mahasiswa baru untuk langsung menyesuaikan data profilmu.</p>
+    <p class="sso-section-title">Akun Mahasiswa Terdaftar</p>
+    <div class="sso-accounts">${cardsHtml}</div>
+    <div class="sso-divider">
+      <p class="sso-section-title">Atau Buat / Masuk dengan Profil Baru</p>
+      <form method="POST" action="/api/auth/sso/complete" class="sso-form">
+        <label>
+          <span>Nama Lengkap</span>
+          <input type="text" name="name" required placeholder="Contoh: Raka Pratama" />
+        </label>
+        <label>
+          <span>Email Kampus / Mahasiswa</span>
+          <input type="email" name="email" required placeholder="contoh: raka.pratama@ui.ac.id" />
+        </label>
+        <button type="submit" class="sso-submit">Lanjutkan &amp; Atur Profil</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>`);
+});
+
+app.post('/api/auth/sso/complete', express.urlencoded({ extended: false }), (req, res) => {
+  const email = String(req.body?.email || '').toLowerCase().trim();
+  const name = String(req.body?.name || '').trim().slice(0, 150);
+  const acceptsJson = String(req.headers.accept || '').includes('application/json') || req.is('application/json');
+
+  if (!email || !email.includes('@')) {
+    if (acceptsJson) return res.status(400).json({ ok: false, error: 'Email tidak valid.' });
+    return res.redirect('/?sso_error=' + encodeURIComponent('Format email tidak valid.'));
+  }
+
+  let profile = store.usersByEmail[email] || null;
+  if (!profile) {
+    const displayName = name || email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    profile = {
+      id: nextUserId(),
+      email,
+      name: displayName,
+      univ: '',
+      major: '',
+      batch: '2024',
+      bio: '',
+      links: { github: '', linkedin: '', portfolio: '' },
+      avatarAccent: 'indigo',
+      avatarFrame: 'circle',
+      photoUrl: '',
+      photoOriginalUrl: '',
+      interests: ['Lomba & Kompetisi'],
+      skills: ['Kolaborasi Tim'],
+      achievements: [],
+      savedIds: [],
+      googleSub: null,
+      passwordHash: null,
+      authProvider: 'sso_ui',
+      onboardingCompleted: false
+    };
+    store.usersByEmail[email] = profile;
+    persistStore();
+  }
+
+  setSessionCookie(res, email);
+  const needsOnboarding = !(profile.onboardingCompleted || (profile.univ && profile.major));
+  if (acceptsJson) {
+    return res.json({
+      ok: true,
+      user: sanitizePublicProfile(profile),
+      needsOnboarding,
+      savedIds: Array.isArray(profile.savedIds) ? profile.savedIds.map(String) : []
+    });
+  }
+  return res.redirect('/?sso=1');
+});
+
 app.post('/api/auth/logout', (_req, res) => {
   clearSessionCookie(res);
   res.json({ ok: true });
@@ -1436,8 +1644,13 @@ app.post('/api/user/sync', (req, res) => {
       ? existing.savedIds.map(String)
       : [];
   const safePhoto = sanitizePhotoUrl(user.photoUrl);
+  const safeOriginalPhoto = sanitizePhotoUrl(user.photoOriginalUrl);
   const univ = String(user.univ || existing.univ || 'Universitas Indonesia').trim();
   const major = String(user.major || existing.major || 'Mahasiswa').trim();
+  const bio = typeof user.bio === 'string' ? user.bio.trim().slice(0, 600) : String(existing.bio || '').trim();
+  const links = user.links !== undefined ? sanitizeProfileLinks(user.links) : sanitizeProfileLinks(existing.links);
+  const avatarAccent = user.avatarAccent !== undefined ? sanitizeAvatarAccent(user.avatarAccent) : sanitizeAvatarAccent(existing.avatarAccent);
+  const avatarFrame = user.avatarFrame !== undefined ? sanitizeAvatarFrame(user.avatarFrame) : sanitizeAvatarFrame(existing.avatarFrame);
 
   store.usersByEmail[email] = {
     id: existing.id || nextUserId(),
@@ -1446,7 +1659,12 @@ app.post('/api/user/sync', (req, res) => {
     univ,
     major,
     batch: String(user.batch || existing.batch || '2024').trim(),
+    bio,
+    links,
+    avatarAccent,
+    avatarFrame,
     photoUrl: safePhoto || (user.photoUrl === '' ? '' : existing.photoUrl || ''),
+    photoOriginalUrl: safeOriginalPhoto || (user.photoUrl === '' ? '' : existing.photoOriginalUrl || ''),
     interests: Array.isArray(user.interests) ? user.interests : existing.interests || ['Lomba & Kompetisi'],
     skills: Array.isArray(user.skills) ? user.skills : existing.skills || ['Kolaborasi Tim'],
     achievements: Array.isArray(user.achievements) ? user.achievements : existing.achievements || [],
@@ -1459,6 +1677,73 @@ app.post('/api/user/sync', (req, res) => {
   persistStore();
   setSessionCookie(res, email);
   res.json({ ok: true, user: sanitizePublicProfile(store.usersByEmail[email]) });
+});
+
+app.get('/api/users/profile', (req, res) => {
+  const targetEmail = String(req.query.email || '').toLowerCase().trim();
+  if (!targetEmail) {
+    return res.status(400).json({ ok: false, error: 'Parameter email wajib diisi.' });
+  }
+  const existing = store.usersByEmail[targetEmail];
+  if (existing) {
+    return res.json({
+      ok: true,
+      user: {
+        ...sanitizePublicProfile(existing),
+        verified: existing.authProvider === 'google' || existing.authProvider === 'sso_ui' || Boolean(existing.verified)
+      }
+    });
+  }
+  const roomMatch = store.rooms.find((r) => String(r.leaderEmail || '').toLowerCase() === targetEmail);
+  if (roomMatch) {
+    return res.json({
+      ok: true,
+      user: {
+        email: targetEmail,
+        name: roomMatch.leaderName || targetEmail.split('@')[0],
+        univ: roomMatch.leaderUniv || 'Universitas Indonesia',
+        major: 'Ketua Tim',
+        batch: '2024',
+        bio: roomMatch.bio || '',
+        photoUrl: roomMatch.leaderPhotoUrl || '',
+        interests: [roomMatch.category || 'Lomba & Kompetisi'],
+        skills: Array.isArray(roomMatch.neededRoles) ? roomMatch.neededRoles : [],
+        achievements: [],
+        verified: false
+      }
+    });
+  }
+  return res.status(404).json({ ok: false, error: 'Profil mahasiswa tidak ditemukan.' });
+});
+
+app.post('/api/upload/avatar', (req, res) => {
+  const actorEmail = getActorEmail(req) || String(req.body?.email || '').toLowerCase().trim();
+  const dataUrl = sanitizePhotoUrl(req.body?.dataUrl || req.body?.url || '');
+  if (!dataUrl) {
+    return res.status(400).json({ ok: false, error: 'Data gambar tidak valid.' });
+  }
+  if (actorEmail && store.usersByEmail[actorEmail]) {
+    store.usersByEmail[actorEmail].photoUrl = dataUrl;
+    if (req.body?.originalDataUrl) {
+      const safeOrig = sanitizePhotoUrl(req.body.originalDataUrl);
+      if (safeOrig) store.usersByEmail[actorEmail].photoOriginalUrl = safeOrig;
+    }
+    persistStore();
+  }
+  res.json({ ok: true, url: dataUrl });
+});
+
+app.post('/api/upload/certificate', (req, res) => {
+  const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl.trim() : '';
+  const name = String(req.body?.name || 'sertifikat').trim().slice(0, 120);
+  if (
+    !dataUrl ||
+    (!dataUrl.startsWith('data:image/') && !dataUrl.startsWith('data:application/pdf') && !dataUrl.startsWith('https://') && !dataUrl.startsWith('http://'))
+  ) {
+    return res.status(400).json({ ok: false, error: 'Format sertifikat tidak valid.' });
+  }
+  const certType = dataUrl.startsWith('data:application/pdf') ? 'pdf' : 'image';
+  res.json({ ok: true, url: dataUrl, certType, original_name: name });
 });
 
 app.get('/api/opportunities', (req, res) => {
@@ -2617,6 +2902,10 @@ function handleUsersDiscover(req, res) {
       achievements_count: Array.isArray(user.achievements) ? user.achievements.length : 0,
       verified: user.authProvider === 'google',
       photoUrl: user.photoUrl || '',
+      bio: user.bio || '',
+      links: user.links || { github: '', linkedin: '', portfolio: '' },
+      avatarAccent: user.avatarAccent || 'indigo',
+      avatarFrame: user.avatarFrame || 'circle',
       initials: getInitials(user.name || cleanEmail),
       friend_status: fInfo.status,
       friend_request_id: fInfo.request_id,
