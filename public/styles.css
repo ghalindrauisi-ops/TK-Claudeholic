@@ -169,13 +169,20 @@ button:disabled {
   margin: 14px auto 0;
   border-radius: 9999px;
   overflow: visible;
-  background: rgba(18, 26, 64, 0.68);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  border: 1px solid rgba(199, 210, 254, 0.2);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(24, 34, 82, 0.72) 42%,
+    rgba(15, 22, 56, 0.78) 100%
+  );
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  border: 1px solid rgba(199, 210, 254, 0.28);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 10px 28px rgba(4, 7, 26, 0.34);
+    inset 0 1px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 1px rgba(129, 140, 248, 0.18),
+    0 12px 32px rgba(4, 7, 26, 0.44),
+    0 0 24px rgba(99, 102, 241, 0.13);
 }
 
 .navbar-inner {
@@ -243,7 +250,7 @@ button:disabled {
   gap: 0.4rem;
 }
 
-.mobile-drawer-link {
+.mobile-drawer-links .mobile-drawer-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -264,7 +271,7 @@ button:disabled {
   grid-column: 1 / -1;
 }
 
-.mobile-drawer-link.active {
+.mobile-drawer-links .mobile-drawer-link.active {
   background: linear-gradient(135deg, #6366f1, #9333ea);
   border-color: transparent;
   color: #ffffff;
@@ -295,6 +302,7 @@ button:disabled {
   cursor: pointer;
 }
 
+<<<<<<< HEAD
 @media (max-width: 960px) {
   .white-glass-navbar {
     top: 8px;
@@ -446,6 +454,8 @@ button:disabled {
   }
 }
 
+=======
+>>>>>>> fc0fafe3bf4363154889db516d71f387cc5d33ac
 .navbar-left-cluster {
   display: flex;
   align-items: center;
@@ -2716,11 +2726,16 @@ html.light .pixel-star.cross::after {
 }
 
 html.light .white-glass-navbar {
-  background: rgba(255, 255, 255, 0.8);
-  border-color: rgba(99, 102, 241, 0.18);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(244, 247, 255, 0.82) 100%
+  );
+  border-color: rgba(99, 102, 241, 0.22);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 10px 28px rgba(79, 70, 229, 0.09);
+    inset 0 1px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 1px rgba(99, 102, 241, 0.1),
+    0 10px 28px rgba(79, 70, 229, 0.12);
 }
 
 html.light .mobile-menu-toggle {
@@ -2735,13 +2750,13 @@ html.light .mobile-nav-drawer {
   box-shadow: 0 20px 44px rgba(15, 23, 42, 0.14);
 }
 
-html.light .mobile-drawer-link {
+html.light .mobile-drawer-links .mobile-drawer-link {
   background: rgba(79, 70, 229, 0.06);
   border-color: rgba(99, 102, 241, 0.15);
   color: #1e293b;
 }
 
-html.light .mobile-drawer-link.active {
+html.light .mobile-drawer-links .mobile-drawer-link.active {
   background: linear-gradient(135deg, #4f46e5, #7c3aed);
   border-color: transparent;
   color: #ffffff;
@@ -6057,16 +6072,6 @@ html.light .notif-item.is-unread {
   border-color: rgba(79, 70, 229, 0.32);
 }
 
-@media (max-width: 600px) {
-  .notifications-popover {
-    position: fixed;
-    top: 60px;
-    left: 0.75rem;
-    right: 0.75rem;
-    width: auto;
-  }
-}
-
 /* ========================================================= */
 /* DEDICATED TEMAN / FRIENDS PAGE                            */
 /* ========================================================= */
@@ -7180,92 +7185,143 @@ html.light .empty-state-clean p {
 }
 
 /* =========================================================
-   MOBILE NAVBAR & FLOATING POST BUTTON (+)
+   RESPONSIVE NAVBAR (ALL DEVICES) & FLOATING POST BUTTON (+)
    ========================================================= */
 .mobile-fab-post {
   display: none;
 }
 
-@media (max-width: 768px) {
-  .desktop-only-btn {
-    display: none !important;
-  }
+.mobile-menu-toggle svg {
+  flex-shrink: 0;
+}
 
-  .white-glass-navbar {
-    padding: 0.55rem 0.75rem;
-  }
-
+/* Compact Desktop / Small Laptop (961px - 1180px): prevent nav wrapping */
+@media (max-width: 1180px) and (min-width: 961px) {
   .navbar-inner {
-    gap: 0.4rem;
-    min-width: 0;
+    padding: 0.44rem 0.85rem;
+    gap: 0.45rem;
   }
 
   .navbar-left-cluster {
     gap: 0.35rem;
+  }
+
+  .hero-nav-links,
+  .dash-nav-links {
+    gap: 0.16rem;
+    flex-wrap: nowrap;
+  }
+
+  .hero-nav-links .nav-link-item,
+  .dash-nav-links .dash-nav-btn {
+    font-size: 0.78rem;
+    padding: 0.38rem 0.62rem;
+  }
+
+  .navbar-right {
+    gap: 0.42rem;
+  }
+
+  .btn-add-ach,
+  .btn-post-info,
+  .btn-nav-login {
+    padding: 0.38rem 0.68rem;
+    font-size: 0.74rem;
+  }
+
+  .btn-post-info .hide-xs-text,
+  .btn-add-ach .hide-xs-text {
+    display: none;
+  }
+
+  .navbar-right .notif-bell-btn,
+  .navbar-right .theme-toggle-btn,
+  .navbar-right .profile-avatar-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 0.74rem;
+  }
+}
+
+/* Tablet & Mobile Drawer Mode (<= 960px) */
+@media (max-width: 960px) {
+  .white-glass-navbar {
+    top: 10px;
+    width: calc(100% - 1rem);
+    margin: 10px auto 0;
+    padding: 0;
+  }
+
+  .navbar-inner {
+    flex-wrap: nowrap;
+    min-height: 54px;
+    padding: 0.46rem clamp(0.65rem, 2.4vw, 1rem);
+    gap: clamp(0.35rem, 1.5vw, 0.6rem);
     min-width: 0;
-    flex-shrink: 1;
   }
 
-  .brand-wordmark {
-    font-size: 1.05rem;
-    white-space: nowrap;
+  .navbar-left-cluster {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 0.4rem;
   }
 
-  .creator-badge-sm {
-    display: none; /* Sembunyikan badge di mobile agar kanan tidak terpotong */
+  .hero-nav-links,
+  .dash-nav-links,
+  .desktop-only-btn {
+    display: none !important;
   }
 
   .navbar-right {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    flex-shrink: 0;
-  }
-
-  .notif-bell-btn,
-  .theme-toggle-btn,
-  .profile-avatar-btn {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    padding: 0;
-    font-size: 0.75rem;
+    flex-wrap: nowrap;
+    flex: 0 0 auto;
+    gap: clamp(0.28rem, 1.3vw, 0.48rem);
   }
 
   .mobile-menu-toggle {
     display: inline-flex;
     align-items: center;
+<<<<<<< HEAD
     gap: 0.3rem;
     padding: 0.32rem 0.68rem;
+=======
+    justify-content: center;
+    min-height: 34px;
+    padding: 0.28rem 0.65rem;
+>>>>>>> fc0fafe3bf4363154889db516d71f387cc5d33ac
     font-size: 0.76rem;
     white-space: nowrap;
-    max-width: 118px;
+    max-width: 132px;
   }
 
   .mobile-active-tab-pill {
+    min-width: 0;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* Posisi popover notifikasi agar tidak keluar layar HP */
-  .notifications-popover {
-    position: fixed;
-    top: 62px;
-    right: 0.75rem;
-    left: 0.75rem;
-    width: auto;
-    max-width: none;
+  .mobile-nav-drawer {
+    max-height: calc(100dvh - 76px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
-  /* Floating Action Button (+) di bawah layar mobile */
+  .dashboard-container {
+    padding-bottom: 5.5rem;
+  }
+
+  /* Floating Action Button (+) di sudut kanan bawah (Tablet & Mobile) */
   body.dashboard-active .mobile-fab-post {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     position: fixed;
     right: 1.15rem;
-    bottom: 1.25rem;
+    bottom: calc(1.15rem + env(safe-area-inset-bottom, 0px));
     width: 54px;
     height: 54px;
     border-radius: 9999px;
@@ -7283,5 +7339,183 @@ html.light .empty-state-clean p {
 
   body.dashboard-active .mobile-fab-post:active {
     transform: scale(0.93);
+  }
+}
+
+/* All Smartphones (<= 768px): keep "by Claude Holic" & glass depth with zero overlap */
+@media (max-width: 768px) {
+  .white-glass-navbar {
+    top: 8px;
+    width: calc(100% - clamp(0.75rem, 2.8vw, 1.25rem));
+    margin: 8px auto 0;
+    padding: 0;
+  }
+
+  .navbar-inner {
+    min-height: 52px;
+    padding: 0.45rem clamp(0.58rem, 2.5vw, 0.92rem);
+    gap: clamp(0.28rem, 1.3vw, 0.5rem);
+  }
+
+  .navbar-left-cluster {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: clamp(0.26rem, 1.1vw, 0.45rem);
+  }
+
+  .brand-wordmark {
+    font-size: clamp(13px, 3.55vw, 16px);
+    padding: 0.08rem 0;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* Pertahankan badge "by Claude Holic" tetap tampil & berkilau di mobile tanpa tabrakan */
+  .navbar-left-cluster .creator-badge,
+  .navbar-left-cluster .creator-badge-sm {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem clamp(0.36rem, 1.15vw, 0.52rem);
+    font-size: clamp(7.5px, 2.05vw, 9.5px);
+    letter-spacing: 0.01em;
+    line-height: 1.25;
+    flex-shrink: 0;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 3px 12px rgba(147, 51, 234, 0.42);
+  }
+
+  .navbar-right {
+    gap: clamp(0.26rem, 1.2vw, 0.46rem);
+    flex-shrink: 0;
+  }
+
+  .navbar-right .notif-badge {
+    top: -3px;
+    right: -2px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    font-size: 0.58rem;
+  }
+
+  .navbar-right .notif-bell-btn,
+  .navbar-right .theme-toggle-btn,
+  .navbar-right .profile-avatar-btn {
+    width: clamp(28px, 7.6vw, 34px);
+    height: clamp(28px, 7.6vw, 34px);
+    min-width: clamp(28px, 7.6vw, 34px);
+    padding: 0;
+    font-size: clamp(10.5px, 2.7vw, 12.5px);
+  }
+
+  .navbar-right .notif-bell-btn svg,
+  .navbar-right .theme-toggle-btn svg {
+    width: clamp(13px, 3.6vw, 16px);
+    height: clamp(13px, 3.6vw, 16px);
+  }
+
+  .btn-nav-login {
+    padding: 0.3rem clamp(0.5rem, 2.1vw, 0.8rem);
+    font-size: clamp(10.5px, 2.8vw, 12.5px);
+    line-height: 1.2;
+  }
+
+  .hide-xs-text {
+    display: none;
+  }
+
+  .mobile-menu-toggle {
+    min-height: clamp(28px, 7.6vw, 34px);
+    padding: 0.22rem clamp(0.42rem, 1.6vw, 0.65rem);
+    font-size: clamp(10.5px, 2.8vw, 12.5px);
+    gap: 0.22rem;
+    max-width: clamp(66px, 21vw, 126px);
+  }
+
+  /* Jangkar popover notifikasi tepat sejajar navbar (konsisten di semua browser) */
+  .notif-bell-wrap {
+    position: static;
+  }
+
+  .notifications-popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* Extra-Narrow Screens (<= 355px, e.g. 320px iPhone SE / 280px Galaxy Fold):
+   stack SI INFO & badge neatly so "by Claude Holic" stays visible without crowding */
+@media (max-width: 355px) {
+  .white-glass-navbar {
+    width: calc(100% - 0.65rem);
+    border-radius: 28px;
+  }
+
+  .navbar-inner {
+    min-height: 50px;
+    padding: 0.36rem 0.56rem;
+    gap: 0.28rem;
+  }
+
+  .navbar-left-cluster {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .brand-wordmark {
+    font-size: 12.5px;
+    line-height: 1.05;
+    padding: 0;
+  }
+
+  .navbar-left-cluster .creator-badge,
+  .navbar-left-cluster .creator-badge-sm {
+    padding: 0.08rem 0.34rem;
+    font-size: 7.2px;
+    line-height: 1.2;
+  }
+
+  .navbar-right {
+    gap: 0.24rem;
+  }
+
+  .navbar-right .notif-bell-btn,
+  .navbar-right .theme-toggle-btn,
+  .navbar-right .profile-avatar-btn {
+    width: 27px;
+    height: 27px;
+    min-width: 27px;
+    font-size: 10px;
+  }
+
+  .navbar-right .notif-bell-btn svg,
+  .navbar-right .theme-toggle-btn svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .btn-nav-login {
+    padding: 0.26rem 0.46rem;
+    font-size: 10px;
+  }
+
+  .mobile-menu-toggle {
+    min-height: 27px;
+    padding: 0.18rem 0.4rem;
+    font-size: 10px;
+    gap: 0.18rem;
+    max-width: clamp(62px, 24vw, 88px);
+  }
+
+  .mobile-drawer-links .mobile-drawer-link {
+    font-size: 0.72rem;
+    padding: 0.4rem 0.45rem;
   }
 }
