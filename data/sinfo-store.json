@@ -53,7 +53,11 @@
           "color": "#059669",
           "email": "clara.w@binus.ac.id"
         }
-      ]
+      ],
+      "registrationUrl": "https://gemastik.kemdiktisaintek.go.id/",
+      "description": "Pagelaran Mahasiswa Nasional bidang TIK resmi Kemdiktisaintek untuk inovasi perangkat lunak, UI/UX, keamanan siber, dan data mining.",
+      "attendanceMode": "hybrid",
+      "feeType": "gratis"
     },
     {
       "id": "opp-2",
@@ -100,7 +104,11 @@
           "color": "#0d9488",
           "email": "mira.l@undip.ac.id"
         }
-      ]
+      ],
+      "registrationUrl": "https://infolomba.id/",
+      "description": "Kompetisi studi kasus bisnis berkelanjutan bagi mahasiswa lintas jurusan untuk merancang strategi ESG dan ekonomi hijau.",
+      "attendanceMode": "offline",
+      "feeType": "berbayar"
     },
     {
       "id": "opp-3",
@@ -108,7 +116,7 @@
       "category": "Workshop & Seminar",
       "organizer": "Google Developer Student Clubs Indonesia",
       "format": "Online Live • Gratis",
-      "deadline": 1796338094479,
+      "deadline": 1796717832724,
       "benefits": [
         "E-Sertifikat Resmi & Kredit Cloud $50",
         "Hands-on membangun aplikasi RAG & Agent",
@@ -131,7 +139,12 @@
           "color": "#db2777",
           "email": "putri.m@ub.ac.id"
         }
-      ]
+      ],
+      "status": "published",
+      "registrationUrl": "https://gdg.community.dev/",
+      "description": "Workshop praktik membangun aplikasi AI modern berbasis LLM, RAG, dan cloud deployment bersama komunitas developer kampus.",
+      "attendanceMode": "online",
+      "feeType": "gratis"
     },
     {
       "id": "opp-4",
@@ -154,7 +167,11 @@
           "color": "#4f46e5",
           "email": "zahra.n@ugm.ac.id"
         }
-      ]
+      ],
+      "registrationUrl": "https://beasiswalpdp.kemenkeu.go.id/",
+      "description": "Sesi persiapan studi lanjut dalam dan luar negeri bersama awardee LPDP meliputi strategi esai, LoA, dan wawancara substansi.",
+      "attendanceMode": "hybrid",
+      "feeType": "gratis"
     },
     {
       "id": "opp-5",
@@ -201,7 +218,11 @@
           "color": "#9333ea",
           "email": "dina.o@unpad.ac.id"
         }
-      ]
+      ],
+      "registrationUrl": "https://digistartelkom.id/",
+      "description": "Pameran karier teknologi, demo day startup mahasiswa, serta sesi rekrutmen magang dan full-time dari puluhan perusahaan mitra.",
+      "attendanceMode": "offline",
+      "feeType": "gratis"
     },
     {
       "id": "opp-6",
@@ -228,6 +249,414 @@
           "name": "Siti Rahma",
           "univ": "Universitas Indonesia",
           "role": "Data Analyst",
+          "initials": "SR",
+          "color": "#db2777",
+          "email": "siti.r@ui.ac.id"
+        }
+      ],
+      "registrationUrl": "https://www.its.ac.id/",
+      "description": "Konferensi tahunan mahasiswa teknologi se-Indonesia berisi panel industri, pameran proyek inovatif, dan jejaring kolaborasi riset.",
+      "attendanceMode": "offline",
+      "feeType": "gratis"
+    },
+    {
+      "id": "opp-7",
+      "title": "COMPFEST — Business-IT Case, AI Innovation & Software Engineering",
+      "category": "Lomba & Kompetisi",
+      "organizer": "Fasilkom Universitas Indonesia",
+      "format": "Hybrid Depok • Gratis",
+      "attendanceMode": "hybrid",
+      "feeType": "gratis",
+      "deadline": 1797135432724,
+      "registrationUrl": "https://compfest.id/",
+      "description": "Ajang IT mahasiswa terbesar di Indonesia oleh Fasilkom UI dengan cabang Business-IT Case, AI Innovation Challenge, CTF, Data Analytics, dan Software Engineering.",
+      "benefits": [
+        "Hadiah Puluhan Juta Rupiah & Sertifikat Nasional",
+        "Mentoring Teknis dari Praktisi Tech Unicorn",
+        "Akses Academy & Networking Eksklusif COMPFEST"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Nadia Putri",
+          "univ": "Universitas Indonesia",
+          "role": "UI/UX Designer",
+          "initials": "NP",
+          "color": "#4f46e5",
+          "email": "nadia.putri@ui.ac.id"
+        },
+        {
+          "name": "Dimas Arya",
+          "univ": "ITB",
+          "role": "Fullstack Dev",
+          "initials": "DA",
+          "color": "#9333ea",
+          "email": "dimas.arya@itb.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-8",
+      "title": "ARKAVIDIA — Hackvidia, Datavidia & UXvidia Nasional",
+      "category": "Lomba & Kompetisi",
+      "organizer": "HMIF Institut Teknologi Bandung (ITB)",
+      "format": "Hybrid Bandung • Gratis",
+      "attendanceMode": "hybrid",
+      "feeType": "gratis",
+      "deadline": 1797322632724,
+      "registrationUrl": "https://arkavidia.com/",
+      "description": "Festival dan kompetisi IT nasional dari Himpunan Mahasiswa Informatika ITB mencakup hackathon Hackvidia, sains data Datavidia, serta desain UI/UX UXvidia.",
+      "benefits": [
+        "Total Hadiah Kompetisi Nasional & Trofi HMIF ITB",
+        "Workshop Persiapan & Feedback Juri Industri",
+        "Sertifikat Finalis dan Pemenang Nasional"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Dimas Arya",
+          "univ": "ITB",
+          "role": "Fullstack Dev",
+          "initials": "DA",
+          "color": "#9333ea",
+          "email": "dimas.arya@itb.ac.id"
+        },
+        {
+          "name": "Bima Sakti",
+          "univ": "ITB",
+          "role": "ML Enthusiast",
+          "initials": "BS",
+          "color": "#7c3aed",
+          "email": "bima.sakti@itb.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-9",
+      "title": "FIND IT! UGM — Hackathon, Data Analytics & UX Competition",
+      "category": "Lomba & Kompetisi",
+      "organizer": "Ilmu Komputer & KMTETI FMIPA UGM",
+      "format": "Hybrid Yogyakarta • Gratis",
+      "attendanceMode": "hybrid",
+      "feeType": "gratis",
+      "deadline": 1797473832724,
+      "registrationUrl": "https://www.find-it.id/",
+      "description": "Future Innovation and Discovery IT (FIND IT!) UGM menghadirkan kompetisi nasional Hackathon, Data Analytics, Competitive Programming, dan UX Design.",
+      "benefits": [
+        "Uang Pembinaan Jutaan Rupiah & E-Sertifikat",
+        "Webinar Persiapan Karier & Teknologi Gratis",
+        "Babak Final Luring di Kampus UGM Yogyakarta"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Salsa Aulia",
+          "univ": "UGM",
+          "role": "Product Researcher",
+          "initials": "SA",
+          "color": "#db2777",
+          "email": "salsa.aulia@ugm.ac.id"
+        },
+        {
+          "name": "Zahra Nabila",
+          "univ": "UGM",
+          "role": "Data Storyteller",
+          "initials": "ZN",
+          "color": "#4f46e5",
+          "email": "zahra.n@ugm.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-10",
+      "title": "SCHEMATICS ITS — National Programming & Logic Competition",
+      "category": "Lomba & Kompetisi",
+      "organizer": "HMTC Teknik Informatika ITS Surabaya",
+      "format": "Hybrid Surabaya • Rp 120.000/tim",
+      "attendanceMode": "hybrid",
+      "feeType": "berbayar",
+      "deadline": 1797585432724,
+      "registrationUrl": "https://schematics-its.com/",
+      "description": "Ajang kompetisi algoritmik, pemrograman (NPC), logika (NLC), dan business startup (BST) berskala nasional dari Teknik Informatika ITS.",
+      "benefits": [
+        "Total Hadiah Nasional & Golden Ticket Informatika",
+        "Tryout & Pembahasan Soal Pemrograman Kompetitif",
+        "Akses Rangkaian Seminar Teknologi Schematics REEVA"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Rizky Fadillah",
+          "univ": "ITS",
+          "role": "Backend Engineer",
+          "initials": "RF",
+          "color": "#0284c7",
+          "email": "rizky.f@its.ac.id"
+        },
+        {
+          "name": "Arif Budiman",
+          "univ": "ITS",
+          "role": "Algorithm Lead",
+          "initials": "AB",
+          "color": "#4f46e5",
+          "email": "arif.b@its.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-11",
+      "title": "Garuda Hacks — National Student Hackathon Indonesia",
+      "category": "Lomba & Kompetisi",
+      "organizer": "Garuda Hacks Indonesia",
+      "format": "Hybrid Jakarta • Gratis",
+      "attendanceMode": "hybrid",
+      "feeType": "gratis",
+      "deadline": 1797661032724,
+      "registrationUrl": "https://garudahacks.com/",
+      "description": "Hackathon mahasiswa independen berskala internasional di Indonesia untuk membangun purwarupa produk digital berdampak sosial dalam 36 jam.",
+      "benefits": [
+        "Hadiah Utama & Sponsor Track Prizes",
+        "Mentorship 1-on-1 bersama Engineer Global",
+        "Gratis Makan, Swag Eksklusif & Sertifikat"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Clara Wijaya",
+          "univ": "Binus University",
+          "role": "Pitching & Deck",
+          "initials": "CW",
+          "color": "#059669",
+          "email": "clara.w@binus.ac.id"
+        },
+        {
+          "name": "Gilang Ramadhan",
+          "univ": "Universitas Indonesia",
+          "role": "Product Builder",
+          "initials": "GR",
+          "color": "#0284c7",
+          "email": "gilang.r@ui.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-12",
+      "title": "AI Talent Factory & Digital Talent Scholarship (DTS)",
+      "category": "Workshop & Seminar",
+      "organizer": "BPSDM Kementerian Komdigi RI x UGM",
+      "format": "Online Live • Gratis",
+      "attendanceMode": "online",
+      "feeType": "gratis",
+      "deadline": 1796811432724,
+      "registrationUrl": "https://digitalent.komdigi.go.id/",
+      "description": "Program pelatihan intensif talenta digital dan kecerdasan artifisial resmi Kementerian Komunikasi dan Digital RI jalur Data Science, Deep Learning, dan LLM.",
+      "benefits": [
+        "Pelatihan Gratis & Sertifikat Resmi Komdigi RI",
+        "Kurikulum AI, Cloud & Data Engineering Berstandar Industri",
+        "Peluang Konversi SKS & Jejaring Rekrutmen Mitra"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Bima Sakti",
+          "univ": "ITB",
+          "role": "ML Enthusiast",
+          "initials": "BS",
+          "color": "#7c3aed",
+          "email": "bima.sakti@itb.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-13",
+      "title": "Digistar Connect — Workshop Karier Digital, AI & Product",
+      "category": "Workshop & Seminar",
+      "organizer": "Telkom Indonesia x Kampus Nusantara",
+      "format": "Hybrid Nasional • Gratis",
+      "attendanceMode": "hybrid",
+      "feeType": "gratis",
+      "deadline": 1797113832724,
+      "registrationUrl": "https://digistartelkom.id/",
+      "description": "Rangkaian seminar karier digital, mentoring mahasiswa, dan workshop pengembangan produk teknologi bersama praktisi Telkom Indonesia.",
+      "benefits": [
+        "E-Sertifikat Resmi Program Digistar Telkom",
+        "Akses Komunitas Talenta Muda & Peluang Magang",
+        "Sesi Bedah Portofolio UI/UX, Data, & Software"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Tasya Kamila",
+          "univ": "Telkom University",
+          "role": "UI Designer",
+          "initials": "TK",
+          "color": "#db2777",
+          "email": "tasya.k@telkomuniversity.ac.id"
+        },
+        {
+          "name": "Alya Kartika",
+          "univ": "Unair",
+          "role": "Product Strategy",
+          "initials": "AK",
+          "color": "#db2777",
+          "email": "alya.k@unair.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-14",
+      "title": "TechInsight AI — Seminar & Workshop Kecerdasan Artifisial Mahasiswa",
+      "category": "Workshop & Seminar",
+      "organizer": "Himatech Vokasi Universitas Airlangga (UNAIR)",
+      "format": "Hybrid Surabaya • Gratis",
+      "attendanceMode": "hybrid",
+      "feeType": "gratis",
+      "deadline": 1797293832724,
+      "registrationUrl": "https://vokasi.unair.ac.id/",
+      "description": "Seminar nasional dan workshop praktik AI terapan dari Fakultas Vokasi Universitas Airlangga untuk membekali mahasiswa menghadapi transformasi digital.",
+      "benefits": [
+        "Sertifikat Seminar Nasional & Modul AI Terapan",
+        "Studi Kasus Implementasi AI untuk Industri Indonesia",
+        "Sesi Diskusi Terbuka dengan Praktisi & Akademisi"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Alya Kartika",
+          "univ": "Unair",
+          "role": "Event Participant",
+          "initials": "AK",
+          "color": "#db2777",
+          "email": "alya.k@unair.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-15",
+      "title": "BNCC TechnoScape — Hackathon, TechnoSummit & Tech Workshop",
+      "category": "Events",
+      "organizer": "Bina Nusantara Computer Club (BNCC)",
+      "format": "Hybrid Jakarta • Gratis",
+      "attendanceMode": "hybrid",
+      "feeType": "gratis",
+      "deadline": 1797740232724,
+      "registrationUrl": "https://technoscape.id/",
+      "description": "Event teknologi tahunan terbesar BNCC yang menggabungkan konferensi TechnoSummit, Developer Workshop, dan Hackathon inovasi fintech & AI.",
+      "benefits": [
+        "Akses Konferensi TechnoSummit & Networking Booth",
+        "Sertifikat Resmi & Rekaman Sesi Pembicara Industri",
+        "Peluang Kolaborasi Tim Hackathon Lintas Kampus"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Clara Wijaya",
+          "univ": "Binus University",
+          "role": "Tech Ambassador",
+          "initials": "CW",
+          "color": "#059669",
+          "email": "clara.w@binus.ac.id"
+        },
+        {
+          "name": "Putri Maharani",
+          "univ": "Universitas Brawijaya",
+          "role": "Frontend Dev",
+          "initials": "PM",
+          "color": "#db2777",
+          "email": "putri.m@ub.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-16",
+      "title": "Innovative Academy UGM — Startup Incubation & Demo Day Showcase",
+      "category": "Events",
+      "organizer": "Innovative Academy Universitas Gadjah Mada",
+      "format": "Hybrid Yogyakarta • Gratis",
+      "attendanceMode": "hybrid",
+      "feeType": "gratis",
+      "deadline": 1797841032724,
+      "registrationUrl": "https://iaugm.id/",
+      "description": "Program inkubasi startup digital mahasiswa dan showcase Demo Day oleh Innovative Academy UGM lengkap dengan mentoring founder dan validasi pasar.",
+      "benefits": [
+        "Inkubasi Bisnis & Mentoring Ekosistem Startup UGM",
+        "Kesempatan Pitching di Hadapan Angel Investor & Mitra",
+        "Akses Co-Working Space & Jejaring Founder Kampus"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Kevin Tan",
+          "univ": "UGM",
+          "role": "Startup Pitcher",
+          "initials": "KT",
+          "color": "#9333ea",
+          "email": "kevin.tan@ugm.ac.id"
+        },
+        {
+          "name": "Bagas Kara",
+          "univ": "IPB University",
+          "role": "AgriTech Builder",
+          "initials": "BK",
+          "color": "#059669",
+          "email": "bagas.k@ipb.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-17",
+      "title": "Nusantara Smart Campus UI/UX & Product Design Challenge",
+      "category": "Lomba & Kompetisi",
+      "organizer": "Aliansi Mahasiswa Desain & Teknologi Indonesia",
+      "format": "Online Nasional • Gratis",
+      "attendanceMode": "online",
+      "feeType": "gratis",
+      "deadline": 1797916632724,
+      "registrationUrl": "https://infolomba.id/",
+      "description": "Kompetisi perancangan antarmuka aplikasi kampus pintar (Smart Campus) berbasis riset pengguna, prototipe Figma interaktif, dan aksesibilitas.",
+      "benefits": [
+        "Total Hadiah Rp 15.000.000 & Trophy Juara",
+        "Portfolio Review oleh Senior Product Designer",
+        "Sertifikat Nasional Seluruh Peserta Terdaftar"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Nadia Putri",
+          "univ": "Universitas Indonesia",
+          "role": "UI/UX Designer",
+          "initials": "NP",
+          "color": "#4f46e5",
+          "email": "nadia.putri@ui.ac.id"
+        },
+        {
+          "name": "Dina Oktaviani",
+          "univ": "UNPAD",
+          "role": "Product Research",
+          "initials": "DO",
+          "color": "#9333ea",
+          "email": "dina.o@unpad.ac.id"
+        }
+      ]
+    },
+    {
+      "id": "opp-18",
+      "title": "Festival Riset, Inovasi Sosial & Expo UKM Kampus Indonesia",
+      "category": "Events",
+      "organizer": "Forum Riset & Inkubator Mahasiswa Nasional",
+      "format": "Offline Bandung • Gratis",
+      "attendanceMode": "offline",
+      "feeType": "gratis",
+      "deadline": 1798082232724,
+      "registrationUrl": "https://itb.ac.id/",
+      "description": "Pameran poster riset terapan, bazar inovasi sosial mahasiswa, dan temu komunitas riset lintas fakultas untuk membuka peluang kolaborasi PKM & hibah.",
+      "benefits": [
+        "Pameran Proyek Riset & Booth Kolaborasi Lintas Kampus",
+        "Sesi Klinik Proposal Hibah & Pengabdian Masyarakat",
+        "E-Sertifikat Partisipasi & Networking Dinner"
+      ],
+      "roomOpeners": [
+        {
+          "name": "Mira Lestari",
+          "univ": "Undip",
+          "role": "Social Impact Lead",
+          "initials": "ML",
+          "color": "#0d9488",
+          "email": "mira.l@undip.ac.id"
+        },
+        {
+          "name": "Siti Rahma",
+          "univ": "Universitas Indonesia",
+          "role": "Research Analyst",
           "initials": "SR",
           "color": "#db2777",
           "email": "siti.r@ui.ac.id"
@@ -259,7 +688,10 @@
       "chatOpen": true,
       "joinRequests": [],
       "invitedKeys": [],
-      "invitedList": []
+      "invitedList": [],
+      "title": "Tim Garuda UX & AI",
+      "description": "Sudah ada UI/UX dan Frontend. Mencari 1 backend / pitch deck yang siap sprint 2 minggu!",
+      "status": "open"
     },
     {
       "id": "room-102",
@@ -282,7 +714,10 @@
       "chatOpen": false,
       "joinRequests": [],
       "invitedKeys": [],
-      "invitedList": []
+      "invitedList": [],
+      "title": "Astra Green Strategy",
+      "description": "Fokus pada solusi transisi energi kampus & industri manufaktur.",
+      "status": "open"
     },
     {
       "id": "room-103",
@@ -305,6 +740,61 @@
       "chatOpen": false,
       "joinRequests": [],
       "invitedKeys": [],
+      "invitedList": [],
+      "title": "Study Buddy LLM Builder",
+      "description": "Yuk bareng-bareng kerjakan capstone project workshop biar lolos review GDE!",
+      "status": "open"
+    },
+    {
+      "id": "room-104",
+      "oppId": "opp-7",
+      "oppTitle": "COMPFEST — Business-IT Case, AI Innovation & Software Engineering",
+      "category": "Lomba & Kompetisi",
+      "roomName": "Fasilkom x ITB AI Innovation Squad",
+      "leaderName": "Dimas Arya",
+      "leaderUniv": "ITB",
+      "leaderEmail": "dimas.arya@itb.ac.id",
+      "neededRoles": [
+        "UI/UX Designer",
+        "Business Strategist"
+      ],
+      "slotsFilled": 1,
+      "slotsTotal": 3,
+      "note": "Menyiapkan solusi AI Innovation Challenge COMPFEST, terbuka untuk rekan UI/UX atau Business Case.",
+      "bio": "Menyiapkan solusi AI Innovation Challenge COMPFEST, terbuka untuk rekan UI/UX atau Business Case.",
+      "chatOpen": true,
+      "joinedEmails": [],
+      "joinRequests": [],
+      "invitedKeys": [],
+      "title": "Fasilkom x ITB AI Innovation Squad",
+      "description": "Menyiapkan solusi AI Innovation Challenge COMPFEST, terbuka untuk rekan UI/UX atau Business Case.",
+      "status": "open",
+      "invitedList": []
+    },
+    {
+      "id": "room-105",
+      "oppId": "opp-8",
+      "oppTitle": "ARKAVIDIA — Hackvidia, Datavidia & UXvidia Nasional",
+      "category": "Lomba & Kompetisi",
+      "roomName": "Tim Datavidia & Hackvidia ITB-UGM",
+      "leaderName": "Salsa Aulia",
+      "leaderUniv": "UGM",
+      "leaderEmail": "salsa.aulia@ugm.ac.id",
+      "neededRoles": [
+        "Data Scientist",
+        "Backend Engineer"
+      ],
+      "slotsFilled": 1,
+      "slotsTotal": 3,
+      "note": "Yuk kolaborasi cabang Hackvidia/UXvidia Arkavidia! Sudah siap konsep riset awal dan wireframe.",
+      "bio": "Yuk kolaborasi cabang Hackvidia/UXvidia Arkavidia! Sudah siap konsep riset awal dan wireframe.",
+      "chatOpen": true,
+      "joinedEmails": [],
+      "joinRequests": [],
+      "invitedKeys": [],
+      "title": "Tim Datavidia & Hackvidia ITB-UGM",
+      "description": "Yuk kolaborasi cabang Hackvidia/UXvidia Arkavidia! Sudah siap konsep riset awal dan wireframe.",
+      "status": "open",
       "invitedList": []
     }
   ],
@@ -354,9 +844,13 @@
         "createdAt": "2026-12-01T05:48:14.479Z"
       }
     ],
-    "room-103": []
+    "room-103": [],
+    "room-104": [],
+    "room-105": []
   },
   "friendsByUser": {},
+  "friendships": [],
+  "matchInvites": [],
   "dmMessages": {
     "nadia@ui.ac.id__test.leader@gmail.com": [
       {
@@ -372,6 +866,157 @@
     ]
   },
   "usersByEmail": {
+    "nadia.putri@ui.ac.id": {
+      "id": 101,
+      "email": "nadia.putri@ui.ac.id",
+      "name": "Nadia Putri",
+      "univ": "Universitas Indonesia",
+      "major": "Sistem Informasi",
+      "batch": "2023",
+      "photoUrl": "",
+      "interests": [
+        "Lomba & Kompetisi",
+        "UI/UX Design"
+      ],
+      "skills": [
+        "UI/UX Design",
+        "User Research",
+        "Figma Prototyping"
+      ],
+      "achievements": [
+        {
+          "id": "ach-seed-1",
+          "title": "Finalis GEMASTIK XVII",
+          "meta": "UI • 2024"
+        }
+      ],
+      "savedIds": [],
+      "authProvider": "google",
+      "onboardingCompleted": true
+    },
+    "dimas.arya@itb.ac.id": {
+      "id": 102,
+      "email": "dimas.arya@itb.ac.id",
+      "name": "Dimas Arya",
+      "univ": "Institut Teknologi Bandung",
+      "major": "Teknik Informatika",
+      "batch": "2023",
+      "photoUrl": "",
+      "interests": [
+        "Lomba & Kompetisi",
+        "Software Engineering",
+        "AI & Data Science"
+      ],
+      "skills": [
+        "Fullstack React",
+        "Node.js",
+        "AI Integration"
+      ],
+      "achievements": [
+        {
+          "id": "ach-seed-2",
+          "title": "Juara 1 Hackathon Nasional",
+          "meta": "ITB • 2024"
+        }
+      ],
+      "savedIds": [],
+      "authProvider": "google",
+      "onboardingCompleted": true
+    },
+    "alya.k@unair.ac.id": {
+      "id": 103,
+      "email": "alya.k@unair.ac.id",
+      "name": "Alya Kartika",
+      "univ": "Universitas Airlangga",
+      "major": "Manajemen",
+      "batch": "2024",
+      "photoUrl": "",
+      "interests": [
+        "Workshop & Seminar",
+        "Lomba & Kompetisi",
+        "Business Case"
+      ],
+      "skills": [
+        "Business Model",
+        "Pitch Deck",
+        "Public Speaking"
+      ],
+      "achievements": [
+        {
+          "id": "ach-seed-3",
+          "title": "Best Speaker Business Case",
+          "meta": "Unair • 2025"
+        }
+      ],
+      "savedIds": [],
+      "authProvider": "google",
+      "onboardingCompleted": true
+    },
+    "gilang.r@ui.ac.id": {
+      "id": 104,
+      "email": "gilang.r@ui.ac.id",
+      "name": "Gilang Ramadhan",
+      "univ": "Universitas Indonesia",
+      "major": "Teknik Elektro",
+      "batch": "2023",
+      "photoUrl": "",
+      "interests": [
+        "Events",
+        "Product Management"
+      ],
+      "skills": [
+        "IoT Hardware",
+        "Product Management",
+        "Networking"
+      ],
+      "achievements": [],
+      "savedIds": [],
+      "authProvider": "google",
+      "onboardingCompleted": true
+    },
+    "farhan.hakim@ui.ac.id": {
+      "id": 105,
+      "email": "farhan.hakim@ui.ac.id",
+      "name": "Farhan Hakim",
+      "univ": "Universitas Indonesia",
+      "major": "Akuntansi",
+      "batch": "2023",
+      "photoUrl": "",
+      "interests": [
+        "Lomba & Kompetisi",
+        "Business Case"
+      ],
+      "skills": [
+        "Financial Modeler",
+        "ESG Strategy"
+      ],
+      "achievements": [],
+      "savedIds": [],
+      "authProvider": "google",
+      "onboardingCompleted": true
+    },
+    "bima.sakti@itb.ac.id": {
+      "id": 106,
+      "email": "bima.sakti@itb.ac.id",
+      "name": "Bima Sakti",
+      "univ": "ITB",
+      "major": "Teknik Informatika",
+      "batch": "2024",
+      "photoUrl": "",
+      "interests": [
+        "Workshop & Seminar",
+        "AI & Data Science"
+      ],
+      "skills": [
+        "ML Enthusiast",
+        "Python",
+        "LLM Engineering"
+      ],
+      "achievements": [],
+      "savedIds": [],
+      "authProvider": "google",
+      "onboardingCompleted": true
+    },
     "cyhguin@gmail.com": {
       "email": "cyhguin@gmail.com",
       "name": "cyhguin",
@@ -393,6 +1038,9 @@
       ]
     }
   },
+  "notifications": [],
+  "roomInvites": [],
+  "roomReadMarkers": {},
   "feedbacks": [
     {
       "id": "fb-seed-1",

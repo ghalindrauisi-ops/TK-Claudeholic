@@ -32,11 +32,14 @@ def _is_leader(request, room):
 
 def _serialize_room(room):
     leader_email = (room.leader_email or "").strip().lower()
-    leader_profile = (
-        StudentProfile.objects.select_related("user").filter(user__email__iexact=leader_email).first()
-        if leader_email
-        else None
-    )
+    member_emails = [str(e).strip().lower() for e in (room.member_emails or []) if str(e).strip()]
+    lookup_emails = list({e for e in ([leader_email] + member_emails) if e})
+    profiles_by_email = {}
+    if lookup_emails:
+        for prof in StudentProfile.objects.select_related("user").filter(user__email__in=lookup_emails):
+            profiles_by_email[prof.user.email.strip().lower()] = prof
+
+    leader_profile = profiles_by_email.get(leader_email) if leader_email else None
     leader_name = (
         leader_profile.name
         if leader_profile and leader_profile.name
@@ -44,6 +47,24 @@ def _serialize_room(room):
     )
     leader_univ = leader_profile.univ if leader_profile and leader_profile.univ else "Universitas Indonesia"
     leader_photo = leader_profile.photo_url if leader_profile and leader_profile.photo_url else ""
+
+    member_profiles = []
+    for m_email in member_emails:
+        m_prof = profiles_by_email.get(m_email)
+        m_name = (
+            m_prof.name
+            if m_prof and m_prof.name
+            else (m_email.split("@")[0].replace(".", " ").title() if m_email else "Anggota")
+        )
+        member_profiles.append(
+            {
+                "email": m_email,
+                "name": m_name,
+                "univ": m_prof.univ if m_prof and m_prof.univ else "Universitas Indonesia",
+                "major": m_prof.major if m_prof and m_prof.major else "Mahasiswa",
+                "photoUrl": m_prof.photo_url if m_prof and m_prof.photo_url else "",
+            }
+        )
 
     pending_invites = list(
         RoomInvite.objects.filter(room=room, status="pending").values_list("invited_email", flat=True)
@@ -70,6 +91,8 @@ def _serialize_room(room):
         "leaderUniv": leader_univ,
         "leaderPhotoUrl": leader_photo,
         "member_emails": room.member_emails,
+        "member_profiles": member_profiles,
+        "memberProfiles": member_profiles,
         "invitedKeys": invited_emails,
         "invited_emails": invited_emails,
         "invitedList": invited_emails,
@@ -91,6 +114,7 @@ def _serialize_invite(invite):
         if inviter_profile and inviter_profile.name
         else (inviter_email.split("@")[0].replace(".", " ").title() if inviter_email else "Ketua Tim")
     )
+    inviter_photo = inviter_profile.photo_url if inviter_profile and inviter_profile.photo_url else ""
     opp_title = invite.room.opportunity.title if invite.room.opportunity_id and invite.room.opportunity else "Kolaborasi Tim"
     return {
         "id": invite.id,
@@ -101,6 +125,8 @@ def _serialize_invite(invite):
         "invited_by_email": invite.invited_by_email,
         "leader_name": inviter_name,
         "invited_by_name": inviter_name,
+        "leader_photo_url": inviter_photo,
+        "invited_by_photo_url": inviter_photo,
         "status": invite.status,
         "created_at": invite.created_at.isoformat() if invite.created_at else None,
         "responded_at": invite.responded_at.isoformat() if invite.responded_at else None,

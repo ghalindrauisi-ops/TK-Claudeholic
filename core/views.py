@@ -590,6 +590,9 @@ def opportunity_detail(request, opp_id: int):
             if err:
                 return JsonResponse({"error": err}, status=400)
             updates["deadline"] = parsed
+            # Jika tenggat diperpanjang ke masa depan dan status belum diubah manual, buka kembali opportunity yang sempat auto-closed
+            if "status" not in updates and opp.status == "closed" and parsed > timezone.now():
+                updates["status"] = "published"
 
     if updates:
         for field, val in updates.items():

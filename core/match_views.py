@@ -140,7 +140,7 @@ def _serialize_discover_profile(profile: StudentProfile, friend_info=None, invit
         "interests": profile.interests if isinstance(profile.interests, list) else [],
         "skills": profile.skills if isinstance(profile.skills, list) else [],
         "achievements_count": len(profile.achievements) if isinstance(profile.achievements, list) else 0,
-        "verified": profile.auth_provider == "google",
+        "verified": profile.auth_provider in ("sso_ui", "google"),
         "friend_status": f_info["status"],
         "friend_request_id": f_info["request_id"],
         "match_invite_status": i_info["status"],
