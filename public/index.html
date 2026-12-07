@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SI INFO — Student Information & Collaboration Hub | by Claude Holic</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -624,6 +624,7 @@
               <span class="btn-arrow" aria-hidden="true">→</span>
             </button>
           </div>
+        </div>
 
         <!-- Bottom-Corner Pixel Panda Companion: Cardless + Speech Bubble -->
         <div id="hero-panda-companion" class="hero-panda-companion" role="button" tabindex="0" title="Klik atau gerakkan kursor untuk membangunkan panda">
@@ -964,7 +965,7 @@
     <button type="button" class="mobile-drawer-link active" data-tab="explore">Explore</button>
     <button type="button" class="mobile-drawer-link" data-tab="rooms">Team Rooms</button>
     <button type="button" class="mobile-drawer-link" data-tab="match">Smart Match</button>
-    <button type="button" class="mobile-drawer-link" data-tab="saved">Saved</button>
+    <button type="button" class="mobile-drawer-link" data-tab="save">Saved</button>
     <button type="button" class="mobile-drawer-link" data-tab="calendar">Kalender</button>
     <button type="button" class="mobile-drawer-link" data-tab="friends">Teman</button>
   </div>
@@ -972,7 +973,7 @@
     <button type="button" class="mobile-drawer-action" id="mobile-drawer-post">+ Posting Info</button>
     <button type="button" class="mobile-drawer-action" id="mobile-drawer-ach">+ Prestasi</button>
   </div>
-</div>>
+</div>
 </header>
 
     <!-- Guest Read-Only Banner -->
@@ -1980,6 +1981,14 @@
   <!-- Toast Notification -->
   <div id="toast-box" class="toast-box hidden" role="status"></div>
 
+  <!-- Floating Action Button (+ Posting khusus Mobile) -->
+<button type="button" id="mobile-fab-post" class="mobile-fab-post" aria-label="Posting Info Baru" title="Posting Info Baru">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    </button>
+
   <script src="/vendor/lenis/lenis.min.js"></script>
   <script src="/vendor/gsap/gsap.min.js"></script>
   <script src="/vendor/gsap/ScrollTrigger.min.js"></script>
@@ -1994,12 +2003,5 @@
   </script>
   <script src="motion.js"></script>
   <script src="app.js"></script>
-<!-- Floating Action Button (+ Posting khusus Mobile) -->
-<button type="button" id="mobile-fab-post" class="mobile-fab-post" aria-label="Posting Info Baru" title="Posting Info Baru">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-        <line x1="12" y1="5" x2="12" y2="19"></line>
-        <line x1="5" y1="12" x2="19" y2="12"></line>
-      </svg>
-    </button>
 </body>
 </html>

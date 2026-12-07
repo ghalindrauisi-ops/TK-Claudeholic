@@ -1510,13 +1510,13 @@ function saveLastPageState() {
       selectedOppId: state.selectedOppId || null,
       selectedCategory: state.selectedCategory || "Semua"
     };
-    sessionStorage.setItem(LAST_PAGE_STATE_KEY, JSON.stringify(payload));
+    localStorage.setItem(LAST_PAGE_STATE_KEY, JSON.stringify(payload));
   } catch (_err) {}
 }
 
 function getLastPageState() {
   try {
-    const raw = sessionStorage.getItem(LAST_PAGE_STATE_KEY);
+    const raw = localStorage.getItem(LAST_PAGE_STATE_KEY);
     if (!raw) return null;
     return JSON.parse(raw);
   } catch (_err) {
@@ -1909,25 +1909,45 @@ function triggerPandaTransition(modeOrLabel, labelOrCb, maybeCb, maybeOpts) {
     callback = maybeCb;
   }
 
-  if (window.SinfoMotion && typeof window.SinfoMotion.playPandaTransition === "function") {
-    window.SinfoMotion.playPandaTransition(mode, labelText, callback, options);
-    return;
-  }
-  if (window.SinfoMotion && typeof window.SinfoMotion.playPandaSatayTransition === "function") {
-    window.SinfoMotion.playPandaSatayTransition(labelText, callback, options);
-    return;
-  }
+  // Pastikan elemen panda loader selalu ter-reset & tampil
   const loader = document.getElementById("panda-loader");
   const label = document.getElementById("panda-loader-label");
   const subLabel = document.getElementById("panda-loader-sub");
+
+  if (window.SinfoMotion && typeof window.SinfoMotion.playPandaTransition === "function") {
+    try {
+      window.SinfoMotion.playPandaTransition(mode, labelText, callback, options);
+      return;
+    } catch (err) {
+      console.warn("Fallback panda loader:", err);
+    }
+  }
+
   if (label) label.textContent = labelText || "Memuat ruang...";
-  if (subLabel && options.subtitle) subLabel.textContent = options.subtitle;
-  if (loader) loader.classList.remove("hidden");
+  if (subLabel) {
+    subLabel.textContent = options.subtitle || "Panda lagi menyiapkan halaman untukmu...";
+  }
+  const loaderCard = document.getElementById("panda-loader-card");
+  if (loaderCard) {
+    loaderCard.className = `panda-loader-card mode-${mode}`;
+  }
+  if (loader) {
+    loader.classList.remove("hidden");
+    loader.classList.add("panda-css-animate");
+    loader.style.setProperty("--panda-hold", "1.2s");
+    loader.style.display = "flex";
+    loader.style.opacity = "1";
+    loader.style.visibility = "visible";
+  }
 
   setTimeout(() => {
     if (typeof callback === "function") callback();
-    if (loader && !options.keepOpen) loader.classList.add("hidden");
-  }, 1550);
+    if (loader && !options.keepOpen) {
+      loader.classList.remove("panda-css-animate");
+      loader.classList.add("hidden");
+      loader.style.display = "";
+    }
+  }, 1200);
 }
 
 // =====================================================================
@@ -2135,7 +2155,8 @@ function syncNavbarAuthUI() {
 function closeMobileDrawers() {
   [
     ["hero-mobile-drawer", "hero-mobile-menu-btn"],
-    ["dash-mobile-drawer", "dash-mobile-menu-btn"]
+    ["dash-mobile-drawer", "dash-mobile-menu-btn"],
+    ["mobile-nav-drawer", "mobile-menu-toggle"]
   ].forEach(([drawerId, btnId]) => {
     const drawer = document.getElementById(drawerId);
     const btn = document.getElementById(btnId);
@@ -2146,6 +2167,10 @@ function closeMobileDrawers() {
 
 function switchTab(tabName, withLoader = true) {
   hideRoomHoverPopoutImmediate();
+  const prevTab = state.activeTab;
+  state.activeTab = tabName;
+  saveLastPageState();
+
   const executeSwitch = () => {
     if (tabName !== "opp-detail" && window.SinfoMotion && typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
       window.SinfoMotion.destroyOppOtherPinnedScroll();
@@ -2155,9 +2180,9 @@ function switchTab(tabName, withLoader = true) {
       state.profileReturnTarget = null;
       setChatComposerError("");
     }
-    if (tabName === "profile" && state.activeTab !== "profile" && state.activeTab !== "opp-detail") {
-      state.returnTab = ["explore", "rooms", "friends", "match", "save", "calendar"].includes(state.activeTab)
-        ? state.activeTab
+    if (tabName === "profile" && prevTab !== "profile" && prevTab !== "opp-detail") {
+      state.returnTab = ["explore", "rooms", "friends", "match", "save", "calendar"].includes(prevTab)
+        ? prevTab
         : "explore";
     }
     state.activeTab = tabName;
@@ -2186,97 +2211,57 @@ function switchTab(tabName, withLoader = true) {
       }
     }
 
-    document.querySelectorAll(".dash-nav-btn").forEach((btn) => {
+    document.querySelectorAll(".tab-section").forEach((sec) => {
+      sec.classList.add("hidden");
+    });
+
+    const targetSection = document.getElementById(`tab-${tabName}`);
+    if (targetSection) {
+      targetSection.classList.remove("hidden");
+    }
+
+    document.querySelectorAll(".dash-nav-btn[data-tab], .mobile-drawer-link[data-tab]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === navMatchTab);
     });
 
-    const mobileLabel = document.getElementById("dash-mobile-active-label");
-    if (mobileLabel) {
-      const labelMap = {
-        explore: "Explore",
-        rooms: "Rooms",
-        friends: "Teman",
-        match: "Match",
-        save: "Save",
-        calendar: "Kalender",
-        profile: "Profil",
-        "opp-detail": "Info Lomba",
-        chat: "Chat",
-        "user-profile": "Profil"
-      };
-      mobileLabel.textContent = labelMap[tabName] || "Menu";
+    const mobilePill = document.getElementById("mobile-active-tab-pill");
+    const tabLabels = {
+      explore: "Explore",
+      rooms: "Team Rooms",
+      friends: "Teman",
+      match: "Smart Match",
+      save: "Save",
+      calendar: "Kalender",
+      profile: "Profil"
+    };
+    if (mobilePill && tabLabels[navMatchTab]) {
+      mobilePill.textContent = tabLabels[navMatchTab];
     }
 
-    ["explore", "rooms", "friends", "match", "save", "calendar", "profile", "opp-detail", "chat", "user-profile"].forEach((t) => {
-      const sec = document.getElementById(`tab-${t}`);
-      if (sec) sec.classList.toggle("hidden", t !== tabName);
-    });
-
-    document.querySelector(".dashboard-container")?.classList.toggle("opp-detail-active", tabName === "opp-detail");
-
-    const activeSec = document.getElementById(`tab-${tabName}`);
-    if (activeSec && window.SinfoMotion) {
-      const heading = activeSec.querySelector("[data-tab-heading]");
-      if (heading) window.SinfoMotion.revealWordsNow(heading);
-    }
-
-    if (tabName === "explore") renderOpportunities();
-    if (tabName === "rooms") {
-      loadInvitesFromApi();
-      loadLeaderRoomRequestsFromApi();
-      renderRooms();
-    }
+    if (tabName === "explore" && typeof renderOpportunities === "function") renderOpportunities();
+    if (tabName === "rooms" && typeof renderRooms === "function") renderRooms();
     if (tabName === "friends") {
-      loadFriendsFromApi();
-      loadDiscoverableUsersFromApi(document.getElementById("friends-page-find-search")?.value || "");
-      renderFriendsPage();
+      if (typeof renderFriendsPage === "function") renderFriendsPage();
+      if (typeof renderFriendRequests === "function") renderFriendRequests();
     }
-    if (tabName === "match") {
-      loadSmartMatchFromApi();
-      renderSmartMatch();
-    }
-    if (tabName === "save") renderSaved();
-    if (tabName === "calendar") renderCalendar();
-    if (tabName === "profile") renderProfile();
-    if (tabName === "chat") renderActiveChatMessages();
-    if (tabName !== "opp-detail" && window.SinfoMotion) {
-      if (typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
-        window.SinfoMotion.destroyOppOtherPinnedScroll();
-      }
-      if (typeof window.SinfoMotion.scrollToTopImmediate === "function") {
-        window.SinfoMotion.scrollToTopImmediate();
-      }
-      if (typeof window.SinfoMotion.refreshScrollTrigger === "function") {
-        requestAnimationFrame(() => window.SinfoMotion.refreshScrollTrigger());
-      }
-    }
+    if (tabName === "match" && typeof renderSmartMatch === "function") renderSmartMatch();
+    if (tabName === "save" && typeof renderSaved === "function") renderSaved();
+    if (tabName === "calendar" && typeof renderCalendar === "function") renderCalendar();
+    if (tabName === "profile" && typeof renderProfile === "function") renderProfile();
   };
 
   if (withLoader) {
-    const labels = {
-      explore: "Nyam nyam... Membuka Explore",
-      rooms: "Tok tok... Masuk ke Team Rooms",
-      friends: "Tos dulu... Membuka Halaman Teman",
-      match: "Memindai radar... Mencocokkan Rekan Tim",
-      save: "Menjaga tenggat... Membuka Daftar Save",
-      calendar: "Menyusun jadwal... Membuka Kalender Tenggat",
-      profile: "Cek kartu... Membuka Profil Mahasiswa",
-      chat: "Pasang headset... Membuka Ruang Obrolan"
+    const tabMeta = {
+      explore: ["Nyam nyam... Membuka Explore", "Lagi makan sate sambil menyiapkan info terbaru..."],
+      rooms: ["Tok tok... Masuk ke Team Rooms", "Menyiapkan daftar Team Room & kolaborasi tim..."],
+      friends: ["Hai teman! Membuka Jaringan", "Menyiapkan daftar teman dan rekan mahasiswa..."],
+      match: ["Memindai radar... Smart Match", "Mencocokkan keahlian dan minat tim terbaik untukmu..."],
+      save: ["Menjaga tenggat... Membuka Save", "Mengumpulkan daftar info tersimpan & hitung mundur..."],
+      calendar: ["Membuka Kalender Tenggat", "Menyusun jadwal tenggat lomba, workshop, dan event..."],
+      profile: ["Cek kartu... Membuka Profil", "Menyiapkan profil akademik dan portofoliomu..."]
     };
-    const modeMap = {
-      explore: "explore",
-      rooms: "rooms",
-      friends: "friends",
-      match: "match",
-      save: "save",
-      calendar: "calendar",
-      profile: "profile",
-      "user-profile": "user-profile",
-      chat: "chat",
-      "opp-detail": "opp-detail"
-    };
-    const pandaMode = modeMap[tabName] || "explore";
-    triggerPandaTransition(pandaMode, labels[tabName] || "Memuat ruang...", executeSwitch);
+    const [title, subtitle] = tabMeta[tabName] || ["Memuat ruang...", "Panda lagi menyiapkan halaman untukmu..."];
+    triggerPandaTransition(tabName, title, executeSwitch, { subtitle });
   } else {
     executeSwitch();
   }
@@ -2955,7 +2940,7 @@ function getDiscoverablePeers() {
   // Saat login dengan backend aktif, tampilkan hanya akun mahasiswa terdaftar nyata dari database
   // (bukan kandidat dummy atau data pembuka room non-user yang tidak bisa di-Add Friend)
   if (!ENABLE_BACKEND_SYNC || !state.user) {
-    if (!state.discoveredApiUsers.length) {
+    if (!state.discoveredApiUsers.length && typeof SMART_MATCH_CANDIDATES !== "undefined") {
       SMART_MATCH_CANDIDATES.forEach((c) =>
         register({
           friendKey: c.id,
@@ -5007,10 +4992,14 @@ function renderSmartMatch() {
           invited: Boolean(c.invited)
         };
       })
-    : SMART_MATCH_CANDIDATES;
+    : (typeof SMART_MATCH_CANDIDATES !== "undefined" ? SMART_MATCH_CANDIDATES : []);
 
-  if (usingApi && !candidates.length) {
-    grid.innerHTML = `<p class="empty-state-text">Belum ada kandidat mahasiswa lain yang terdaftar untuk dicocokkan saat ini.</p>`;
+  if (!candidates.length) {
+    grid.innerHTML = `<p class="empty-state-text">${
+      usingApi
+        ? "Belum ada kandidat mahasiswa lain yang terdaftar untuk dicocokkan saat ini."
+        : "Masuk dengan SSO UI untuk melihat rekomendasi Smart Match yang dipersonalisasi."
+    }</p>`;
     return;
   }
 
@@ -7622,7 +7611,8 @@ async function bootstrapFromServer() {
     if (state.activeTab === "profile") renderProfile();
   } catch (_err) {
     if (!state.roomsLoadedFromApi && !state.rooms.length) {
-      state.rooms = FALLBACK_ROOMS.map(normalizeClientRoom).filter(Boolean);
+      const fallbackRooms = typeof FALLBACK_ROOMS !== "undefined" ? FALLBACK_ROOMS : [];
+      state.rooms = fallbackRooms.map(normalizeClientRoom).filter(Boolean);
       if (state.activeTab === "rooms") renderRooms();
     }
   }
@@ -7946,6 +7936,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   } else if (!savedPage && state.user) {
     enterDashboard("Semua", "explore");
+  } else {
+    // Jika berada di Hero View, pastikan Panda Companion tetap aktif & terlihat
+    window.SinfoMotion?.initHeroPandaCompanion?.();
   }
 
   if (window.SinfoMotion) {
@@ -8084,8 +8077,9 @@ document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
         document.body.classList.remove("dashboard-active");
         saveLastPageState();
         if (window.SinfoMotion) {
-          window.SinfoMotion.scrollToTopImmediate();
-          window.SinfoMotion.refreshScrollTrigger();
+          window.SinfoMotion.scrollToTopImmediate?.();
+          window.SinfoMotion.refreshScrollTrigger?.();
+          window.SinfoMotion.initHeroPandaCompanion?.();
         }
       },
       { subtitle: "Lagi makan sate sambil membawamu kembali ke beranda awal SI INFO..." }
@@ -9242,9 +9236,9 @@ document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
 });
 
 (function initMobileNavDropdown() {
-  const toggleBtn = document.getElementById("mobile-menu-toggle");
-  const drawer = document.getElementById("mobile-nav-drawer");
-  const activePill = document.getElementById("mobile-active-tab-pill");
+  const toggleBtn = document.getElementById("mobile-menu-toggle") || document.getElementById("dash-mobile-menu-btn");
+  const drawer = document.getElementById("mobile-nav-drawer") || document.getElementById("dash-mobile-drawer");
+  const activePill = document.getElementById("mobile-active-tab-pill") || document.getElementById("dash-mobile-active-label");
 
   if (!toggleBtn || !drawer) return;
 
@@ -9253,7 +9247,6 @@ document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
     toggleBtn.setAttribute("aria-expanded", String(isOpen));
   }
 
-  // Toggle buka/tutup saat tombol Explore diklik
   toggleBtn.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -9261,33 +9254,39 @@ document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
     setDrawerOpen(!currentlyOpen);
   });
 
-  // Klik salah satu item di dalam dropdown (Explore, Team Rooms, dll.)
-  drawer.querySelectorAll(".mobile-drawer-link").forEach((linkBtn) => {
+  drawer.querySelectorAll("[data-tab]").forEach((linkBtn) => {
     linkBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       const targetTab = linkBtn.dataset.tab;
       const labelText = linkBtn.textContent.trim();
 
-      // Update status active & teks pill di navbar
-      drawer.querySelectorAll(".mobile-drawer-link").forEach((b) => b.classList.remove("active"));
+      drawer.querySelectorAll("[data-tab]").forEach((b) => b.classList.remove("active"));
       linkBtn.classList.add("active");
       if (activePill) activePill.textContent = labelText;
 
-      // Tutup dropdown
       setDrawerOpen(false);
 
-      // Pindah ke view dashboard jika masih di landing page, lalu klik tombol tab desktop yang sesuai
-      if (typeof switchDashboardTab === "function") {
-        switchDashboardTab(targetTab);
-      } else {
-        const desktopBtn = document.querySelector(`.dash-nav-btn[data-tab="${targetTab}"]`);
-        if (desktopBtn) desktopBtn.click();
+      const isDashVisible = !document.getElementById("dashboard-view")?.classList.contains("hidden");
+      const openTab = (tab) => {
+        if (!isDashVisible) {
+          enterDashboard(state.selectedCategory || "Semua", tab);
+        } else {
+          switchTab(tab, true);
+        }
+      };
+
+      if (targetTab === "save") {
+        requireAuth("Masuk dengan SSO UI untuk melihat daftar kegiatan yang kamu simpan.", () => {
+          openTab("save");
+        });
+        return;
       }
+
+      openTab(targetTab);
     });
   });
 
-  // Klik tombol aksi cepat di bawah drawer (+ Posting Info / + Prestasi)
-  const drawerPostBtn = document.getElementById("mobile-drawer-post");
+  const drawerPostBtn = document.getElementById("mobile-drawer-post") || document.getElementById("dash-mobile-post-btn");
   if (drawerPostBtn) {
     drawerPostBtn.addEventListener("click", () => {
       setDrawerOpen(false);
@@ -9295,15 +9294,14 @@ document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
     });
   }
 
-  const drawerAchBtn = document.getElementById("mobile-drawer-ach");
+  const drawerAchBtn = document.getElementById("mobile-drawer-ach") || document.getElementById("dash-mobile-add-ach-btn");
   if (drawerAchBtn) {
     drawerAchBtn.addEventListener("click", () => {
       setDrawerOpen(false);
-      document.getElementById("btn-add-ach")?.click();
+      openAchIntModal("achievement");
     });
   }
 
-  // Tutup dropdown otomatis jika user tap di luar area navbar
   document.addEventListener("click", (e) => {
     if (!drawer.classList.contains("hidden") && !drawer.contains(e.target) && !toggleBtn.contains(e.target)) {
       setDrawerOpen(false);

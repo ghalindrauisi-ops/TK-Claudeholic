@@ -1,3 +1,9 @@
+
+
+Gemini adalah AI dan dapat membuat kesalahan.
+
+Ikon CSS
+styles
 :root {
   --sky-top: #0E1F2F;
   --sky-indigo: #0E1B48;
@@ -23,6 +29,8 @@
 
 html, body {
   min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 100%;
   font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--text-primary);
   background: linear-gradient(155deg, var(--sky-top) 0%, var(--sky-indigo) 38%, var(--sky-violet) 72%, var(--sky-pink) 100%);
@@ -620,6 +628,7 @@ html.light .profile-photo-remove-btn:hover {
 .hero-main {
   position: relative;
   min-height: calc(100vh - 96px);
+  min-height: calc(100dvh - 96px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1256,14 +1265,14 @@ html.light .profile-photo-remove-btn:hover {
   background-color: rgba(14, 31, 47, 0.76);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23E2CAD8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 0.72rem center;
-  background-size: 12px 12px;
+  background-position: right 0.6rem center;
+  background-size: 10px 10px;
   color: var(--text-secondary);
   border: 1px solid rgba(226, 202, 216, 0.18);
-  padding: 0.45rem 2.05rem 0.45rem 0.88rem;
+  padding: 0.3rem 1.6rem 0.3rem 0.75rem;
   border-radius: 999px;
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
   outline: none;
@@ -1362,7 +1371,7 @@ html.light .profile-photo-remove-btn:hover {
 
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(345px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 1.35rem;
   align-items: stretch;
 }
@@ -6127,8 +6136,8 @@ html.light .friends-panel-title {
   display: flex;
   flex-direction: column;
   gap: 0.18rem;
-  min-width: 200px;
-  flex: 1 1 auto;
+  min-width: 0;
+  flex: 1 1 180px;
 }
 
 .invite-row-title {
@@ -7579,8 +7588,9 @@ html.light .profile-form-avatar-row {
 
 .avatar-adjust-stage {
   position: relative;
-  width: 280px;
-  height: 280px;
+  width: min(280px, 100%);
+  height: auto;
+  aspect-ratio: 1 / 1;
   max-width: 100%;
   border-radius: 18px;
   overflow: hidden;
@@ -7792,4 +7802,155 @@ html.light .btn-request-join:hover:not(:disabled) {
 .mobile-nav-drawer {
   z-index: 120 !important;
   pointer-events: auto;
+}
+
+@media (max-width: 560px) {
+  .calendar-month-card, .calendar-agenda-card { padding: 0.85rem; border-radius: 18px; }
+  .calendar-month-toolbar { flex-wrap: wrap; gap: 0.5rem; }
+  .calendar-month-nav { width: 100%; justify-content: space-between; gap: 0.4rem; }
+  .calendar-month-nav .opp-other-arrow-btn { min-width: 0; padding: 0.3rem 0.6rem; font-size: 0.72rem; }
+  .calendar-month-title { min-width: 0; flex: 1; font-size: 0.95rem; }
+  .calendar-weekdays, .calendar-days-grid { gap: 0.2rem; }
+  .cal-cell { min-height: 42px; padding: 0.25rem 0.1rem; border-radius: 10px; }
+  .cal-day-num { font-size: 0.75rem; }
+  .calendar-agenda-head .btn-primary-indigo { width: 100%; }
+  .calendar-agenda-list { max-height: none; }
+}
+/* =========================================================
+   RESPONSIVE HARDENING PATCH (FLEX/GRID OVERFLOW, MOBILE & MODALS)
+   ========================================================= */
+.tab-section,
+.dashboard-container,
+.section-header-glass,
+.section-header-glass > div,
+.opp-card,
+.room-card,
+.match-card,
+.profile-card,
+.opp-detail-page-shell,
+.opp-detail-page-hero,
+.opp-detail-rooms-panel,
+.opp-other-pinned-section,
+.opp-other-pinned-stage,
+.opp-other-viewport,
+.room-elongated-card,
+.room-elongated-main,
+.friends-panel-card,
+.calendar-month-card,
+.calendar-agenda-card,
+.chat-page-shell,
+.chat-page-card,
+.profile-page-shell,
+.profile-wrapper {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.inline-input-row input,
+.chat-composer-form input {
+  min-width: 0;
+}
+
+.card-bottom-bar {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .hero-main {
+    min-height: auto;
+    padding: 2rem 1rem 2.5rem;
+  }
+
+  .hero-subtitle {
+    font-size: 0.94rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .modal-backdrop {
+    padding: 0.65rem;
+  }
+
+  .modal-card {
+    padding: 1.25rem 1.05rem;
+    border-radius: 20px;
+  }
+
+  .section-header-glass > .btn-primary-indigo,
+  .section-header-glass > .btn-friend-mini {
+    width: 100%;
+  }
+
+  .toast-box {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(4.85rem + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 1.5rem);
+    text-align: center;
+  }
+}
+
+@media (max-width: 540px) {
+  .opp-other-arrow-btn {
+    min-width: 0;
+    padding: 0.34rem 0.72rem;
+  }
+
+  .opp-other-progress-wrap {
+    min-width: 0;
+  }
+
+  .opp-other-progress-track {
+    width: 96px;
+  }
+
+  .opp-other-card {
+    flex: 0 0 calc(100vw - 2.6rem);
+    min-height: 270px;
+    padding: 1.15rem 1.05rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-cta-group {
+    flex-direction: column;
+    width: 100%;
+    gap: 0.75rem;
+  }
+
+  .hero-cta-group .btn-google-hero,
+  .hero-cta-group .btn-explore-hero {
+    width: 100%;
+    max-width: 320px;
+  }
+
+  .room-elongated-card {
+    padding: 0.88rem 0.95rem;
+  }
+
+  .card-bottom-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 400px) {
+  .filter-controls-cluster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #explore-sort-by {
+    grid-column: 1 / -1;
+  }
+
+  .inline-input-row {
+    flex-wrap: wrap;
+  }
+
+  .inline-input-row input {
+    flex: 1 1 100%;
+  }
+
+  .inline-input-row button {
+    width: 100%;
+  }
 }
