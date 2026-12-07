@@ -9237,5 +9237,76 @@ document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
         closeModal(topMost.id);
       }
     }
+    
   });
 });
+
+(function initMobileNavDropdown() {
+  const toggleBtn = document.getElementById("mobile-menu-toggle");
+  const drawer = document.getElementById("mobile-nav-drawer");
+  const activePill = document.getElementById("mobile-active-tab-pill");
+
+  if (!toggleBtn || !drawer) return;
+
+  function setDrawerOpen(isOpen) {
+    drawer.classList.toggle("hidden", !isOpen);
+    toggleBtn.setAttribute("aria-expanded", String(isOpen));
+  }
+
+  // Toggle buka/tutup saat tombol Explore diklik
+  toggleBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const currentlyOpen = !drawer.classList.contains("hidden");
+    setDrawerOpen(!currentlyOpen);
+  });
+
+  // Klik salah satu item di dalam dropdown (Explore, Team Rooms, dll.)
+  drawer.querySelectorAll(".mobile-drawer-link").forEach((linkBtn) => {
+    linkBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const targetTab = linkBtn.dataset.tab;
+      const labelText = linkBtn.textContent.trim();
+
+      // Update status active & teks pill di navbar
+      drawer.querySelectorAll(".mobile-drawer-link").forEach((b) => b.classList.remove("active"));
+      linkBtn.classList.add("active");
+      if (activePill) activePill.textContent = labelText;
+
+      // Tutup dropdown
+      setDrawerOpen(false);
+
+      // Pindah ke view dashboard jika masih di landing page, lalu klik tombol tab desktop yang sesuai
+      if (typeof switchDashboardTab === "function") {
+        switchDashboardTab(targetTab);
+      } else {
+        const desktopBtn = document.querySelector(`.dash-nav-btn[data-tab="${targetTab}"]`);
+        if (desktopBtn) desktopBtn.click();
+      }
+    });
+  });
+
+  // Klik tombol aksi cepat di bawah drawer (+ Posting Info / + Prestasi)
+  const drawerPostBtn = document.getElementById("mobile-drawer-post");
+  if (drawerPostBtn) {
+    drawerPostBtn.addEventListener("click", () => {
+      setDrawerOpen(false);
+      document.getElementById("btn-post-info")?.click();
+    });
+  }
+
+  const drawerAchBtn = document.getElementById("mobile-drawer-ach");
+  if (drawerAchBtn) {
+    drawerAchBtn.addEventListener("click", () => {
+      setDrawerOpen(false);
+      document.getElementById("btn-add-ach")?.click();
+    });
+  }
+
+  // Tutup dropdown otomatis jika user tap di luar area navbar
+  document.addEventListener("click", (e) => {
+    if (!drawer.classList.contains("hidden") && !drawer.contains(e.target) && !toggleBtn.contains(e.target)) {
+      setDrawerOpen(false);
+    }
+  });
+})();

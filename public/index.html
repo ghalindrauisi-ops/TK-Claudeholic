@@ -959,23 +959,20 @@
   </div>
 
   <!-- Compact Mobile Floating Drawer (Dashboard) -->
-  <div id="dash-mobile-drawer" class="mobile-nav-drawer hidden" aria-label="Menu Navigasi Mobile">
-    <div class="mobile-drawer-links">
-      <button type="button" class="mobile-drawer-link dash-nav-btn active" data-tab="explore">Explore</button>
-      <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="rooms">Team Rooms</button>
-      <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="friends">
-        Teman <span id="mobile-friends-count-pill" class="count-badge">0</span>
-      </button>
-      <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="match">Smart Match</button>
-      <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="save">
-        Save <span id="mobile-saved-count-pill" class="count-badge">0</span>
-      </button>
-      <button type="button" class="mobile-drawer-link dash-nav-btn" data-tab="calendar">Kalender Tenggat</button>
-    </div>
-    <div id="dash-mobile-auth-actions" class="mobile-drawer-auth hidden">
-      <button type="button" id="dash-mobile-add-ach-btn" class="mobile-drawer-action">+ Pencapaian &amp; Minat</button>
-    </div>
+  <div class="mobile-nav-drawer hidden" id="mobile-nav-drawer" role="menu">
+  <div class="mobile-drawer-links">
+    <button type="button" class="mobile-drawer-link active" data-tab="explore">Explore</button>
+    <button type="button" class="mobile-drawer-link" data-tab="rooms">Team Rooms</button>
+    <button type="button" class="mobile-drawer-link" data-tab="match">Smart Match</button>
+    <button type="button" class="mobile-drawer-link" data-tab="saved">Saved</button>
+    <button type="button" class="mobile-drawer-link" data-tab="calendar">Kalender</button>
+    <button type="button" class="mobile-drawer-link" data-tab="friends">Teman</button>
   </div>
+  <div class="mobile-drawer-auth">
+    <button type="button" class="mobile-drawer-action" id="mobile-drawer-post">+ Posting Info</button>
+    <button type="button" class="mobile-drawer-action" id="mobile-drawer-ach">+ Prestasi</button>
+  </div>
+</div>>
 </header>
 
     <!-- Guest Read-Only Banner -->

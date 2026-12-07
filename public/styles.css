@@ -7789,3 +7789,7 @@ html.light .btn-request-join:hover:not(:disabled) {
 .hero-cta-group .btn-google-hero:hover .btn-arrow {
   transform: translateX(4px);
 }
+.mobile-nav-drawer {
+  z-index: 120 !important;
+  pointer-events: auto;
+}
