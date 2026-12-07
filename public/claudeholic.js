@@ -86,7 +86,7 @@ function renderCreatorsGrid() {
   grid.innerHTML = creatorsList
     .map(
       (creator) => `
-      <article class="creator-card motion-card rounded-3xl bg-white/90 dark:bg-[#0e1536]/85 backdrop-blur-xl border border-indigo-200/70 dark:border-indigo-200/15 p-5 sm:p-6 flex flex-col items-center justify-between text-center shadow-[0_14px_34px_rgba(79,70,229,0.09)] dark:shadow-[0_18px_42px_rgba(4,7,26,0.38)]">
+      <article class="creator-card motion-card rounded-3xl bg-white/90 dark:bg-[#0E1B48]/85 backdrop-blur-xl border border-indigo-200/70 dark:border-indigo-200/15 p-5 sm:p-6 flex flex-col items-center justify-between text-center shadow-[0_14px_34px_rgba(39,66,93,0.09)] dark:shadow-[0_18px_42px_rgba(14,31,47,0.38)]">
         <div class="w-full">
           <div class="w-full aspect-[4/4.2] rounded-2xl p-0.5 bg-gradient-to-br from-indigo-400/70 via-purple-400/60 to-pink-400/60 mb-5 overflow-hidden shadow-lg bg-slate-100 dark:bg-slate-900">
             <img
@@ -139,7 +139,7 @@ function renderFeedbackList(animate = true) {
 
   if (!chFeedbackList.length) {
     container.innerHTML = `
-      <div class="md:col-span-2 rounded-2xl bg-white/80 dark:bg-[#0e1536]/75 border border-indigo-200/70 dark:border-indigo-200/15 p-6 text-center text-sm text-slate-600 dark:text-slate-400">
+      <div class="md:col-span-2 rounded-2xl bg-white/80 dark:bg-[#0E1B48]/75 border border-indigo-200/70 dark:border-indigo-200/15 p-6 text-center text-sm text-slate-600 dark:text-slate-400">
         Belum ada pesan komunitas. Jadilah yang pertama meninggalkan saran untuk SINFO!
       </div>
     `;
@@ -149,7 +149,7 @@ function renderFeedbackList(animate = true) {
   container.innerHTML = chFeedbackList
     .map(
       (item) => `
-      <article class="feedback-msg-card motion-card rounded-2xl bg-white/90 dark:bg-[#0e1536]/80 backdrop-blur-xl border border-indigo-200/70 dark:border-indigo-200/15 p-5 flex flex-col justify-between gap-3 shadow-[0_12px_28px_rgba(79,70,229,0.07)] dark:shadow-[0_14px_34px_rgba(4,7,26,0.34)]">
+      <article class="feedback-msg-card motion-card rounded-2xl bg-white/90 dark:bg-[#0E1B48]/80 backdrop-blur-xl border border-indigo-200/70 dark:border-indigo-200/15 p-5 flex flex-col justify-between gap-3 shadow-[0_12px_28px_rgba(39,66,93,0.07)] dark:shadow-[0_14px_34px_rgba(14,31,47,0.34)]">
         <p class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">“${escapeHtmlSafe(item.message)}”</p>
         <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-900/10 dark:border-white/10 text-xs">
           <span class="font-bold text-indigo-700 dark:text-indigo-300 truncate">${escapeHtmlSafe(item.name || "Mahasiswa")}</span>

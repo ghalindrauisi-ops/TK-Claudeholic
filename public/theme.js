@@ -60,7 +60,7 @@
       overlay.setAttribute("role", "status");
       overlay.setAttribute("aria-live", "polite");
       overlay.style.cssText =
-        "position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.75rem;pointer-events:none;background:rgba(6,10,32,0.56);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;";
+        "position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.75rem;pointer-events:none;background:rgba(14,31,47,0.62);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;";
       document.body.appendChild(overlay);
     }
 
@@ -71,13 +71,13 @@
       : "Panda bangun dari tempat tidur, siap berkarya di Mode Terang!";
 
     overlay.innerHTML = `
-      <div id="ch-tp-bubble" style="padding:0.62rem 1.05rem;border-radius:18px;background:${isSleep ? "rgba(15,23,54,0.9)" : "rgba(255,255,255,0.95)"};color:${isSleep ? "#f8fafc" : "#1e1b4b"};border:1px solid ${isSleep ? "rgba(165,180,252,0.38)" : "rgba(99,102,241,0.3)"};box-shadow:0 12px 28px rgba(4,7,26,0.32);text-align:center;max-width:300px;">
+      <div id="ch-tp-bubble" style="padding:0.62rem 1.05rem;border-radius:18px;background:${isSleep ? "rgba(14,27,72,0.94)" : "rgba(255,255,255,0.95)"};color:${isSleep ? "#F5F2F6" : "#0E1B48"};border:1px solid ${isSleep ? "rgba(135,167,208,0.42)" : "rgba(39,66,93,0.32)"};box-shadow:0 12px 28px rgba(14,31,47,0.34);text-align:center;max-width:300px;">
         <p style="font-weight:800;font-size:0.88rem;margin:0 0 0.14rem;">${title}</p>
         <p style="font-size:0.74rem;opacity:0.82;margin:0;">${sub}</p>
       </div>
-      <svg id="ch-theme-panda-svg" viewBox="-4 -3 44 35" width="210" height="168" shape-rendering="crispEdges" style="overflow:visible;filter:drop-shadow(0 14px 24px rgba(4,7,26,0.48));">
+      <svg id="ch-theme-panda-svg" viewBox="-4 -3 44 35" width="210" height="168" shape-rendering="crispEdges" style="overflow:visible;filter:drop-shadow(0 14px 24px rgba(14,31,47,0.48));">
         <!-- Cozy Pixel Bed Back Layer -->
-        <rect x="0" y="29" width="36" height="2" fill="#090D26" opacity="0.5"/>
+        <rect x="0" y="29" width="36" height="2" fill="#0E1F2F" opacity="0.5"/>
         <rect x="0" y="7" width="3" height="2" fill="#B45309"/>
         <rect x="0" y="9" width="4" height="18" fill="#78350F"/>
         <rect x="1" y="10" width="2" height="14" fill="#92400E"/>
@@ -85,10 +85,10 @@
         <rect x="31" y="17" width="3" height="2" fill="#B45309"/>
         <rect x="30" y="19" width="4" height="8" fill="#78350F"/>
         <rect x="31" y="20" width="2" height="5" fill="#92400E"/>
-        <rect x="3" y="10" width="19" height="9" fill="#C7D2FE"/>
-        <rect x="4" y="11" width="17" height="7" fill="#E0E7FF"/>
+        <rect x="3" y="10" width="19" height="9" fill="#E2CAD8"/>
+        <rect x="4" y="11" width="17" height="7" fill="#E2CAD8"/>
         <rect x="5" y="12" width="15" height="5" fill="#F8FAFC"/>
-        <rect x="3" y="18" width="19" height="1" fill="#A5B4FC"/>
+        <rect x="3" y="18" width="19" height="1" fill="#87A7D0"/>
         <rect x="4" y="22" width="27" height="4" fill="#E2E8F0"/>
         <rect x="4" y="22" width="27" height="1" fill="#F8FAFC"/>
         <rect x="0" y="25" width="34" height="3" fill="#78350F"/>
@@ -128,25 +128,25 @@
 
         <!-- Cozy Pixel Blanket Front Layer (completely covers body up to Panda's chin!) -->
         <g id="ch-tp-blanket">
-          <rect x="4" y="17" width="27" height="2" fill="#E0E7FF"/>
+          <rect x="4" y="17" width="27" height="2" fill="#E2CAD8"/>
           <rect x="5" y="17" width="25" height="1" fill="#FFFFFF"/>
-          <rect x="4" y="19" width="27" height="7" fill="#4338CA"/>
-          <rect x="5" y="19" width="25" height="6" fill="#4F46E5"/>
-          <rect x="6" y="20" width="23" height="4" fill="#6366F1"/>
+          <rect x="4" y="19" width="27" height="7" fill="#0E1B48"/>
+          <rect x="5" y="19" width="25" height="6" fill="#27425D"/>
+          <rect x="6" y="20" width="23" height="4" fill="#87A7D0"/>
           <rect x="9" y="21" width="1" height="1" fill="#FDE047"/>
-          <rect x="15" y="20" width="2" height="1" fill="#C7D2FE"/>
+          <rect x="15" y="20" width="2" height="1" fill="#E2CAD8"/>
           <rect x="20" y="22" width="1" height="1" fill="#FDE047"/>
-          <rect x="25" y="21" width="2" height="2" fill="#818CF8"/>
-          <rect x="4" y="25" width="27" height="1" fill="#312E81"/>
+          <rect x="25" y="21" width="2" height="2" fill="#C18DB4"/>
+          <rect x="4" y="25" width="27" height="1" fill="#0E1B48"/>
         </g>
 
         ${
           isSleep
             ? `<g id="ch-tp-moon"><rect x="29" y="1" width="3" height="1" fill="#FDE047"/><rect x="28" y="2" width="2" height="4" fill="#FDE047"/><rect x="29" y="6" width="3" height="1" fill="#FDE047"/></g>
                <g id="ch-tp-zzz">
-                 <text class="ch-z" x="20" y="14" fill="#A5B4FC" font-size="3.6" font-weight="800" font-family="monospace">z</text>
-                 <text class="ch-z" x="23.5" y="11" fill="#C7D2FE" font-size="4.2" font-weight="800" font-family="monospace">z</text>
-                 <text class="ch-z" x="27" y="7.5" fill="#E0E7FF" font-size="4.8" font-weight="800" font-family="monospace">Z</text>
+                 <text class="ch-z" x="20" y="14" fill="#87A7D0" font-size="3.6" font-weight="800" font-family="monospace">z</text>
+                 <text class="ch-z" x="23.5" y="11" fill="#E2CAD8" font-size="4.2" font-weight="800" font-family="monospace">z</text>
+                 <text class="ch-z" x="27" y="7.5" fill="#E2CAD8" font-size="4.8" font-weight="800" font-family="monospace">Z</text>
                  <text class="ch-z" x="31" y="4" fill="#FDE047" font-size="5.6" font-weight="800" font-family="monospace">Z</text>
                </g>`
             : `<g id="ch-tp-sun">

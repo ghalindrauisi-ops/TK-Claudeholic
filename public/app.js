@@ -1569,7 +1569,7 @@ function resolveLeaderPhoto(email, explicitPhoto) {
   return "";
 }
 
-function renderLeaderAvatarHTML(name, photoUrl, bgColor = "#4f46e5", email = "") {
+function renderLeaderAvatarHTML(name, photoUrl, bgColor = "#0E1B48", email = "") {
   const resolved = resolveLeaderPhoto(email, photoUrl);
   const safePhoto = resolved && isSafeAvatarSrc(resolved) ? resolved : "";
   if (safePhoto) {
@@ -1578,7 +1578,7 @@ function renderLeaderAvatarHTML(name, photoUrl, bgColor = "#4f46e5", email = "")
   return `<span class="room-leader-avatar" style="background:${escapeHTML(bgColor)}">${escapeHTML(getInitials(name))}</span>`;
 }
 
-function renderSmallAvatarHTML(name, photoUrl, { bgColor = "#4f46e5", className = "opener-avatar", email = "", style = "" } = {}) {
+function renderSmallAvatarHTML(name, photoUrl, { bgColor = "#0E1B48", className = "opener-avatar", email = "", style = "" } = {}) {
   const resolved = resolveLeaderPhoto(email, photoUrl);
   const safePhoto = resolved && isSafeAvatarSrc(resolved) ? resolved : "";
   const profileAttr = email ? ` data-view-user-profile="${escapeHTML(email)}" title="Lihat profil ${escapeHTML(name)}"` : ` title="${escapeHTML(name)}"`;
@@ -2331,7 +2331,7 @@ function createOpportunityCardHTML(opp) {
   const regUrl = sanitizeExternalUrl(opp.registrationUrl);
   const competitive = isCompetitiveOpportunity(opp);
   const interestedCount = Number(opp.interestedCount || 0);
-  const palette = ["#4f46e5", "#7c3aed", "#0ea5e9", "#10b981", "#f59e0b"];
+  const palette = ["#0E1B48", "#27425D", "#7A426E", "#3B5A7A", "#5B4468"];
 
   let bottomInfoRowHTML = "";
   if (competitive) {
@@ -2367,7 +2367,7 @@ function createOpportunityCardHTML(opp) {
                     op.name,
                     resolveLeaderPhoto(op.email, op.photoUrl || op.photo_url || ""),
                     {
-                      bgColor: op.color || "#4f46e5",
+                      bgColor: op.color || "#0E1B48",
                       className: "opener-avatar",
                       email: op.email || ""
                     }
@@ -3277,7 +3277,7 @@ function renderIncomingFriendRequests() {
       <div class="invite-row" data-friend-req-id="${escapeHTML(reqId)}">
         <div class="invite-row-info-with-avatar ${fromEmail ? "is-profile-clickable" : ""}" ${fromEmail ? `data-view-user-profile="${escapeHTML(fromEmail)}"` : ""}>
           ${renderSmallAvatarHTML(fromName, fromPhoto, {
-            bgColor: "#4f46e5",
+            bgColor: "#0E1B48",
             className: "opener-avatar",
             email: fromEmail,
             style: "margin-left:0;width:38px;height:38px;font-size:0.8rem;"
@@ -3514,7 +3514,7 @@ function renderActiveChatMessages(opts = {}) {
         m.sender_photo ||
         (isOwn ? state.user?.photoUrl || "" : cachedProfile?.photoUrl || "");
       const avatarHTML = renderSmallAvatarHTML(m.senderName || "Mahasiswa", avatarPhoto, {
-        bgColor: isOwn ? "#4f46e5" : "#7c3aed",
+        bgColor: isOwn ? "#0E1B48" : "#7A426E",
         className: "chat-msg-avatar",
         email: senderEmail
       });
@@ -3744,7 +3744,7 @@ async function openRoomChatModal(roomId) {
     if (subEl) subEl.textContent = `${room.oppTitle} • Ketua: ${formatShortLeaderName(room.leaderName)}`;
     if (avatarWrap) {
       avatarWrap.innerHTML = renderSmallAvatarHTML(room.leaderName || room.roomName, resolveLeaderPhoto(room.leaderEmail, room.leaderPhotoUrl), {
-        bgColor: "#4f46e5",
+        bgColor: "#0E1B48",
         className: "opener-avatar",
         email: room.leaderEmail || "",
         style: "width:40px;height:40px;margin-left:0;font-size:0.84rem;"
@@ -3831,7 +3831,7 @@ async function openFriendChatModal(friend) {
     if (subEl) subEl.textContent = `${friend.univ || "Universitas Indonesia"} • ${friend.major || "Mahasiswa"}`;
     if (avatarWrap) {
       avatarWrap.innerHTML = renderSmallAvatarHTML(friend.name, partnerPhoto, {
-        bgColor: "#4f46e5",
+        bgColor: "#0E1B48",
         className: "opener-avatar",
         email: partnerEmail,
         style: "width:40px;height:40px;margin-left:0;font-size:0.84rem;"
@@ -4002,7 +4002,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
     <article class="room-elongated-card motion-card" data-room-card="${escapeHTML(room.id)}">
       <div class="room-elongated-main">
         <div class="room-elongated-avatar-col ${room.leaderEmail ? "is-profile-clickable" : ""}" ${room.leaderEmail ? `data-view-user-profile="${escapeHTML(room.leaderEmail)}"` : ""} title="Lihat profil ${escapeHTML(room.leaderName)} (${escapeHTML(room.leaderUniv)})">
-          ${renderLeaderAvatarHTML(room.leaderName, leaderPhoto, "#4f46e5", room.leaderEmail)}
+          ${renderLeaderAvatarHTML(room.leaderName, leaderPhoto, "#0E1B48", room.leaderEmail)}
         </div>
 
         <div class="room-elongated-info">
@@ -4059,7 +4059,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
                         (mEmail) => `
                         <span class="room-member-chip">
                           ${renderSmallAvatarHTML(memberDisplayName(mEmail), memberPhoto(mEmail), {
-                            bgColor: "#4f46e5",
+                            bgColor: "#0E1B48",
                             className: "room-member-chip-avatar",
                             email: mEmail
                           })}
@@ -4079,9 +4079,12 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
             isSelfLeader && joinRequests.length
               ? `
                 <div class="room-requests-drawer">
-                  <button type="button" class="btn-toggle-letters" data-toggle-room-letters="${escapeHTML(room.id)}">
+                  <button type="button" class="btn-toggle-letters" data-toggle-room-letters="${escapeHTML(room.id)}" aria-expanded="${isExpanded ? "true" : "false"}">
                     <span>${pendingRequestsCount ? `${pendingRequestsCount} Permintaan Masuk` : `${joinRequests.length} Riwayat Cover Letter`}</span>
-                    <span class="letters-toggle-arrow">${isExpanded ? "Tutup" : "Lihat"}</span>
+                    <span class="letters-toggle-arrow">
+                      <span class="letters-toggle-label">${isExpanded ? "Tutup" : "Lihat"}</span>
+                      <svg class="dropdown-chevron-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                    </span>
                   </button>
                   <div class="room-letters-list ${isExpanded ? "" : "hidden"}">
                     ${joinRequests
@@ -4093,7 +4096,7 @@ function buildElongatedActiveRoomCardHTML(room, { showTargetOpp = false } = {}) 
                         <div class="room-letter-head">
                           <div class="friend-row-info ${req.email ? "is-profile-clickable" : ""}" ${req.email ? `data-view-user-profile="${escapeHTML(req.email)}"` : ""}>
                             ${renderSmallAvatarHTML(req.name, req.photoUrl || findCachedProfileByEmail(req.email)?.photoUrl || "", {
-                              bgColor: "#7c3aed",
+                              bgColor: "#7A426E",
                               className: "opener-avatar",
                               email: req.email,
                               style: "margin-left:0;"
@@ -4442,7 +4445,7 @@ function renderIncomingInvites() {
       <div class="invite-row" data-invite-id="${escapeHTML(inv.id)}">
         <div class="invite-row-info-with-avatar ${inviterEmail ? "is-profile-clickable" : ""}" ${inviterEmail ? `data-view-user-profile="${escapeHTML(inviterEmail)}"` : ""}>
           ${renderSmallAvatarHTML(inviterName, inviterPhoto, {
-            bgColor: "#4f46e5",
+            bgColor: "#0E1B48",
             className: "opener-avatar",
             email: inviterEmail,
             style: "margin-left:0;width:38px;height:38px;font-size:0.8rem;"
@@ -4627,10 +4630,13 @@ function bindElongatedRoomCardEvents(container, onUpdated) {
 
       const drawer = btn.closest(".room-requests-drawer");
       const listEl = drawer?.querySelector(".room-letters-list");
+      const labelEl = btn.querySelector(".letters-toggle-label");
       const arrowEl = btn.querySelector(".letters-toggle-arrow");
+      btn.setAttribute("aria-expanded", willExpand ? "true" : "false");
       if (listEl) {
         listEl.classList.toggle("hidden", !willExpand);
-        if (arrowEl) arrowEl.textContent = willExpand ? "Tutup" : "Lihat";
+        if (labelEl) labelEl.textContent = willExpand ? "Tutup" : "Lihat";
+        else if (arrowEl) arrowEl.textContent = willExpand ? "Tutup" : "Lihat";
       } else if (typeof onUpdated === "function") {
         onUpdated();
       }
@@ -4714,7 +4720,7 @@ function renderFriendsPage() {
               <div class="friend-row-card">
                 <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(f.email || f.friendKey)}" title="Lihat profil ${escapeHTML(f.name)}">
                   ${renderSmallAvatarHTML(f.name, f.photoUrl, {
-                    bgColor: "#4f46e5",
+                    bgColor: "#0E1B48",
                     className: "opener-avatar",
                     email: f.email || f.friendKey,
                     style: "margin-left:0;width:36px;height:36px;font-size:0.78rem;"
@@ -4778,7 +4784,7 @@ function renderFriendsPage() {
               <div class="friend-row-card">
                 <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(p.email || p.friendKey)}" title="Lihat profil ${escapeHTML(p.name)}">
                   ${renderSmallAvatarHTML(p.name, p.photoUrl, {
-                    bgColor: "#7c3aed",
+                    bgColor: "#7A426E",
                     className: "opener-avatar",
                     email: p.email || p.friendKey,
                     style: "margin-left:0;width:36px;height:36px;font-size:0.78rem;"
@@ -4882,7 +4888,7 @@ function renderIncomingMatchInvites() {
       <div class="invite-row" data-match-invite-id="${escapeHTML(inv.id)}">
         <div class="invite-row-info-with-avatar ${fromEmail ? "is-profile-clickable" : ""}" ${fromEmail ? `data-view-user-profile="${escapeHTML(fromEmail)}"` : ""}>
           ${renderSmallAvatarHTML(fromName, fromPhoto, {
-            bgColor: "#7c3aed",
+            bgColor: "#7A426E",
             className: "opener-avatar",
             email: fromEmail,
             style: "margin-left:0;width:38px;height:38px;font-size:0.8rem;"
@@ -5036,7 +5042,7 @@ function renderSmartMatch() {
           </div>
           <div class="match-card-profile-row">
             ${renderSmallAvatarHTML(cand.name, cand.photoUrl, {
-              bgColor: "#4f46e5",
+              bgColor: "#0E1B48",
               className: "match-card-avatar",
               email: cand.email || ""
             })}
@@ -5279,7 +5285,7 @@ function renderProfile() {
                   <div class="friend-row-card">
                     <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(f.email || f.friendKey)}" title="Lihat profil ${escapeHTML(f.name)}">
                       ${renderSmallAvatarHTML(f.name, f.photoUrl, {
-                        bgColor: "#4f46e5",
+                        bgColor: "#0E1B48",
                         className: "opener-avatar",
                         email: f.email || f.friendKey,
                         style: "margin-left:0;width:36px;height:36px;font-size:0.78rem;"
@@ -5483,7 +5489,7 @@ function drawAvatarAdjustCanvas(targetCanvas, size = 280) {
   const h = img.naturalHeight || img.height || 1;
 
   ctx.clearRect(0, 0, size, size);
-  ctx.fillStyle = "#0f172a";
+  ctx.fillStyle = "#0E1F2F";
   ctx.fillRect(0, 0, size, size);
 
   const baseScale = Math.max(size / w, size / h);
@@ -6291,7 +6297,7 @@ function openJoinLetterModal(target) {
   if (box) {
     box.innerHTML = `
       ${renderSmallAvatarHTML(targetLeaderName, targetLeaderPhoto, {
-        bgColor: "#4f46e5",
+        bgColor: "#0E1B48",
         className: "opener-avatar",
         email: targetLeaderEmail,
         style: "margin-left:0;width:38px;height:38px;font-size:0.8rem;"
@@ -6589,7 +6595,7 @@ function renderInviteFriendsList() {
                   <div class="friend-row-card">
                     <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(emailLower)}">
                       ${renderSmallAvatarHTML(f.name, f.photoUrl, {
-                        bgColor: "#4f46e5",
+                        bgColor: "#0E1B48",
                         className: "opener-avatar",
                         email: emailLower,
                         style: "margin-left:0;"
@@ -6627,7 +6633,7 @@ function renderInviteFriendsList() {
           <div class="friend-row-card">
             <div class="friend-row-info ${p.email || p.friendKey ? "is-profile-clickable" : ""}" ${p.email || p.friendKey ? `data-view-user-profile="${escapeHTML(p.email || p.friendKey)}"` : ""}>
               ${renderSmallAvatarHTML(p.name, p.photoUrl, {
-                bgColor: "#7c3aed",
+                bgColor: "#7A426E",
                 className: "opener-avatar",
                 email: p.email || p.friendKey,
                 style: "margin-left:0;"
@@ -6711,7 +6717,7 @@ function showRoomHoverPopout(anchorEl, opp) {
       sub: `${r.roomName} · ${r.leaderUniv}`,
       tag: `Slot ${r.slotsFilled}/${r.slotsTotal}`,
       initials: getInitials(r.leaderName),
-      color: "#4f46e5"
+      color: "#0E1B48"
     })),
     ...extraOpeners.map((op) => ({
       name: op.name,
@@ -6720,7 +6726,7 @@ function showRoomHoverPopout(anchorEl, opp) {
       sub: `${op.univ} · ${op.role}`,
       tag: "Buka Room",
       initials: op.initials || getInitials(op.name),
-      color: op.color || "#6366f1"
+      color: op.color || "#27425D"
     }))
   ];
 
@@ -6813,7 +6819,7 @@ return `
         <article class="room-elongated-card room-elongated-opener">
           <div class="room-elongated-main">
             <div class="room-elongated-avatar-col ${op.email ? "is-profile-clickable" : ""}" ${op.email ? `data-view-user-profile="${escapeHTML(op.email)}"` : ""} title="${escapeHTML(op.name)} (${escapeHTML(op.univ)})">
-              ${renderLeaderAvatarHTML(op.name, opPhoto, op.color || "#6366f1", op.email)}
+              ${renderLeaderAvatarHTML(op.name, opPhoto, op.color || "#27425D", op.email)}
             </div>
 
             <div class="room-elongated-info">
@@ -7427,7 +7433,7 @@ function renderFriendsModalContent() {
           <div class="friend-row-card">
             <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(f.email || f.friendKey)}">
               ${renderSmallAvatarHTML(f.name, f.photoUrl, {
-                bgColor: "#4f46e5",
+                bgColor: "#0E1B48",
                 className: "opener-avatar",
                 email: f.email || f.friendKey,
                 style: "margin-left:0;"
@@ -7493,7 +7499,7 @@ function renderFriendsModalContent() {
               <div class="friend-row-card">
                 <div class="friend-row-info is-profile-clickable" data-view-user-profile="${escapeHTML(p.email || p.friendKey)}">
                   ${renderSmallAvatarHTML(p.name, p.photoUrl, {
-                    bgColor: "#7c3aed",
+                    bgColor: "#7A426E",
                     className: "opener-avatar",
                     email: p.email || p.friendKey,
                     style: "margin-left:0;"
