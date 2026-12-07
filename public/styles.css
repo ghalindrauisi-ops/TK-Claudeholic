@@ -304,11 +304,12 @@ html.light .profile-photo-remove-btn:hover { background: #e11d48; color: #fff; }
 .card-bottom-actions { gap: .48rem; flex-wrap: wrap; justify-content: flex-end; }
 .btn-register-card {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 36px; padding: .48rem .98rem; border-radius: 10px; font-size: .81rem; font-weight: 700; text-decoration: none; border: 1px solid rgba(52,211,153,.35); background: #059669; color: #fff; cursor: pointer; transition: transform .16s ease,background .16s ease,box-shadow .16s ease; white-space: nowrap; }
-.btn-primary-indigo:hover, .btn-register-card:hover { transform: translateY(-1px); filter: brightness(1.05); }
-html.light .btn-register-card { border-color: rgba(5,150,105,.3); box-shadow: 0 2px 8px rgba(16,185,129,.14); }
-.skills-wrap { display: flex; flex-wrap: wrap; gap: .45rem; }
-.skill-tag {
-  font-size: .75rem; font-weight: 600; padding: .26rem .65rem; border-radius: 8px; background: rgba(135,167,208,.15); border: 1px solid rgba(135,167,208,.2); color: #e2cad8; }
+.btn-register-card {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 36px; padding: .48rem .98rem; border-radius: 10px; font-size: .81rem; font-weight: 700; text-decoration: none; border: 1px solid rgba(253,224,71,.5); background: #f5c431; color: #0e1b48; box-shadow: 0 2px 10px rgba(245,196,49,.18); cursor: pointer; transition: transform .16s ease,background .16s ease,border-color .16s ease,box-shadow .16s ease; white-space: nowrap; }
+.btn-primary-indigo:hover, .btn-register-card:hover { transform: translateY(-1px); }
+.btn-register-card:hover { background: #fbd34d; border-color: rgba(254,240,138,.75); box-shadow: 0 6px 16px rgba(245,196,49,.28); }
+html.light .btn-register-card { background: #f5c431; color: #0e1b48; border-color: rgba(180,125,10,.38); box-shadow: 0 2px 8px rgba(217,158,15,.2); }
+html.light .btn-register-card:hover { background: #eab308; color: #0e1b48; border-color: rgba(161,98,7,.52); box-shadow: 0 4px 14px rgba(217,158,15,.28); }
 .btn-primary-indigo {
   display: inline-flex; align-items: center; justify-content: center; min-height: 38px; background: #a8c0df; color: #0e1b48; border: 1px solid transparent; border-radius: 10px; padding: .58rem 1.12rem; font-size: .85rem; font-weight: 700; cursor: pointer; white-space: nowrap; transition: transform .15s ease,background .15s ease,box-shadow .15s ease; }
 .btn-primary-indigo:hover { background: #bdd0e8; box-shadow: 0 4px 14px rgba(14,31,47,.24); }
