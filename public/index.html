@@ -610,19 +610,20 @@
 
           <div class="hero-cta-group hero-fade-in">
             <button type="button" id="hero-google-btn" class="btn-google-hero">
-              <img src="./assets/asset/makara-ui.webp" alt="Logo UI" class="sso-makara-logo" />
-              <span>Masuk dengan SSO UI</span>
+              <img src="/assets/asset/makara-ui.webp" alt="Makara UI" class="sso-makara-logo">
+              <span>Login with SSO</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
             </button>
 
             <button type="button" id="hero-explore-btn" class="btn-explore-hero">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <circle cx="12" cy="12" r="10"/>
                 <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
               </svg>
               <span>Explore</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
             </button>
           </div>
-        </div>
 
         <!-- Bottom-Corner Pixel Panda Companion: Cardless + Speech Bubble -->
         <div id="hero-panda-companion" class="hero-panda-companion" role="button" tabindex="0" title="Klik atau gerakkan kursor untuk membangunkan panda">
@@ -948,9 +949,12 @@
       </button>
 
       <!-- Menu Toggle Mobile (Paling Kanan: memuat Explore, Team Rooms, Teman, Smart Match, Save, dll) -->
-      <button type="button" id="dash-mobile-menu-btn" class="mobile-menu-toggle" aria-expanded="false" aria-controls="dash-mobile-drawer" aria-label="Buka menu navigasi">
-        <span id="dash-mobile-active-label" class="mobile-active-tab-pill">Explore</span>
-      </button>
+      <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav-drawer">
+  <span class="mobile-active-tab-pill" id="mobile-active-tab-pill">Explore</span>
+  <svg class="dropdown-chevron-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <polyline points="6 9 12 15 18 9"></polyline>
+  </svg>
+</button>
     </div>
   </div>
 
@@ -1995,7 +1999,10 @@
   <script src="app.js"></script>
 <!-- Floating Action Button (+ Posting khusus Mobile) -->
 <button type="button" id="mobile-fab-post" class="mobile-fab-post" aria-label="Posting Info Baru" title="Posting Info Baru">
-  <span aria-hidden="true">+</span>
-</button>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    </button>
 </body>
 </html>
