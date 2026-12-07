@@ -1360,6 +1360,7 @@ async function hydrateSessionFromDjango() {
       await bootstrapFromServer();
       loadFriendsFromApi();
       loadInvitesFromApi();
+      loadSmartMatchFromApi();
       fetchNotifications();
       fetchChatUnread();
       if (fromSso) {
@@ -1368,7 +1369,7 @@ async function hydrateSessionFromDjango() {
       }
       if (state.activeTab === "profile") renderProfile();
       if (state.activeTab === "friends") renderFriendsPage();
-      if (state.activeTab === "match") loadSmartMatchFromApi();
+      if (state.activeTab === "match") renderSmartMatch();
       if (state.activeTab === "rooms") renderRooms();
     } else if (data.authenticated === false && state.user) {
       state.user = null;
@@ -1471,6 +1472,7 @@ const state = {
   pendingInvites: [],
   matchCandidates: [],
   matchLoadedFromApi: false,
+  matchLoading: false,
   incomingMatchInvites: [],
   sentMatchInvites: [],
   unreadRooms: {},
@@ -2238,16 +2240,48 @@ function switchTab(tabName, withLoader = true) {
       mobilePill.textContent = tabLabels[navMatchTab];
     }
 
+    document.querySelector(".dashboard-container")?.classList.toggle("opp-detail-active", tabName === "opp-detail");
+
+    const activeSec = document.getElementById(`tab-${tabName}`);
+    if (activeSec && window.SinfoMotion && typeof window.SinfoMotion.revealWordsNow === "function") {
+      const heading = activeSec.querySelector("[data-tab-heading]");
+      if (heading) window.SinfoMotion.revealWordsNow(heading);
+    }
+
     if (tabName === "explore" && typeof renderOpportunities === "function") renderOpportunities();
-    if (tabName === "rooms" && typeof renderRooms === "function") renderRooms();
+    if (tabName === "rooms") {
+      if (typeof loadInvitesFromApi === "function") loadInvitesFromApi();
+      if (typeof loadLeaderRoomRequestsFromApi === "function") loadLeaderRoomRequestsFromApi();
+      if (typeof renderRooms === "function") renderRooms();
+    }
     if (tabName === "friends") {
+      if (typeof loadFriendsFromApi === "function") loadFriendsFromApi();
+      if (typeof loadDiscoverableUsersFromApi === "function") {
+        loadDiscoverableUsersFromApi(document.getElementById("friends-page-find-search")?.value || "");
+      }
       if (typeof renderFriendsPage === "function") renderFriendsPage();
       if (typeof renderFriendRequests === "function") renderFriendRequests();
     }
-    if (tabName === "match" && typeof renderSmartMatch === "function") renderSmartMatch();
+    if (tabName === "match") {
+      if (typeof loadSmartMatchFromApi === "function") loadSmartMatchFromApi();
+      if (typeof renderSmartMatch === "function") renderSmartMatch();
+    }
     if (tabName === "save" && typeof renderSaved === "function") renderSaved();
     if (tabName === "calendar" && typeof renderCalendar === "function") renderCalendar();
     if (tabName === "profile" && typeof renderProfile === "function") renderProfile();
+    if (tabName === "chat" && typeof renderActiveChatMessages === "function") renderActiveChatMessages();
+
+    if (tabName !== "opp-detail" && window.SinfoMotion) {
+      if (typeof window.SinfoMotion.destroyOppOtherPinnedScroll === "function") {
+        window.SinfoMotion.destroyOppOtherPinnedScroll();
+      }
+      if (typeof window.SinfoMotion.scrollToTopImmediate === "function") {
+        window.SinfoMotion.scrollToTopImmediate();
+      }
+      if (typeof window.SinfoMotion.refreshScrollTrigger === "function") {
+        requestAnimationFrame(() => window.SinfoMotion.refreshScrollTrigger());
+      }
+    }
   };
 
   if (withLoader) {
@@ -2507,12 +2541,20 @@ function renderSaved() {
   const grid = document.getElementById("saved-grid");
   if (!grid) return;
   if (!state.user) {
-    grid.innerHTML = `<div class="section-header-glass"><p class="empty-state-text">Masuk dengan akunmu terlebih dahulu untuk menyimpan dan melihat daftar informasi kegiatan yang tersimpan.</p></div>`;
+    grid.innerHTML = `
+      <div class="empty-state-clean">
+        <p>Masuk dengan akunmu terlebih dahulu untuk menyimpan dan melihat daftar informasi kegiatan yang tersimpan.</p>
+      </div>
+    `;
     return;
   }
   const savedItems = getSavedOpportunities();
   if (savedItems.length === 0) {
-    grid.innerHTML = `<div class="section-header-glass"><p class="empty-state-text">Belum ada informasi yang disimpan pada akunmu. Klik tombol <strong>Save</strong> pada kartu di menu Explore.</p></div>`;
+    grid.innerHTML = `
+      <div class="empty-state-clean">
+        <p>Belum ada informasi yang disimpan pada akunmu. Klik tombol <strong>Save</strong> pada kartu di menu Explore.</p>
+      </div>
+    `;
     return;
   }
   grid.innerHTML = savedItems.map(createOpportunityCardHTML).join("");
@@ -4804,12 +4846,14 @@ function renderFriendsPage() {
 async function loadSmartMatchFromApi() {
   if (!ENABLE_BACKEND_SYNC || !state.user?.email) {
     state.matchLoadedFromApi = false;
+    state.matchLoading = false;
     state.matchCandidates = [];
     state.incomingMatchInvites = [];
     state.sentMatchInvites = [];
     renderIncomingMatchInvites();
     return;
   }
+  state.matchLoading = true;
   try {
     const [matchRes, invitesRes] = await Promise.all([
       fetch(`/api/match?email=${encodeURIComponent(state.user.email)}`, { credentials: "same-origin" }),
@@ -4836,9 +4880,12 @@ async function loadSmartMatchFromApi() {
         if (toId) state.connectedCandidateIds.add(toId);
       });
     }
+  } catch (_err) {
+  } finally {
+    state.matchLoading = false;
     renderIncomingMatchInvites();
     if (state.activeTab === "match") renderSmartMatch();
-  } catch (_err) {}
+  }
 }
 
 function renderIncomingMatchInvites() {
@@ -4994,12 +5041,27 @@ function renderSmartMatch() {
       })
     : (typeof SMART_MATCH_CANDIDATES !== "undefined" ? SMART_MATCH_CANDIDATES : []);
 
+  if (state.user && !state.matchLoadedFromApi && state.matchLoading) {
+    grid.innerHTML = `
+      <div class="empty-state-clean">
+        <p>Memuat rekomendasi Smart Match...</p>
+      </div>
+    `;
+    return;
+  }
+
   if (!candidates.length) {
-    grid.innerHTML = `<p class="empty-state-text">${
-      usingApi
-        ? "Belum ada kandidat mahasiswa lain yang terdaftar untuk dicocokkan saat ini."
-        : "Masuk dengan SSO UI untuk melihat rekomendasi Smart Match yang dipersonalisasi."
-    }</p>`;
+    grid.innerHTML = `
+      <div class="empty-state-clean">
+        <p>${
+          usingApi
+            ? "Belum ada kandidat mahasiswa lain yang terdaftar untuk dicocokkan saat ini."
+            : state.user
+            ? "Belum dapat memuat rekomendasi Smart Match saat ini. Silakan muat ulang halaman."
+            : "Masuk dengan SSO UI untuk melihat rekomendasi Smart Match yang dipersonalisasi."
+        }</p>
+      </div>
+    `;
     return;
   }
 
@@ -5422,6 +5484,7 @@ function renderProfile() {
     state.sentFriendRequests = [];
     state.matchCandidates = [];
     state.matchLoadedFromApi = false;
+    state.matchLoading = false;
     state.incomingMatchInvites = [];
     state.sentMatchInvites = [];
     state.connectedCandidateIds = new Set();
