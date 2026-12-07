@@ -1,9 +1,4 @@
 
-
-Gemini adalah AI dan dapat membuat kesalahan.
-
-Ikon CSS
-styles
 :root {
   --sky-top: #0E1F2F;
   --sky-indigo: #0E1B48;
@@ -7953,4 +7948,48 @@ html.light .btn-request-join:hover:not(:disabled) {
   .inline-input-row button {
     width: 100%;
   }
+}
+
+/* =========================================================
+   STABILITY & POLISH PATCH (UNIVERSAL BOX-SIZING + CLEANUP)
+   ========================================================= */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+.white-glass-navbar {
+  z-index: 70;
+}
+
+.mobile-nav-drawer {
+  z-index: 85 !important;
+}
+
+body.dashboard-active .mobile-fab-post {
+  z-index: 60;
+}
+
+/* Hindari kartu carousel terlalu pendek di viewport pendek */
+.opp-other-card {
+  min-height: clamp(310px, 38vh, 420px);
+}
+
+/* Pastikan gambar & media responsif di semua container */
+img,
+svg {
+  max-width: 100%;
+}
+
+/* Haluskan scroll di dalam modal dan panel scrollable */
+.modal-card,
+.chat-messages-box,
+.friends-panel-list,
+.calendar-agenda-list,
+.notifications-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(135, 167, 208, 0.35) transparent;
 }
