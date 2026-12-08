@@ -3208,7 +3208,14 @@ app.post('/api/match/invites/:inviteId/respond', (req, res) => {
         ((f.fromEmail === inv.fromEmail && f.toEmail === actorEmail) ||
           (f.fromEmail === actorEmail && f.toEmail === inv.fromEmail))
     );
-    if (!alreadyAccepted) {
+    const legacyAccepted =
+      (store.friendsByUser?.[actorEmail] || []).some(
+        (f) => String(f.friendKey || f.email || '').toLowerCase().trim() === inv.fromEmail
+      ) ||
+      (store.friendsByUser?.[inv.fromEmail] || []).some(
+        (f) => String(f.friendKey || f.email || '').toLowerCase().trim() === actorEmail
+      );
+    if (!alreadyAccepted && !legacyAccepted) {
       const existingRow = store.friendships.find(
         (f) =>
           (f.fromEmail === inv.fromEmail && f.toEmail === actorEmail) ||
@@ -3277,7 +3284,9 @@ app.post('/api/match/invites/:inviteId/respond', (req, res) => {
         senderUniv: newRoom.leaderUniv,
         senderInitials: getInitials(newRoom.leaderName),
         isSystem: true,
-        text: `Team Room "${newRoom.roomName}" otomatis dibuat dari Smart Match bersama ${responder.name || actorEmail}. Kalian sekarang sudah berteman dan Group Room Chat tim sudah aktif!`,
+        text: friendAdded
+          ? `Team Room "${newRoom.roomName}" otomatis dibuat dari Smart Match bersama ${responder.name || actorEmail}. Kalian otomatis berteman dan Group Room Chat tim sudah aktif!`
+          : `Team Room "${newRoom.roomName}" otomatis dibuat dari Smart Match bersama ${responder.name || actorEmail}. Group Room Chat tim sudah aktif!`,
         createdAt: new Date().toISOString()
       }
     ];
@@ -3291,7 +3300,9 @@ app.post('/api/match/invites/:inviteId/respond', (req, res) => {
     action === 'accept' ? 'match_accepted' : 'match_rejected',
     action === 'accept' ? `${responder.name} menerima ajakan kolaborasi!` : `${responder.name} menolak ajakan kolaborasi`,
     action === 'accept' && createdRoom
-      ? `Kalian otomatis berteman dan Team Room "${createdRoom.roomName}" telah dibuat.`
+      ? friendAdded
+        ? `Kalian otomatis berteman dan Team Room "${createdRoom.roomName}" telah dibuat.`
+        : `Team Room "${createdRoom.roomName}" telah dibuat untuk kolaborasi kalian.`
       : inv.message,
     {
       targetTab: action === 'accept' && createdRoom ? 'rooms' : 'match',
@@ -3305,7 +3316,9 @@ app.post('/api/match/invites/:inviteId/respond', (req, res) => {
     if (createdRoom) {
       broadcast('room:created', { room: createdRoom, opportunity: null, messages: createdRoomMessages });
     }
-    broadcast('friends:updated', { emails: [actorEmail, inv.fromEmail] });
+    if (friendAdded) {
+      broadcast('friends:updated', { emails: [actorEmail, inv.fromEmail] });
+    }
   }
   broadcast('match:updated', { emails: [actorEmail, inv.fromEmail] });
   res.json({

@@ -1994,9 +1994,22 @@ function openModal(id) {
   }
 }
 
+let pendingSmartMatchWarningResolve = null;
+
+function settleSmartMatchWarning(result) {
+  const resolver = pendingSmartMatchWarningResolve;
+  pendingSmartMatchWarningResolve = null;
+  if (typeof resolver === "function") {
+    resolver(Boolean(result));
+  }
+}
+
 function closeModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.add("hidden");
+  if (id === "modal-smartmatch-warning") {
+    settleSmartMatchWarning(false);
+  }
   syncModalScrollLock();
 }
 
@@ -5041,10 +5054,15 @@ async function respondMatchInvite(inviteId, action) {
       loadLeaderRoomRequestsFromApi();
       fetchNotifications();
       fetchChatUnread();
+      const friendAdded = data.friendAdded !== false;
       showToast(
         createdRoom
-          ? `Ajakan diterima! Otomatis berteman & tim "${createdRoom.roomName}" dibuat.`
-          : "Ajakan kolaborasi diterima & otomatis berteman!"
+          ? friendAdded
+            ? `Ajakan diterima! Otomatis berteman & tim "${createdRoom.roomName}" dibuat.`
+            : `Ajakan diterima! Tim baru "${createdRoom.roomName}" telah dibuat.`
+          : friendAdded
+          ? "Ajakan kolaborasi diterima & otomatis berteman!"
+          : "Ajakan kolaborasi diterima & tim baru dibuat!"
       );
       if (createdRoom) {
         switchTab("rooms", false);
@@ -5059,10 +5077,130 @@ async function respondMatchInvite(inviteId, action) {
   }
 }
 
+function openSmartMatchWarningDialog({ cand, alreadyFriends }) {
+  const modal = document.getElementById("modal-smartmatch-warning");
+  if (!modal) {
+    return Promise.resolve(true);
+  }
+
+  // Cancel any previous unresolved dialog cleanly before opening a new one
+  settleSmartMatchWarning(false);
+
+  const candName = String(cand?.name || "Kandidat").trim() || "Kandidat";
+  const candUniv = String(cand?.univ || "").trim();
+
+  const windowTitleEl = document.getElementById("sm-warn-window-title");
+  const bubbleTextEl = document.getElementById("sm-warn-bubble-text");
+  const statusChipEl = document.getElementById("sm-warn-status-chip");
+  const targetNameEl = document.getElementById("sm-warn-target-name");
+  const headingEl = document.getElementById("sm-warn-heading");
+  const messageEl = document.getElementById("sm-warn-message");
+  const detailsEl = document.getElementById("sm-warn-details");
+  const cancelBtn = document.getElementById("sm-warn-cancel-btn");
+  const confirmBtn = document.getElementById("sm-warn-confirm-btn");
+  const closeXBtn = document.getElementById("sm-warn-close-x");
+
+  if (alreadyFriends) {
+    if (windowTitleEl) windowTitleEl.textContent = "smart_match_warning.py — Konfirmasi Buat Room";
+    if (bubbleTextEl) {
+      bubbleTextEl.textContent = "Kalian sudah berteman! Jika diterima, langsung dibuatkan Team Room baru~";
+    }
+    if (statusChipEl) {
+      statusChipEl.classList.add("is-friend");
+      statusChipEl.textContent = "Status: Sudah Berteman";
+    }
+    if (headingEl) headingEl.textContent = "Langsung Buat Team Room Baru?";
+    if (messageEl) {
+      messageEl.textContent = `Kamu dan ${candName} sudah terdaftar sebagai teman di SI INFO. Jika ${candName} menerima ajakan ini, sistem akan langsung membuat Team Room baru untuk kolaborasi kalian.`;
+    }
+    if (detailsEl) {
+      detailsEl.innerHTML = `
+        <ul class="tk-inset-list">
+          <li><strong>Status Pertemanan:</strong> Sudah berteman (tidak perlu add teman lagi).</li>
+          <li><strong>Saat Ajakan Diterima:</strong> Sistem langsung membuat <strong>Team Room baru</strong> beranggotakan kamu dan ${escapeHTML(candName)}.</li>
+          <li><strong>Akses Chat:</strong> Ruang diskusi tim langsung aktif & notifikasi dikirim ke kalian berdua.</li>
+        </ul>
+      `;
+    }
+    if (confirmBtn) confirmBtn.textContent = "Kirim Ajakan & Buat Room";
+  } else {
+    if (windowTitleEl) windowTitleEl.textContent = "smart_match_warning.py — Peringatan Add Teman & Room";
+    if (bubbleTextEl) {
+      bubbleTextEl.textContent = "Belum berteman nih! Jika diterima, kalian otomatis add teman + buat Room baru!";
+    }
+    if (statusChipEl) {
+      statusChipEl.classList.remove("is-friend");
+      statusChipEl.textContent = "Status: Belum Berteman";
+    }
+    if (headingEl) headingEl.textContent = "Otomatis Add Teman & Buat Room";
+    if (messageEl) {
+      messageEl.textContent = `Kamu belum berteman dengan ${candName}. Jika ${candName} menerima ajakan kolaborasi ini, kalian akan otomatis menjadi teman dan langsung dibuatkan Team Room baru.`;
+    }
+    if (detailsEl) {
+      detailsEl.innerHTML = `
+        <ul class="tk-inset-list">
+          <li><strong>Status Pertemanan:</strong> Belum berteman saat ini.</li>
+          <li><strong>Saat Ajakan Diterima:</strong> Sistem otomatis menambahkan kalian sebagai <strong>Teman</strong>.</li>
+          <li><strong>Pembuatan Tim:</strong> Sekaligus membuat <strong>Team Room baru</strong> berdua agar kalian bisa langsung berkolaborasi.</li>
+        </ul>
+      `;
+    }
+    if (confirmBtn) confirmBtn.textContent = "Setuju, Add Teman & Ajak";
+  }
+
+  if (targetNameEl) {
+    targetNameEl.textContent = candUniv ? `${candName} • ${candUniv}` : candName;
+  }
+
+  return new Promise((resolve) => {
+    pendingSmartMatchWarningResolve = resolve;
+
+    const finish = (accepted) => {
+      if (confirmBtn) confirmBtn.onclick = null;
+      if (cancelBtn) cancelBtn.onclick = null;
+      if (closeXBtn) closeXBtn.onclick = null;
+      settleSmartMatchWarning(accepted);
+      if (!modal.classList.contains("hidden")) {
+        closeModal("modal-smartmatch-warning");
+      }
+    };
+
+    if (confirmBtn) confirmBtn.onclick = () => finish(true);
+    if (cancelBtn) cancelBtn.onclick = () => finish(false);
+    if (closeXBtn) closeXBtn.onclick = () => finish(false);
+
+    openModal("modal-smartmatch-warning");
+
+    const dialogWin = modal.querySelector(".tk-dialog-window");
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (dialogWin && window.gsap && !reduced) {
+      window.gsap.fromTo(
+        dialogWin,
+        { opacity: 0, y: 18, scale: 0.96 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.28, ease: "back.out(1.4)", clearProps: "transform,opacity" }
+      );
+    }
+
+    if (confirmBtn) {
+      setTimeout(() => confirmBtn.focus({ preventScroll: true }), 40);
+    }
+  });
+}
+
 async function sendMatchCollaborationInvite(cand) {
   requireAuth("Masuk dengan SSO UI untuk mengajak rekan tim berkolaborasi.", async () => {
     const candKey = String(cand.email || cand.user_id || cand.id || "").toLowerCase().trim();
     if (!candKey) return;
+
+    const rel = getFriendRelationship(cand);
+    const alreadyFriends =
+      rel.status === "accepted" ||
+      cand.friend_status === "accepted" ||
+      isFriend(cand.email || cand.user_id || cand.id);
+
+    const confirmed = await openSmartMatchWarningDialog({ cand, alreadyFriends });
+    if (!confirmed) return;
+
     try {
       const targetUserId = cand.user_id ?? (typeof cand.id === "number" ? cand.id : null);
       const res = await fetch("/api/match/invite", {
