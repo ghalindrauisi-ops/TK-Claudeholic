@@ -1199,8 +1199,39 @@ function broadcast(eventType, payload) {
 }
 
 wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
+  ws.on('message', (raw) => {
+    try {
+      const msg = JSON.parse(String(raw || ''));
+      if (msg && msg.type === 'ping') {
+        ws.isAlive = true;
+        if (ws.readyState === 1) {
+          ws.send(JSON.stringify({ type: 'pong', payload: { ts: Date.now() } }));
+        }
+      }
+    } catch (_err) {}
+  });
   ws.send(JSON.stringify({ type: 'ws:connected', payload: { ok: true } }));
 });
+
+const wsHeartbeatTimer = setInterval(() => {
+  wss.clients.forEach((client) => {
+    if (client.isAlive === false) {
+      try {
+        client.terminate();
+      } catch (_err) {}
+      return;
+    }
+    client.isAlive = false;
+    try {
+      client.ping();
+    } catch (_err) {}
+  });
+}, 25000);
+if (typeof wsHeartbeatTimer.unref === 'function') wsHeartbeatTimer.unref();
 
 // -------------------------------------------------------------------
 // GOOGLE AUTH & SESSION ENDPOINTS
@@ -2136,7 +2167,8 @@ app.post('/api/rooms/:roomId/leave', (req, res) => {
       cleanLeader,
       'room_left',
       `Anggota keluar dari ${room.roomName}`,
-      `${actorName} memutuskan keluar dari tim "${room.roomName}".`
+      `${actorName} memutuskan keluar dari tim "${room.roomName}".`,
+      { targetTab: 'rooms', roomId: room.id }
     );
   }
 
@@ -2197,7 +2229,8 @@ app.post('/api/rooms/:roomId/kick', (req, res) => {
     targetEmail,
     'room_kicked',
     `Dikeluarkan dari ${room.roomName}`,
-    `Ketua room mengeluarkanmu dari Team Room "${room.roomName}".`
+    `Ketua room mengeluarkanmu dari Team Room "${room.roomName}".`,
+    { targetTab: 'rooms', roomId: room.id }
   );
 
   persistStore();
@@ -2269,7 +2302,8 @@ app.post('/api/rooms/:roomId/join', (req, res) => {
         room.leaderEmail,
         'join_request',
         `Permintaan bergabung ke ${room.roomName}`,
-        `${cleanName} ingin bergabung sebagai ${cleanRole}.`
+        `${cleanName} ingin bergabung sebagai ${cleanRole}.`,
+        { targetTab: 'rooms', roomId: room.id }
       );
     }
 
@@ -2366,7 +2400,8 @@ function handleJoinDecision(req, res, explicitRoomId = null) {
         : `Permintaan ke ${room.roomName} ditolak`,
       normalizedDecision === 'accepted'
         ? `Selamat! Kamu sekarang menjadi anggota "${room.roomName}".`
-        : `Ketua room belum bisa menerima permintaanmu untuk bergabung ke "${room.roomName}".`
+        : `Ketua room belum bisa menerima permintaanmu untuk bergabung ke "${room.roomName}".`,
+      { targetTab: 'rooms', roomId: room.id }
     );
   }
 
@@ -2536,7 +2571,8 @@ app.post('/api/rooms/:roomId/invite', (req, res) => {
       targetKey,
       'room_invite',
       `Undangan ke ${room.roomName}`,
-      `${room.leaderName} mengundangmu bergabung ke "${room.roomName}".`
+      `${room.leaderName} mengundangmu bergabung ke "${room.roomName}".`,
+      { targetTab: 'rooms', roomId: room.id }
     );
 
     if (cleanRequester) {
@@ -2546,6 +2582,7 @@ app.post('/api/rooms/:roomId/invite', (req, res) => {
         id: `dm-invite-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         threadKey,
         senderEmail: cleanRequester,
+        recipientEmail: targetKey,
         senderName: room.leaderName,
         senderUniv: room.leaderUniv,
         senderInitials: getInitials(room.leaderName),
@@ -2615,9 +2652,10 @@ app.post('/api/invites/:inviteId/respond', (req, res) => {
     if (room.leaderEmail) {
       createNotification(
         room.leaderEmail,
-        'general',
+        'room_invite_declined',
         `Undangan ke ${room.roomName} ditolak`,
-        `${actorName} menolak undangan bergabung ke "${room.roomName}".`
+        `${actorName} menolak undangan bergabung ke "${room.roomName}".`,
+        { targetTab: 'rooms', roomId: room.id }
       );
     }
     persistStore();
@@ -2655,7 +2693,8 @@ app.post('/api/invites/:inviteId/respond', (req, res) => {
       room.leaderEmail,
       'request_accepted',
       `Undangan ke ${room.roomName} diterima`,
-      `${actorName} menerima undanganmu dan bergabung ke "${room.roomName}".`
+      `${actorName} menerima undanganmu dan bergabung ke "${room.roomName}".`,
+      { targetTab: 'rooms', roomId: room.id }
     );
   }
 
@@ -3099,8 +3138,15 @@ app.post('/api/match/invite', (req, res) => {
     respondedAt: null
   };
   store.matchInvites.unshift(inv);
-  createNotification(targetEmail, 'match_invite', `Ajakan Kolaborasi dari ${sender.name || actorEmail}`, inv.message);
+  createNotification(
+    targetEmail,
+    'match_invite',
+    `Ajakan Kolaborasi dari ${sender.name || actorEmail}`,
+    inv.message,
+    { targetTab: 'match', senderEmail: actorEmail, senderName: sender.name || actorEmail }
+  );
   persistStore();
+  broadcast('match:updated', { emails: [actorEmail, targetEmail] });
   res.status(201).json({ ok: true, created: true, invite: serializeMatchInv(inv) });
 });
 
@@ -3136,19 +3182,140 @@ app.post('/api/match/invites/:inviteId/respond', (req, res) => {
   if (inv.status !== 'pending') return res.status(409).json({ error: 'Ajakan kolaborasi sudah direspons sebelumnya.' });
   inv.status = action === 'accept' ? 'accepted' : 'declined';
   inv.respondedAt = new Date().toISOString();
-  const responder = store.usersByEmail[actorEmail] || { name: actorEmail };
+
+  const sender = store.usersByEmail[inv.fromEmail] || {
+    email: inv.fromEmail,
+    name: inv.fromEmail.split('@')[0],
+    univ: 'Universitas Indonesia',
+    skills: []
+  };
+  const responder = store.usersByEmail[actorEmail] || {
+    email: actorEmail,
+    name: actorEmail.split('@')[0],
+    univ: 'Universitas Indonesia',
+    skills: []
+  };
+
+  let friendAdded = false;
+  let createdRoom = null;
+  let createdRoomMessages = null;
+
+  if (action === 'accept') {
+    if (!Array.isArray(store.friendships)) store.friendships = [];
+    const alreadyAccepted = store.friendships.find(
+      (f) =>
+        f.status === 'accepted' &&
+        ((f.fromEmail === inv.fromEmail && f.toEmail === actorEmail) ||
+          (f.fromEmail === actorEmail && f.toEmail === inv.fromEmail))
+    );
+    if (!alreadyAccepted) {
+      const existingRow = store.friendships.find(
+        (f) =>
+          (f.fromEmail === inv.fromEmail && f.toEmail === actorEmail) ||
+          (f.fromEmail === actorEmail && f.toEmail === inv.fromEmail)
+      );
+      if (existingRow) {
+        existingRow.status = 'accepted';
+        existingRow.acceptedAt = new Date().toISOString();
+      } else {
+        store.friendships.unshift({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          fromEmail: inv.fromEmail,
+          toEmail: actorEmail,
+          status: 'accepted',
+          createdAt: new Date().toISOString(),
+          acceptedAt: new Date().toISOString()
+        });
+      }
+      friendAdded = true;
+    }
+
+    const senderShort = String(sender.name || inv.fromEmail.split('@')[0]).trim().split(/\s+/)[0];
+    const responderShort = String(responder.name || actorEmail.split('@')[0]).trim().split(/\s+/)[0];
+    const cleanCategory = String(inv.category || '').trim();
+    const teamTitle = cleanCategory
+      ? `Tim ${cleanCategory}: ${senderShort} & ${responderShort}`
+      : `Tim Kolaborasi: ${senderShort} & ${responderShort}`;
+    const combinedSkills = Array.from(
+      new Set([...(Array.isArray(sender.skills) ? sender.skills : []), ...(Array.isArray(responder.skills) ? responder.skills : [])])
+    )
+      .map((s) => String(s).trim())
+      .filter(Boolean)
+      .slice(0, 3);
+    const bioText = `Tim kolaborasi otomatis dari Smart Match antara ${sender.name || inv.fromEmail} dan ${responder.name || actorEmail}.${inv.message ? ` Catatan: "${inv.message}"` : ''}`;
+
+    const newRoom = normalizeRoomRecord({
+      id: `room-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      oppId: '',
+      oppTitle: 'Kolaborasi Smart Match',
+      category: cleanCategory || 'Kolaborasi Tim',
+      roomName: teamTitle,
+      leaderName: sender.name || inv.fromEmail,
+      leaderUniv: sender.univ || 'Universitas Indonesia',
+      leaderEmail: inv.fromEmail,
+      leaderPhotoUrl: sanitizePhotoUrl(sender.photoUrl || ''),
+      neededRoles: combinedSkills.length ? combinedSkills : ['Kolaborator', 'Anggota Tim'],
+      slotsFilled: 2,
+      slotsTotal: 4,
+      note: bioText,
+      bio: bioText,
+      status: 'open',
+      chatOpen: true,
+      joinedEmails: [inv.fromEmail, actorEmail],
+      joinRequests: [],
+      invitedKeys: [],
+      invitedList: []
+    });
+
+    store.rooms.unshift(newRoom);
+    store.roomMessages[newRoom.id] = [
+      {
+        id: `msg-${Date.now()}`,
+        roomId: newRoom.id,
+        senderName: newRoom.leaderName,
+        senderEmail: newRoom.leaderEmail,
+        senderUniv: newRoom.leaderUniv,
+        senderInitials: getInitials(newRoom.leaderName),
+        isSystem: true,
+        text: `Team Room "${newRoom.roomName}" otomatis dibuat dari Smart Match bersama ${responder.name || actorEmail}. Kalian sekarang sudah berteman dan Group Room Chat tim sudah aktif!`,
+        createdAt: new Date().toISOString()
+      }
+    ];
+    inv.roomId = newRoom.id;
+    createdRoom = serializeRoom(newRoom);
+    createdRoomMessages = store.roomMessages[newRoom.id];
+  }
+
   createNotification(
     inv.fromEmail,
-    action === 'accept' ? 'request_accepted' : 'request_rejected',
+    action === 'accept' ? 'match_accepted' : 'match_rejected',
     action === 'accept' ? `${responder.name} menerima ajakan kolaborasi!` : `${responder.name} menolak ajakan kolaborasi`,
-    inv.message
+    action === 'accept' && createdRoom
+      ? `Kalian otomatis berteman dan Team Room "${createdRoom.roomName}" telah dibuat.`
+      : inv.message,
+    {
+      targetTab: action === 'accept' && createdRoom ? 'rooms' : 'match',
+      ...(createdRoom ? { roomId: createdRoom.id } : {}),
+      responderEmail: actorEmail,
+      responderName: responder.name || actorEmail
+    }
   );
   persistStore();
+  if (action === 'accept') {
+    if (createdRoom) {
+      broadcast('room:created', { room: createdRoom, opportunity: null, messages: createdRoomMessages });
+    }
+    broadcast('friends:updated', { emails: [actorEmail, inv.fromEmail] });
+  }
+  broadcast('match:updated', { emails: [actorEmail, inv.fromEmail] });
   res.json({
     ok: true,
     status: inv.status,
+    friendAdded,
+    ...(createdRoom ? { room: createdRoom, messages: createdRoomMessages } : {}),
     invite: {
       id: inv.id,
+      room_id: inv.roomId || null,
       from_user: serializeUserMini(store.usersByEmail[inv.fromEmail] || { email: inv.fromEmail }),
       to_user: serializeUserMini(store.usersByEmail[inv.toEmail] || { email: inv.toEmail }),
       category: inv.category,
@@ -3216,11 +3383,13 @@ app.post('/api/friends/request', (req, res) => {
     reversePending.status = 'accepted';
     createNotification(
       targetEmail,
-      'request_accepted',
+      'friend_accepted',
       'Permintaan Pertemanan Diterima',
-      `${senderUser.name || actorEmail} menerima permintaan pertemananmu.`
+      `${senderUser.name || actorEmail} menerima permintaan pertemananmu.`,
+      { targetTab: 'friends', friendEmail: actorEmail, friendName: senderUser.name || actorEmail }
     );
     persistStore();
+    broadcast('friends:updated', { emails: [actorEmail, targetEmail] });
     return res.json({
       request_id: reversePending.id,
       status: 'accepted',
@@ -3250,10 +3419,14 @@ app.post('/api/friends/request', (req, res) => {
       targetEmail,
       'friend_request',
       'Permintaan Pertemanan Baru',
-      `${senderUser.name || actorEmail} mengirimkan permintaan pertemanan.`
+      `${senderUser.name || actorEmail} mengirimkan permintaan pertemanan.`,
+      { targetTab: 'friends', senderEmail: actorEmail, senderName: senderUser.name || actorEmail }
     );
   }
   persistStore();
+  if (created) {
+    broadcast('friends:updated', { emails: [actorEmail, targetEmail] });
+  }
   res.status(created ? 201 : 200).json({
     request_id: row.id,
     status: row.status,
@@ -3274,11 +3447,13 @@ app.post('/api/friends/:requestId/accept', (req, res) => {
   const accepter = store.usersByEmail[actorEmail] || { name: actorEmail };
   createNotification(
     row.fromEmail,
-    'request_accepted',
+    'friend_accepted',
     'Permintaan Pertemanan Diterima',
-    `${accepter.name || actorEmail} menerima permintaan pertemananmu.`
+    `${accepter.name || actorEmail} menerima permintaan pertemananmu.`,
+    { targetTab: 'friends', friendEmail: actorEmail, friendName: accepter.name || actorEmail }
   );
   persistStore();
+  broadcast('friends:updated', { emails: [actorEmail, row.fromEmail] });
   res.json({
     request_id: row.id,
     status: 'accepted',
@@ -3298,11 +3473,13 @@ app.post('/api/friends/:requestId/reject', (req, res) => {
   const rejecter = store.usersByEmail[actorEmail] || { name: actorEmail };
   createNotification(
     row.fromEmail,
-    'request_rejected',
+    'friend_rejected',
     'Permintaan Pertemanan Ditolak',
-    `${rejecter.name || actorEmail} menolak permintaan pertemananmu.`
+    `${rejecter.name || actorEmail} menolak permintaan pertemananmu.`,
+    { targetTab: 'friends', friendEmail: actorEmail, friendName: rejecter.name || actorEmail }
   );
   persistStore();
+  broadcast('friends:updated', { emails: [actorEmail, row.fromEmail] });
   res.json({
     request_id: row.id,
     status: 'rejected',
@@ -3330,6 +3507,7 @@ function handleRemoveFriendshipByParam(req, res) {
     return res.status(404).json({ error: 'Relasi pertemanan tidak ditemukan.' });
   }
   persistStore();
+  broadcast('friends:updated', { emails: [actorEmail, targetEmail] });
   res.json({ ok: true, removed_user_id: rawParam });
 }
 app.post('/api/friends/:userId/remove', handleRemoveFriendshipByParam);
@@ -3375,6 +3553,7 @@ app.post('/api/friends/remove', (req, res) => {
     (f) => !((f.fromEmail === cleanEmail && f.toEmail === cleanKey) || (f.fromEmail === cleanKey && f.toEmail === cleanEmail))
   );
   persistStore();
+  broadcast('friends:updated', { emails: [cleanEmail, cleanKey] });
   res.json({ friends: getFriendsForEmail(cleanEmail) });
 });
 
@@ -3391,6 +3570,17 @@ function handleGetDm(req, res, actorEmail, partnerKey) {
     for (const m of allMsgs) {
       if (String(m.senderEmail || '').toLowerCase() !== actorEmail && m.is_read === false) {
         m.is_read = true;
+        changed = true;
+      }
+    }
+    for (const n of store.notifications || []) {
+      if (
+        n.recipient_email === actorEmail &&
+        !n.is_read &&
+        n.type === 'dm_received' &&
+        String(n.meta?.senderEmail || '').toLowerCase().trim() === partnerKey
+      ) {
+        n.is_read = true;
         changed = true;
       }
     }
@@ -3435,6 +3625,7 @@ function handlePostDm(req, res, actorEmail, partnerKey) {
     id: `dm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     threadKey,
     senderEmail: cleanUser,
+    recipientEmail: cleanFriend,
     senderName: finalName,
     senderUniv: String(senderUniv || store.usersByEmail[cleanUser]?.univ || 'Kampus').trim(),
     senderInitials: getInitials(finalName),

@@ -2260,7 +2260,7 @@ function switchTab(tabName, withLoader = true) {
         loadDiscoverableUsersFromApi(document.getElementById("friends-page-find-search")?.value || "");
       }
       if (typeof renderFriendsPage === "function") renderFriendsPage();
-      if (typeof renderFriendRequests === "function") renderFriendRequests();
+      if (typeof renderIncomingFriendRequests === "function") renderIncomingFriendRequests();
     }
     if (tabName === "match") {
       if (typeof loadSmartMatchFromApi === "function") loadSmartMatchFromApi();
@@ -3093,7 +3093,9 @@ async function fetchChatUnread() {
     return;
   }
   try {
-    const res = await fetch(`/api/chat/unread?email=${encodeURIComponent(state.user.email)}`);
+    const res = await fetch(`/api/chat/unread?email=${encodeURIComponent(state.user.email)}`, {
+      credentials: "same-origin"
+    });
     if (!res.ok) return;
     const data = await res.json();
     const nextRoomUnread = data.roomUnread && typeof data.roomUnread === "object" ? data.roomUnread : {};
@@ -3131,7 +3133,9 @@ async function fetchNotifications() {
     return;
   }
   try {
-    const res = await fetch(`/api/notifications?email=${encodeURIComponent(state.user.email)}&limit=30`);
+    const res = await fetch(`/api/notifications?email=${encodeURIComponent(state.user.email)}&limit=30`, {
+      credentials: "same-origin"
+    });
     if (!res.ok) return;
     const data = await res.json();
     state.notifications = Array.isArray(data.results) ? data.results : [];
@@ -3211,6 +3215,9 @@ function renderNotificationsUI() {
         await markNotificationsRead({ ids: [notifObj.id] });
       }
       closeNotificationsPopover();
+      const targetTab = String(notifObj?.meta?.targetTab || "").toLowerCase().trim();
+      const notifText = `${notifObj?.title || ""} ${notifObj?.body || ""}`;
+
       if (ntype === "dm_received" || ntype === "direct_message") {
         const senderEmail = notifObj?.meta?.senderEmail;
         if (senderEmail) {
@@ -3224,20 +3231,44 @@ function renderNotificationsUI() {
             };
           openFriendChatModal(friend);
         } else {
+          loadFriendsFromApi();
           switchTab("friends", false);
         }
-      } else if (ntype === "friend_request") {
+      } else if (
+        targetTab === "friends" ||
+        ntype === "friend_request" ||
+        ntype === "friend_accepted" ||
+        ntype === "friend_rejected" ||
+        ((ntype === "request_accepted" || ntype === "request_rejected") && /pertemanan/i.test(notifText))
+      ) {
         loadFriendsFromApi();
+        loadDiscoverableUsersFromApi(document.getElementById("friends-page-find-search")?.value || "");
         switchTab("friends", false);
-      } else if (ntype === "match_invite") {
+      } else if (
+        targetTab === "rooms" ||
+        [
+          "room_invite",
+          "room_invite_declined",
+          "request_accepted",
+          "request_rejected",
+          "join_request",
+          "room_joined",
+          "room_left",
+          "room_kicked"
+        ].includes(ntype)
+      ) {
+        loadInvitesFromApi();
+        loadLeaderRoomRequestsFromApi();
+        switchTab("rooms", false);
+      } else if (
+        targetTab === "match" ||
+        ntype === "match_invite" ||
+        ntype === "match_accepted" ||
+        ntype === "match_rejected" ||
+        ((ntype === "request_accepted" || ntype === "request_rejected") && /kolaborasi/i.test(notifText))
+      ) {
         loadSmartMatchFromApi();
         switchTab("match", false);
-      } else if (
-        ["room_invite", "request_accepted", "request_rejected", "join_request", "room_joined", "room_left", "room_kicked"].includes(
-          ntype
-        )
-      ) {
-        switchTab("rooms", false);
       }
     });
   });
@@ -3840,6 +3871,27 @@ async function openFriendChatModal(friend) {
       subtitle: `${friend.univ || "Kampus"} • ${friend.major || "Mahasiswa"}`
     };
     state.unreadDms[friendKey] = 0;
+    const partnerEmailLower = String(friend.email || friendKey || "").toLowerCase().trim();
+    if (Array.isArray(state.notifications) && state.notifications.length) {
+      let clearedCount = 0;
+      state.notifications = state.notifications.map((n) => {
+        const sender = String(n?.meta?.senderEmail || "").toLowerCase().trim();
+        if (
+          !n.is_read &&
+          (n.type === "dm_received" || n.type === "direct_message") &&
+          sender &&
+          (sender === partnerEmailLower || sender === friendKey)
+        ) {
+          clearedCount += 1;
+          return { ...n, is_read: true };
+        }
+        return n;
+      });
+      if (clearedCount > 0) {
+        state.unreadNotificationsCount = state.notifications.filter((n) => !n.is_read).length;
+        renderNotificationsUI();
+      }
+    }
 
     const badge = document.getElementById("chat-modal-badge");
     const subbadge = document.getElementById("chat-modal-subbadge");
@@ -4966,13 +5018,42 @@ async function respondMatchInvite(inviteId, action) {
     }
     state.incomingMatchInvites = state.incomingMatchInvites.filter((i) => String(i.id) !== String(inviteId));
     renderIncomingMatchInvites();
-    await loadSmartMatchFromApi();
-    fetchNotifications();
-    showToast(
-      normalizedAction === "accept"
-        ? "Ajakan kolaborasi diterima!"
-        : "Ajakan kolaborasi ditolak."
-    );
+
+    let createdRoom = null;
+    if (normalizedAction === "accept") {
+      if (data.room) {
+        createdRoom = normalizeClientRoom(data.room);
+        if (createdRoom) {
+          if (!state.rooms.some((r) => r.id === createdRoom.id)) {
+            state.rooms.unshift(createdRoom);
+          }
+          state.joinedRoomIds.add(createdRoom.id);
+          if (Array.isArray(data.messages)) {
+            state.roomMessages[createdRoom.id] = mergeChatMessagesUnique(
+              data.messages.map(normalizeChatMessage).filter(Boolean),
+              []
+            );
+          }
+        }
+      }
+      await Promise.all([loadSmartMatchFromApi(), loadFriendsFromApi()]);
+      loadInvitesFromApi();
+      loadLeaderRoomRequestsFromApi();
+      fetchNotifications();
+      fetchChatUnread();
+      showToast(
+        createdRoom
+          ? `Ajakan diterima! Otomatis berteman & tim "${createdRoom.roomName}" dibuat.`
+          : "Ajakan kolaborasi diterima & otomatis berteman!"
+      );
+      if (createdRoom) {
+        switchTab("rooms", false);
+      }
+    } else {
+      await loadSmartMatchFromApi();
+      fetchNotifications();
+      showToast("Ajakan kolaborasi ditolak.");
+    }
   } catch (_err) {
     showToast("Gagal terhubung ke server.");
   }
@@ -7681,62 +7762,121 @@ async function bootstrapFromServer() {
   }
 }
 
+let activeRealtimeWs = null;
 let wsReconnectTimer = null;
+let wsHeartbeatTimer = null;
 let wsEverConnected = false;
 let wsUnsupported = false;
 let realtimePollTimer = null;
+let lastRealtimeSyncAt = 0;
+let realtimeLifecycleBound = false;
+
+async function syncActiveChatFromServer() {
+  if (!ENABLE_BACKEND_SYNC || !state.user?.email || !state.activeChat) return;
+  if (state.activeChat.type === "room") {
+    try {
+      const roomId = state.activeChat.targetId;
+      const res = await fetch(
+        `/api/rooms/${encodeURIComponent(roomId)}/messages?email=${encodeURIComponent(state.user.email)}&limit=30&offset=0`,
+        { credentials: "same-origin" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+        const incoming = rawMsgs.map(normalizeChatMessage).filter(Boolean);
+        const existing = state.roomMessages[roomId] || [];
+        const merged = mergeChatMessagesUnique(existing, incoming);
+        state.unreadRooms[roomId] = 0;
+        if (merged.length !== existing.length) {
+          state.roomMessages[roomId] = merged;
+          renderActiveChatMessages({ preserveScroll: true });
+        }
+      }
+    } catch (_err) {}
+  } else if (state.activeChat.type === "dm") {
+    try {
+      const friendKey = state.activeChat.targetId;
+      const threadKey = getDmThreadKey(state.user.email, friendKey);
+      const res = await fetch(
+        `/api/friends/dm?userEmail=${encodeURIComponent(state.user.email)}&friendKey=${encodeURIComponent(friendKey)}&limit=30&offset=0`,
+        { credentials: "same-origin" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
+        const incoming = rawMsgs.map(normalizeChatMessage).filter(Boolean);
+        const existing = state.dmMessages[threadKey] || [];
+        const merged = mergeChatMessagesUnique(existing, incoming);
+        state.unreadDms[friendKey] = 0;
+        if (merged.length !== existing.length) {
+          state.dmMessages[threadKey] = merged;
+          renderActiveChatMessages({ preserveScroll: true });
+        }
+      }
+    } catch (_err) {}
+  }
+}
+
+async function syncRealtimeState({ force = false } = {}) {
+  if (!ENABLE_BACKEND_SYNC || !state.user?.email) return;
+  const now = Date.now();
+  if (!force && now - lastRealtimeSyncAt < 1800) return;
+  lastRealtimeSyncAt = now;
+
+  fetchNotifications();
+  fetchChatUnread();
+  if (state.activeTab === "friends") loadFriendsFromApi();
+  if (state.activeTab === "rooms") {
+    loadInvitesFromApi();
+    loadLeaderRoomRequestsFromApi();
+  }
+  if (state.activeTab === "match") loadSmartMatchFromApi();
+  await syncActiveChatFromServer();
+}
+
+function bindRealtimeLifecycleEvents() {
+  if (realtimeLifecycleBound) return;
+  realtimeLifecycleBound = true;
+  window.addEventListener("focus", () => {
+    syncRealtimeState({ force: false });
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      syncRealtimeState({ force: false });
+      if (
+        ENABLE_BACKEND_SYNC &&
+        authConfigState.realtimeWs &&
+        !wsUnsupported &&
+        (!activeRealtimeWs || activeRealtimeWs.readyState > WebSocket.OPEN)
+      ) {
+        connectRealtimeSocket();
+      }
+    }
+  });
+}
 
 function startRealtimePolling() {
   if (realtimePollTimer) return;
   realtimePollTimer = setInterval(async () => {
     if (document.visibilityState !== "visible" || !state.user?.email) return;
-    fetchNotifications();
-    fetchChatUnread();
-    if (state.activeTab === "friends") loadFriendsFromApi();
-    if (state.activeTab === "rooms") {
-      loadInvitesFromApi();
-      loadLeaderRoomRequestsFromApi();
-    }
-    if (state.activeChat?.type === "room") {
-      try {
-        const roomId = state.activeChat.targetId;
-        const res = await fetch(
-          `/api/rooms/${encodeURIComponent(roomId)}/messages?email=${encodeURIComponent(state.user.email)}&limit=30&offset=0`,
-          { credentials: "same-origin" }
-        );
-        if (res.ok) {
-          const data = await res.json();
-          const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
-          const incoming = rawMsgs.map(normalizeChatMessage).filter(Boolean);
-          state.roomMessages[roomId] = mergeChatMessagesUnique(state.roomMessages[roomId] || [], incoming);
-          renderActiveChatMessages({ preserveScroll: true });
-        }
-      } catch (_err) {}
-    } else if (state.activeChat?.type === "dm") {
-      try {
-        const friendKey = state.activeChat.targetId;
-        const threadKey = getDmThreadKey(state.user.email, friendKey);
-        const res = await fetch(
-          `/api/friends/dm?userEmail=${encodeURIComponent(state.user.email)}&friendKey=${encodeURIComponent(friendKey)}&limit=30&offset=0`,
-          { credentials: "same-origin" }
-        );
-        if (res.ok) {
-          const data = await res.json();
-          const rawMsgs = Array.isArray(data.results) ? data.results : Array.isArray(data.messages) ? data.messages : [];
-          const incoming = rawMsgs.map(normalizeChatMessage).filter(Boolean);
-          state.dmMessages[threadKey] = mergeChatMessagesUnique(state.dmMessages[threadKey] || [], incoming);
-          renderActiveChatMessages({ preserveScroll: true });
-        }
-      } catch (_err) {}
-    }
-  }, 14000);
+    const isWsOpen = Boolean(activeRealtimeWs && activeRealtimeWs.readyState === WebSocket.OPEN && !wsUnsupported);
+    if (isWsOpen && Date.now() - lastRealtimeSyncAt < 20000) return;
+    await syncRealtimeState({ force: true });
+  }, 4000);
 }
 
 function connectRealtimeSocket() {
   if (!ENABLE_BACKEND_SYNC) return;
+  bindRealtimeLifecycleEvents();
+  startRealtimePolling();
   if (!authConfigState.realtimeWs || wsUnsupported) {
     wsUnsupported = true;
-    startRealtimePolling();
+    return;
+  }
+  if (
+    activeRealtimeWs &&
+    (activeRealtimeWs.readyState === WebSocket.OPEN || activeRealtimeWs.readyState === WebSocket.CONNECTING)
+  ) {
     return;
   }
   if (wsReconnectTimer) {
@@ -7747,9 +7887,22 @@ function connectRealtimeSocket() {
   try {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+    activeRealtimeWs = ws;
 
     ws.addEventListener("open", () => {
+      const isReconnect = wsEverConnected;
       wsEverConnected = true;
+      if (wsHeartbeatTimer) clearInterval(wsHeartbeatTimer);
+      wsHeartbeatTimer = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          try {
+            ws.send(JSON.stringify({ type: "ping" }));
+          } catch (_err) {}
+        }
+      }, 25000);
+      if (isReconnect) {
+        syncRealtimeState({ force: true });
+      }
     });
 
     ws.addEventListener("message", (evt) => {
@@ -7803,16 +7956,22 @@ function connectRealtimeSocket() {
           if (normalized && !state.rooms.some((r) => r.id === normalized.id)) {
             state.rooms.unshift(normalized);
           }
+          if (normalized && state.user?.email && isRoomJoinedByUser(normalized)) {
+            state.joinedRoomIds.add(normalized.id);
+          }
           if (payload.opportunity) {
             const mappedOpp = fromApiOpportunity(payload.opportunity);
             const idx = state.opportunities.findIndex((o) => o.id === mappedOpp.id);
             if (idx >= 0) state.opportunities[idx] = mappedOpp;
           }
           if (normalized && Array.isArray(payload.messages)) {
-            state.roomMessages[normalized.id] = payload.messages;
+            state.roomMessages[normalized.id] = mergeChatMessagesUnique(
+              payload.messages.map(normalizeChatMessage).filter(Boolean),
+              []
+            );
           }
           if (state.activeTab === "explore") renderOpportunities();
-          if (state.activeTab === "rooms") renderRooms();
+          if (state.activeTab === "rooms") renderRooms({ animate: false });
           if (normalized && state.activeTab === "opp-detail" && normalized.oppId === state.selectedOppId) {
             const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
             if (opp) refreshOppRoomsSectionOnly(opp);
@@ -7858,6 +8017,8 @@ function connectRealtimeSocket() {
             const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
             if (opp) refreshOppRoomsSectionOnly(opp);
           }
+        } else if (type === "pong") {
+          return;
         } else if (type === "room:message" && payload?.roomId) {
           const normMsg = normalizeChatMessage(payload);
           if (normMsg) {
@@ -7867,45 +8028,85 @@ function connectRealtimeSocket() {
             if (!state.roomMessages[payload.roomId].some((m) => m.id === normMsg.id)) {
               state.roomMessages[payload.roomId].push(normMsg);
               const isViewingThisRoom =
-                state.activeChat?.type === "room" && state.activeChat.targetId === payload.roomId;
+                state.activeTab === "chat" &&
+                state.activeChat?.type === "room" &&
+                state.activeChat.targetId === payload.roomId;
               const myEmail = state.user?.email?.toLowerCase().trim() || "";
               const isFromSelf = myEmail && String(normMsg.senderEmail || "").toLowerCase() === myEmail;
               const targetRoom = state.rooms.find((r) => r.id === payload.roomId);
               const isMember = Boolean(targetRoom && isRoomJoinedByUser(targetRoom));
-              if (!isViewingThisRoom && isMember && !isFromSelf && !normMsg.isSystem) {
+              if (isViewingThisRoom) {
+                state.unreadRooms[payload.roomId] = 0;
+                renderActiveChatMessages();
+                if (!isFromSelf && myEmail) {
+                  fetch(
+                    `/api/rooms/${encodeURIComponent(payload.roomId)}/messages?email=${encodeURIComponent(myEmail)}&limit=1&offset=0`,
+                    { credentials: "same-origin" }
+                  ).catch(() => {});
+                }
+              } else if (isMember && !isFromSelf && !normMsg.isSystem) {
                 state.unreadRooms[payload.roomId] = getRoomUnreadCount(payload.roomId) + 1;
+                showToast(`Pesan baru di ${targetRoom?.roomName || "Team Room"}: ${normMsg.senderName || "Teman"}`);
               }
-              if (state.activeTab === "rooms") renderRooms();
+              if (state.activeTab === "rooms") renderRooms({ animate: false });
               if (state.activeTab === "opp-detail" && state.selectedOppId) {
                 const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
                 if (opp) refreshOppRoomsSectionOnly(opp);
-              }
-              if (isViewingThisRoom) {
-                renderActiveChatMessages();
               }
             }
           }
         } else if (type === "dm:message" && payload?.threadKey) {
           const normMsg = normalizeChatMessage(payload);
           if (normMsg) {
+            const myEmail = state.user?.email?.toLowerCase().trim() || "";
+            const senderLower = String(normMsg.senderEmail || "").toLowerCase().trim();
+            const recipientLower = String(payload.recipientEmail || normMsg.recipientEmail || "").toLowerCase().trim();
+            const threadParts = String(payload.threadKey || "").toLowerCase().split("__");
+            const involvesMe = Boolean(
+              myEmail && (senderLower === myEmail || recipientLower === myEmail || threadParts.includes(myEmail))
+            );
+            if (!involvesMe) return;
+
             if (!Array.isArray(state.dmMessages[payload.threadKey])) {
               state.dmMessages[payload.threadKey] = [];
             }
             if (!state.dmMessages[payload.threadKey].some((m) => m.id === normMsg.id)) {
               state.dmMessages[payload.threadKey].push(normMsg);
-              const myEmail = state.user?.email?.toLowerCase().trim() || "";
               const currentThread =
                 state.activeChat?.type === "dm" && state.user
                   ? getDmThreadKey(state.user.email, state.activeChat.targetId)
                   : "";
-              if (currentThread === payload.threadKey) {
+              const isViewingThisDm = state.activeTab === "chat" && currentThread === payload.threadKey;
+              const partnerKey =
+                senderLower === myEmail
+                  ? recipientLower || String(state.activeChat?.targetId || "").toLowerCase().trim()
+                  : senderLower;
+              if (isViewingThisDm) {
+                if (partnerKey) state.unreadDms[partnerKey] = 0;
                 renderActiveChatMessages();
-              } else if (myEmail && String(normMsg.senderEmail || "").toLowerCase() !== myEmail) {
-                const partnerKey = String(normMsg.senderEmail || "").toLowerCase();
-                if (partnerKey) {
-                  state.unreadDms[partnerKey] = getDmUnreadCount(partnerKey) + 1;
-                  refreshUnreadAwareViews();
+                if (senderLower !== myEmail && partnerKey) {
+                  fetch(
+                    `/api/friends/dm?userEmail=${encodeURIComponent(state.user.email)}&friendKey=${encodeURIComponent(partnerKey)}&limit=1&offset=0`,
+                    { credentials: "same-origin" }
+                  ).catch(() => {});
+                  let changedNotif = false;
+                  state.notifications = state.notifications.map((n) => {
+                    const nSender = String(n?.meta?.senderEmail || "").toLowerCase().trim();
+                    if (!n.is_read && (n.type === "dm_received" || n.type === "direct_message") && nSender === partnerKey) {
+                      changedNotif = true;
+                      return { ...n, is_read: true };
+                    }
+                    return n;
+                  });
+                  if (changedNotif) {
+                    state.unreadNotificationsCount = state.notifications.filter((n) => !n.is_read).length;
+                    renderNotificationsUI();
+                  }
                 }
+              } else if (senderLower !== myEmail && partnerKey) {
+                state.unreadDms[partnerKey] = getDmUnreadCount(partnerKey) + 1;
+                refreshUnreadAwareViews();
+                showToast(`Pesan baru dari ${normMsg.senderName || "Teman"}`);
               }
             }
           }
@@ -7921,31 +8122,102 @@ function connectRealtimeSocket() {
             .trim();
           const myEmail = state.user?.email?.toLowerCase().trim() || "";
           if (myEmail && (!recipient || recipient === myEmail) && notif && notif.id != null) {
-            if (!state.notifications.some((n) => String(n.id) === String(notif.id))) {
-              state.notifications.unshift(notif);
-              if (!notif.is_read) {
+            const notifSender = String(notif?.meta?.senderEmail || "").toLowerCase().trim();
+            const activePartner =
+              state.activeTab === "chat" && state.activeChat?.type === "dm"
+                ? String(state.activeChat.targetId || "").toLowerCase().trim()
+                : "";
+            const isViewingSenderDm =
+              Boolean(activePartner && notifSender && activePartner === notifSender) &&
+              (notif.type === "dm_received" || notif.type === "direct_message");
+
+            const normalizedNotif = isViewingSenderDm ? { ...notif, is_read: true } : notif;
+            if (!state.notifications.some((n) => String(n.id) === String(normalizedNotif.id))) {
+              state.notifications.unshift(normalizedNotif);
+              if (!normalizedNotif.is_read) {
                 state.unreadNotificationsCount = Number(state.unreadNotificationsCount || 0) + 1;
               }
               renderNotificationsUI();
             }
+            if (isViewingSenderDm && !notif.is_read) {
+              markNotificationsRead({ ids: [notif.id] });
+            }
+
+            if (["friend_request", "friend_accepted", "friend_rejected"].includes(notif.type)) {
+              loadFriendsFromApi();
+              if (state.activeTab === "friends") {
+                loadDiscoverableUsersFromApi(document.getElementById("friends-page-find-search")?.value || "");
+              }
+            } else if (["match_invite", "match_accepted", "match_rejected"].includes(notif.type)) {
+              loadSmartMatchFromApi();
+              if (notif.type === "match_accepted") {
+                loadFriendsFromApi();
+              }
+            } else if (
+              [
+                "room_invite",
+                "room_invite_declined",
+                "join_request",
+                "request_accepted",
+                "request_rejected",
+                "room_joined",
+                "room_left",
+                "room_kicked"
+              ].includes(notif.type)
+            ) {
+              loadInvitesFromApi();
+              loadLeaderRoomRequestsFromApi();
+            }
+          }
+        } else if (type === "friends:updated") {
+          const myEmail = state.user?.email?.toLowerCase().trim() || "";
+          const targetEmails = Array.isArray(payload?.emails)
+            ? payload.emails.map((e) => String(e || "").toLowerCase().trim())
+            : [];
+          if (myEmail && (!targetEmails.length || targetEmails.includes(myEmail))) {
+            loadFriendsFromApi();
+            if (state.activeTab === "friends") {
+              loadDiscoverableUsersFromApi(document.getElementById("friends-page-find-search")?.value || "");
+            }
+          }
+        } else if (type === "match:updated") {
+          const myEmail = state.user?.email?.toLowerCase().trim() || "";
+          const targetEmails = Array.isArray(payload?.emails)
+            ? payload.emails.map((e) => String(e || "").toLowerCase().trim())
+            : [];
+          if (myEmail && (!targetEmails.length || targetEmails.includes(myEmail))) {
+            loadSmartMatchFromApi();
           }
         }
       } catch (_err) {}
     });
 
     ws.addEventListener("error", () => {
+      if (wsHeartbeatTimer) {
+        clearInterval(wsHeartbeatTimer);
+        wsHeartbeatTimer = null;
+      }
       if (!wsEverConnected) {
         wsUnsupported = true;
-        startRealtimePolling();
       }
+      startRealtimePolling();
     });
 
     ws.addEventListener("close", () => {
+      if (wsHeartbeatTimer) {
+        clearInterval(wsHeartbeatTimer);
+        wsHeartbeatTimer = null;
+      }
+      if (activeRealtimeWs === ws) {
+        activeRealtimeWs = null;
+      }
+      startRealtimePolling();
       if (wsUnsupported || !wsEverConnected) {
-        startRealtimePolling();
         return;
       }
-      wsReconnectTimer = setTimeout(connectRealtimeSocket, 4000);
+      if (!wsReconnectTimer) {
+        wsReconnectTimer = setTimeout(connectRealtimeSocket, 4000);
+      }
     });
   } catch (_err) {
     wsUnsupported = true;
