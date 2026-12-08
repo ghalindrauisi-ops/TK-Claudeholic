@@ -4938,11 +4938,22 @@ async function loadSmartMatchFromApi() {
         : [];
       state.incomingMatchInvites = incomingList;
       state.sentMatchInvites = Array.isArray(iData.sent) ? iData.sent : [];
+      state.connectedCandidateIds = new Set();
       state.sentMatchInvites.forEach((inv) => {
+        if ((inv.status || "pending") !== "pending") return;
         const toEmail = String(inv.to_email || inv.to_user?.email || "").toLowerCase().trim();
         const toId = inv.to_user?.id != null ? String(inv.to_user.id) : "";
         if (toEmail) state.connectedCandidateIds.add(toEmail);
         if (toId) state.connectedCandidateIds.add(toId);
+      });
+    } else if (matchRes.ok) {
+      state.connectedCandidateIds = new Set();
+      state.matchCandidates.forEach((c) => {
+        if (c.match_invite_status !== "pending") return;
+        const cEmail = String(c.email || "").toLowerCase().trim();
+        const cId = c.user_id != null ? String(c.user_id) : c.id != null ? String(c.id) : "";
+        if (cEmail) state.connectedCandidateIds.add(cEmail);
+        if (cId) state.connectedCandidateIds.add(cId);
       });
     }
   } catch (_err) {
@@ -5093,57 +5104,28 @@ function openSmartMatchWarningDialog({ cand, alreadyFriends }) {
   const bubbleTextEl = document.getElementById("sm-warn-bubble-text");
   const statusChipEl = document.getElementById("sm-warn-status-chip");
   const targetNameEl = document.getElementById("sm-warn-target-name");
-  const headingEl = document.getElementById("sm-warn-heading");
-  const messageEl = document.getElementById("sm-warn-message");
-  const detailsEl = document.getElementById("sm-warn-details");
   const cancelBtn = document.getElementById("sm-warn-cancel-btn");
   const confirmBtn = document.getElementById("sm-warn-confirm-btn");
   const closeXBtn = document.getElementById("sm-warn-close-x");
 
+  if (windowTitleEl) windowTitleEl.textContent = "Panda Warning";
+
   if (alreadyFriends) {
-    if (windowTitleEl) windowTitleEl.textContent = "smart_match_warning.py — Konfirmasi Buat Room";
     if (bubbleTextEl) {
-      bubbleTextEl.textContent = "Kalian sudah berteman! Jika diterima, langsung dibuatkan Team Room baru~";
+      bubbleTextEl.textContent = `Kalian sudah berteman! Jika ${candName} menerima ajakan, sistem langsung membuat Team Room baru~`;
     }
     if (statusChipEl) {
       statusChipEl.classList.add("is-friend");
       statusChipEl.textContent = "Status: Sudah Berteman";
     }
-    if (headingEl) headingEl.textContent = "Langsung Buat Team Room Baru?";
-    if (messageEl) {
-      messageEl.textContent = `Kamu dan ${candName} sudah terdaftar sebagai teman di SI INFO. Jika ${candName} menerima ajakan ini, sistem akan langsung membuat Team Room baru untuk kolaborasi kalian.`;
-    }
-    if (detailsEl) {
-      detailsEl.innerHTML = `
-        <ul class="tk-inset-list">
-          <li><strong>Status Pertemanan:</strong> Sudah berteman (tidak perlu add teman lagi).</li>
-          <li><strong>Saat Ajakan Diterima:</strong> Sistem langsung membuat <strong>Team Room baru</strong> beranggotakan kamu dan ${escapeHTML(candName)}.</li>
-          <li><strong>Akses Chat:</strong> Ruang diskusi tim langsung aktif & notifikasi dikirim ke kalian berdua.</li>
-        </ul>
-      `;
-    }
     if (confirmBtn) confirmBtn.textContent = "Kirim Ajakan & Buat Room";
   } else {
-    if (windowTitleEl) windowTitleEl.textContent = "smart_match_warning.py — Peringatan Add Teman & Room";
     if (bubbleTextEl) {
-      bubbleTextEl.textContent = "Belum berteman nih! Jika diterima, kalian otomatis add teman + buat Room baru!";
+      bubbleTextEl.textContent = `Belum berteman dengan ${candName}! Jika diterima, kalian otomatis add teman & dibuatkan Team Room baru!`;
     }
     if (statusChipEl) {
       statusChipEl.classList.remove("is-friend");
       statusChipEl.textContent = "Status: Belum Berteman";
-    }
-    if (headingEl) headingEl.textContent = "Otomatis Add Teman & Buat Room";
-    if (messageEl) {
-      messageEl.textContent = `Kamu belum berteman dengan ${candName}. Jika ${candName} menerima ajakan kolaborasi ini, kalian akan otomatis menjadi teman dan langsung dibuatkan Team Room baru.`;
-    }
-    if (detailsEl) {
-      detailsEl.innerHTML = `
-        <ul class="tk-inset-list">
-          <li><strong>Status Pertemanan:</strong> Belum berteman saat ini.</li>
-          <li><strong>Saat Ajakan Diterima:</strong> Sistem otomatis menambahkan kalian sebagai <strong>Teman</strong>.</li>
-          <li><strong>Pembuatan Tim:</strong> Sekaligus membuat <strong>Team Room baru</strong> berdua agar kalian bisa langsung berkolaborasi.</li>
-        </ul>
-      `;
     }
     if (confirmBtn) confirmBtn.textContent = "Setuju, Add Teman & Ajak";
   }
@@ -5191,6 +5173,18 @@ async function sendMatchCollaborationInvite(cand) {
   requireAuth("Masuk dengan SSO UI untuk mengajak rekan tim berkolaborasi.", async () => {
     const candKey = String(cand.email || cand.user_id || cand.id || "").toLowerCase().trim();
     if (!candKey) return;
+
+    const pendingIncoming = (Array.isArray(state.incomingMatchInvites) ? state.incomingMatchInvites : []).find((inv) => {
+      if ((inv.status || "pending") !== "pending") return false;
+      const fromEmail = String(inv.from_user?.email || inv.from_email || "").toLowerCase().trim();
+      const fromId = inv.from_user?.id != null ? String(inv.from_user.id) : "";
+      return fromEmail === candKey || (cand.user_id != null && fromId === String(cand.user_id));
+    }) || (cand.incoming_match_invite_status === "pending" && cand.incoming_match_invite_id ? { id: cand.incoming_match_invite_id } : null);
+
+    if (pendingIncoming?.id) {
+      await respondMatchInvite(pendingIncoming.id, "accept");
+      return;
+    }
 
     const rel = getFriendRelationship(cand);
     const alreadyFriends =
@@ -5255,7 +5249,10 @@ function renderSmartMatch() {
           photoUrl: resolveLeaderPhoto(emailKey, c.photoUrl || c.photo_url || ""),
           friend_status: c.friend_status || "none",
           friend_request_id: c.friend_request_id ?? null,
-          invited: Boolean(c.invited)
+          match_invite_status: c.match_invite_status || "none",
+          match_invite_id: c.match_invite_id ?? null,
+          incoming_match_invite_status: c.incoming_match_invite_status || "none",
+          incoming_match_invite_id: c.incoming_match_invite_id ?? null
         };
       })
     : (typeof SMART_MATCH_CANDIDATES !== "undefined" ? SMART_MATCH_CANDIDATES : []);
@@ -5284,13 +5281,29 @@ function renderSmartMatch() {
     return;
   }
 
+  const pendingIncomingByKey = new Map();
+  (Array.isArray(state.incomingMatchInvites) ? state.incomingMatchInvites : []).forEach((inv) => {
+    if ((inv.status || "pending") !== "pending") return;
+    const fEmail = String(inv.from_user?.email || inv.from_email || "").toLowerCase().trim();
+    const fId = inv.from_user?.id != null ? String(inv.from_user.id) : "";
+    if (fEmail) pendingIncomingByKey.set(fEmail, inv);
+    if (fId) pendingIncomingByKey.set(fId, inv);
+  });
+
   grid.innerHTML = candidates
     .map((cand) => {
       const candKey = String(cand.email || cand.id || "").toLowerCase().trim();
-      const connected =
-        Boolean(cand.invited) ||
-        state.connectedCandidateIds.has(candKey) ||
-        state.connectedCandidateIds.has(String(cand.id));
+      const pendingIncoming =
+        pendingIncomingByKey.get(candKey) ||
+        (cand.user_id != null ? pendingIncomingByKey.get(String(cand.user_id)) : null) ||
+        (cand.incoming_match_invite_status === "pending" && cand.incoming_match_invite_id
+          ? { id: cand.incoming_match_invite_id }
+          : null);
+      const isPendingSent =
+        !pendingIncoming &&
+        (cand.match_invite_status === "pending" ||
+          state.connectedCandidateIds.has(candKey) ||
+          state.connectedCandidateIds.has(String(cand.id)));
       const friendBtn = getFriendActionHtmlAndClass(
         {
           email: cand.email,
@@ -5330,9 +5343,11 @@ function renderSmartMatch() {
           <button type="button" class="btn-add-friend ${friendBtn.extraClass}" data-friend-cand="${escapeHTML(String(cand.id))}" ${friendBtn.disabledAttr}>
             ${friendBtn.html}
           </button>
-          <button type="button" class="btn-primary-indigo" data-connect-cand="${escapeHTML(String(cand.id))}" ${connected ? "disabled" : ""}>
-            ${connected ? "Undangan Terkirim" : "Ajak Kolaborasi"}
-          </button>
+          ${
+            pendingIncoming
+              ? `<button type="button" class="btn-primary-indigo is-accept-match-invite" data-accept-match-cand="${escapeHTML(String(cand.id))}" data-match-invite-id="${escapeHTML(String(pendingIncoming.id))}">Setujui Ajakan</button>`
+              : `<button type="button" class="btn-primary-indigo" data-connect-cand="${escapeHTML(String(cand.id))}" ${isPendingSent ? "disabled" : ""}>${isPendingSent ? "Undangan Terkirim" : "Ajak Kolaborasi"}</button>`
+          }
         </div>
       </article>
     `;
@@ -5357,6 +5372,13 @@ function renderSmartMatch() {
         friend_status: cand.friend_status,
         friend_request_id: cand.friend_request_id
       });
+    });
+  });
+
+  grid.querySelectorAll("[data-accept-match-cand]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const inviteId = btn.dataset.matchInviteId;
+      if (inviteId) respondMatchInvite(inviteId, "accept");
     });
   });
 

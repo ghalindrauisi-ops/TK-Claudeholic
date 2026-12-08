@@ -2916,6 +2916,17 @@ function getSentMatchInviteMap(actorEmail) {
   return map;
 }
 
+function getIncomingMatchInviteMap(actorEmail) {
+  const map = new Map();
+  if (!actorEmail) return map;
+  for (const inv of store.matchInvites || []) {
+    if (inv.toEmail === actorEmail && inv.status === 'pending' && !map.has(inv.fromEmail)) {
+      map.set(inv.fromEmail, { status: inv.status, invite_id: inv.id });
+    }
+  }
+  return map;
+}
+
 function handleUsersDiscover(req, res) {
   const actorEmail = getActorEmail(req) || String(req.query.email || req.query.exclude || '').toLowerCase().trim();
   const q = String(req.query.q || '').trim().toLowerCase();
@@ -3027,6 +3038,7 @@ app.get('/api/match', (req, res) => {
   const me = store.usersByEmail[actorEmail] || { interests: ['Lomba & Kompetisi'], skills: [], univ: '', major: '' };
   const friendshipMap = getFriendshipStatusMap(actorEmail);
   const matchInviteMap = getSentMatchInviteMap(actorEmail);
+  const incomingMatchMap = getIncomingMatchInviteMap(actorEmail);
   const myInterests = new Set((me.interests || []).map((x) => String(x).toLowerCase().trim()).filter(Boolean));
   const mySkills = new Set((me.skills || []).map((x) => String(x).toLowerCase().trim()).filter(Boolean));
   const q = String(req.query.q || '').toLowerCase().trim();
@@ -3073,6 +3085,7 @@ app.get('/api/match', (req, res) => {
     const finalScore = Math.max(45, Math.min(99, score));
     const fInfo = friendshipMap.get(cleanEmail) || { status: 'none', request_id: null };
     const iInfo = matchInviteMap.get(cleanEmail) || { status: 'none', invite_id: null };
+    const incInfo = incomingMatchMap.get(cleanEmail) || { status: 'none', invite_id: null };
 
     results.push({
       user_id: cand.id || null,
@@ -3090,6 +3103,8 @@ app.get('/api/match', (req, res) => {
       friend_request_id: fInfo.request_id,
       match_invite_status: iInfo.status,
       match_invite_id: iInfo.invite_id,
+      incoming_match_invite_status: incInfo.status,
+      incoming_match_invite_id: incInfo.invite_id,
       match_score: finalScore,
       match_label: `${finalScore}% Cocok`,
       common_interests: commonInterests,
@@ -3110,6 +3125,14 @@ app.post('/api/match/invite', (req, res) => {
   const targetEmail = String(target.email || '').toLowerCase().trim();
   if (targetEmail === actorEmail) return res.status(400).json({ error: 'Tidak bisa mengundang diri sendiri.' });
   if (!Array.isArray(store.matchInvites)) store.matchInvites = [];
+  const reversePending = store.matchInvites.find(
+    (i) => i.fromEmail === targetEmail && i.toEmail === actorEmail && i.status === 'pending'
+  );
+  if (reversePending) {
+    return res.status(409).json({
+      error: `${target.name || targetEmail} sudah mengajak kamu berkolaborasi. Silakan setujui ajakan yang masuk.`
+    });
+  }
   const existing = store.matchInvites.find(
     (i) => i.fromEmail === actorEmail && i.toEmail === targetEmail && i.status === 'pending'
   );
@@ -3182,6 +3205,14 @@ app.post('/api/match/invites/:inviteId/respond', (req, res) => {
   if (inv.status !== 'pending') return res.status(409).json({ error: 'Ajakan kolaborasi sudah direspons sebelumnya.' });
   inv.status = action === 'accept' ? 'accepted' : 'declined';
   inv.respondedAt = new Date().toISOString();
+  if (action === 'accept') {
+    for (const other of store.matchInvites || []) {
+      if (other.id !== inv.id && other.fromEmail === actorEmail && other.toEmail === inv.fromEmail && other.status === 'pending') {
+        other.status = 'accepted';
+        other.respondedAt = inv.respondedAt;
+      }
+    }
+  }
 
   const sender = store.usersByEmail[inv.fromEmail] || {
     email: inv.fromEmail,
