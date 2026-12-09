@@ -2266,6 +2266,13 @@ function switchTab(tabName, withLoader = true) {
       if (typeof loadInvitesFromApi === "function") loadInvitesFromApi();
       if (typeof loadLeaderRoomRequestsFromApi === "function") loadLeaderRoomRequestsFromApi();
       if (typeof renderRooms === "function") renderRooms();
+      if (typeof bootstrapFromServer === "function") {
+        bootstrapFromServer().then(() => {
+          if (state.activeTab === "rooms" && typeof renderRooms === "function") {
+            renderRooms({ animate: false });
+          }
+        });
+      }
     }
     if (tabName === "friends") {
       if (typeof loadFriendsFromApi === "function") loadFriendsFromApi();
@@ -5154,6 +5161,8 @@ function openSmartMatchWarningDialog({ cand, alreadyFriends }) {
     openModal("modal-smartmatch-warning");
 
     const dialogWin = modal.querySelector(".tk-dialog-window");
+    const bubbleEl = document.getElementById("sm-warn-panda-bubble");
+    const stageEl = modal.querySelector(".tk-panda-stage");
     const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (dialogWin && window.gsap && !reduced) {
       window.gsap.fromTo(
@@ -5161,6 +5170,20 @@ function openSmartMatchWarningDialog({ cand, alreadyFriends }) {
         { opacity: 0, y: 18, scale: 0.96 },
         { opacity: 1, y: 0, scale: 1, duration: 0.28, ease: "back.out(1.4)", clearProps: "transform,opacity" }
       );
+      if (bubbleEl) {
+        window.gsap.fromTo(
+          bubbleEl,
+          { opacity: 0, y: 8, scale: 0.92 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.34, delay: 0.08, ease: "back.out(1.7)", clearProps: "transform,opacity" }
+        );
+      }
+      if (stageEl) {
+        window.gsap.fromTo(
+          stageEl,
+          { opacity: 0, y: 10, scale: 0.88 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.36, delay: 0.05, ease: "back.out(1.6)", clearProps: "transform,opacity" }
+        );
+      }
     }
 
     if (confirmBtn) {
@@ -5211,6 +5234,10 @@ async function sendMatchCollaborationInvite(cand) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         showToast(data.error || "Gagal mengirim ajakan kolaborasi.");
+        if (res.status === 409) {
+          await loadSmartMatchFromApi();
+          renderSmartMatch();
+        }
         return;
       }
       state.connectedCandidateIds.add(candKey);
@@ -8312,6 +8339,13 @@ function connectRealtimeSocket() {
               loadSmartMatchFromApi();
               if (notif.type === "match_accepted") {
                 loadFriendsFromApi();
+                if (typeof bootstrapFromServer === "function") {
+                  bootstrapFromServer().then(() => {
+                    if (state.activeTab === "rooms" && typeof renderRooms === "function") {
+                      renderRooms({ animate: false });
+                    }
+                  });
+                }
               }
             } else if (
               [

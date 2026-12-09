@@ -1647,6 +1647,11 @@ display: inline-flex; align-items: center; padding: .28rem .68rem; border-radius
   z-index: 1;
   overflow: visible;
   filter: drop-shadow(0 8px 14px rgba(6, 11, 25, 0.55));
+}
+
+.tk-panda-body-bounce {
+  transform-box: fill-box;
+  transform-origin: center bottom;
   animation: tkPandaBounce 1.15s ease-in-out infinite;
 }
 
@@ -1691,6 +1696,8 @@ display: inline-flex; align-items: center; padding: .28rem .68rem; border-radius
 }
 
 .tk-panda-sparks {
+  transform-box: fill-box;
+  transform-origin: center;
   animation: tkSparkPulse 0.9s ease-in-out infinite;
 }
 
