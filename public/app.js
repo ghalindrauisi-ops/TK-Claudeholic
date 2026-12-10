@@ -3043,12 +3043,22 @@ function getDiscoverablePeers() {
   return Array.from(map.values());
 }
 
-async function loadFriendsFromApi() {
+let friendsApiHydrated = false;
+
+async function loadFriendsFromApi({ silent = false } = {}) {
   if (!ENABLE_BACKEND_SYNC || !state.user?.email) {
+    const hadData =
+      friendsApiHydrated ||
+      (state.friends && state.friends.length > 0) ||
+      (state.pendingFriendRequests && state.pendingFriendRequests.length > 0) ||
+      (state.sentFriendRequests && state.sentFriendRequests.length > 0);
+    friendsApiHydrated = false;
     state.friends = [];
     state.pendingFriendRequests = [];
     state.sentFriendRequests = [];
-    renderIncomingFriendRequests();
+    if (hadData) {
+      renderIncomingFriendRequests();
+    }
     return;
   }
   try {
@@ -3057,24 +3067,47 @@ async function loadFriendsFromApi() {
     });
     if (!res.ok) return;
     const data = await res.json();
-    if (Array.isArray(data.friends)) {
-      state.friends = data.friends.map(normalizeFriendItem).filter(Boolean);
-    }
-    state.pendingFriendRequests = Array.isArray(data.pending_requests) ? data.pending_requests : [];
-    state.sentFriendRequests = Array.isArray(data.sent_requests) ? data.sent_requests : [];
+    const prevFriendsSnap = JSON.stringify(state.friends || []);
+    const prevPendingSnap = JSON.stringify(state.pendingFriendRequests || []);
+    const prevSentSnap = JSON.stringify(state.sentFriendRequests || []);
+
+    const nextFriends = Array.isArray(data.friends)
+      ? data.friends.map(normalizeFriendItem).filter(Boolean)
+      : state.friends || [];
+    const nextPending = Array.isArray(data.pending_requests) ? data.pending_requests : [];
+    const nextSent = Array.isArray(data.sent_requests) ? data.sent_requests : [];
+
+    let dmChanged = false;
     if (data.messagesByFriend && typeof data.messagesByFriend === "object") {
       Object.entries(data.messagesByFriend).forEach(([k, arr]) => {
         if (!Array.isArray(arr)) return;
         const threadKey = getDmThreadKey(state.user.email, k);
-        state.dmMessages[threadKey] = mergeChatMessagesUnique(
+        const prevLen = Array.isArray(state.dmMessages[threadKey]) ? state.dmMessages[threadKey].length : 0;
+        const merged = mergeChatMessagesUnique(
           arr.map(normalizeChatMessage).filter(Boolean),
           []
         );
+        state.dmMessages[threadKey] = merged;
+        if (merged.length !== prevLen) dmChanged = true;
       });
     }
-    syncNavbarAuthUI();
-    renderIncomingFriendRequests();
-    refreshFriendAwareViews();
+
+    const friendsChanged =
+      prevFriendsSnap !== JSON.stringify(nextFriends) ||
+      prevPendingSnap !== JSON.stringify(nextPending) ||
+      prevSentSnap !== JSON.stringify(nextSent);
+
+    state.friends = nextFriends;
+    state.pendingFriendRequests = nextPending;
+    state.sentFriendRequests = nextSent;
+
+    const shouldRender = !friendsApiHydrated || friendsChanged || dmChanged;
+    friendsApiHydrated = true;
+    if (shouldRender) {
+      syncNavbarAuthUI();
+      renderIncomingFriendRequests();
+      refreshFriendAwareViews({ animate: !silent });
+    }
   } catch (_err) {}
 }
 
@@ -3087,7 +3120,10 @@ async function loadDiscoverableUsersFromApi(query = "") {
     const res = await fetch(`/api/users/search?${params.toString()}`, { credentials: "same-origin" });
     if (!res.ok) return;
     const data = await res.json();
-    state.discoveredApiUsers = Array.isArray(data.results) ? data.results : [];
+    const nextUsers = Array.isArray(data.results) ? data.results : [];
+    const changed = JSON.stringify(state.discoveredApiUsers || []) !== JSON.stringify(nextUsers);
+    state.discoveredApiUsers = nextUsers;
+    if (!changed) return;
     if (state.activeTab === "friends") renderFriendsPage();
     const friendsModal = document.getElementById("modal-friends");
     if (friendsModal && !friendsModal.classList.contains("hidden")) {
@@ -3145,11 +3181,16 @@ function refreshUnreadAwareViews() {
   }
 }
 
-async function fetchNotifications() {
+async function fetchNotifications({ forceRender = false } = {}) {
   if (!ENABLE_BACKEND_SYNC || !state.user?.email) {
+    const hadNotifs =
+      (Array.isArray(state.notifications) && state.notifications.length > 0) ||
+      Number(state.unreadNotificationsCount || 0) > 0;
     state.notifications = [];
     state.unreadNotificationsCount = 0;
-    renderNotificationsUI();
+    if (hadNotifs || forceRender) {
+      renderNotificationsUI();
+    }
     return;
   }
   try {
@@ -3158,12 +3199,19 @@ async function fetchNotifications() {
     });
     if (!res.ok) return;
     const data = await res.json();
-    state.notifications = Array.isArray(data.results) ? data.results : [];
-    state.unreadNotificationsCount =
+    const nextNotifications = Array.isArray(data.results) ? data.results : [];
+    const nextUnreadCount =
       typeof data.unread_count === "number"
         ? data.unread_count
-        : state.notifications.filter((n) => !n.is_read).length;
-    renderNotificationsUI();
+        : nextNotifications.filter((n) => !n.is_read).length;
+    const changed =
+      Number(state.unreadNotificationsCount || 0) !== nextUnreadCount ||
+      JSON.stringify(state.notifications || []) !== JSON.stringify(nextNotifications);
+    state.notifications = nextNotifications;
+    state.unreadNotificationsCount = nextUnreadCount;
+    if (changed || forceRender) {
+      renderNotificationsUI();
+    }
   } catch (_err) {}
 }
 
@@ -3500,11 +3548,11 @@ async function removeFriendByKey(friendKey) {
   }
 }
 
-function refreshFriendAwareViews() {
+function refreshFriendAwareViews({ animate = false } = {}) {
   renderIncomingFriendRequests();
   if (state.activeTab === "friends") renderFriendsPage();
-  if (state.activeTab === "match") renderSmartMatch();
-  if (state.activeTab === "rooms") renderRooms();
+  if (state.activeTab === "match") renderSmartMatch({ animate });
+  if (state.activeTab === "rooms") renderRooms({ animate });
   if (state.activeTab === "profile") renderProfile();
   if (state.activeTab === "opp-detail" && state.selectedOppId) {
     const opp = state.opportunities.find((o) => o.id === state.selectedOppId);
@@ -4798,8 +4846,9 @@ function renderFriendsPage() {
   if (myBadgeEl) myBadgeEl.textContent = String(state.friends.length);
 
   if (myList) {
+    let nextMyHtml = "";
     if (!state.user) {
-      myList.innerHTML = `<p class="empty-state-text">Masuk dengan SSO UI untuk menyimpan dan mengelola daftar temanmu.</p>`;
+      nextMyHtml = `<p class="empty-state-text">Masuk dengan SSO UI untuk menyimpan dan mengelola daftar temanmu.</p>`;
     } else {
       const myQuery = (document.getElementById("friends-page-my-search")?.value || "").toLowerCase().trim();
       const filteredFriends = state.friends.filter(
@@ -4811,7 +4860,7 @@ function renderFriendsPage() {
           (f.skills || []).some((s) => s.toLowerCase().includes(myQuery))
       );
 
-      myList.innerHTML = filteredFriends.length
+      nextMyHtml = filteredFriends.length
         ? filteredFriends
             .map((f) => {
               const unreadDm = getDmUnreadCount(f.friendKey);
@@ -4845,6 +4894,13 @@ function renderFriendsPage() {
               ? "Tidak ada teman yang cocok dengan kata kunci pencarianmu."
               : "Belum ada teman ditambahkan. Cari mahasiswa pada panel di samping untuk mulai terhubung."
           }</p>`;
+    }
+
+    if (myList._lastRenderHtml !== nextMyHtml) {
+      const prevScroll = myList.scrollTop;
+      myList.innerHTML = nextMyHtml;
+      myList._lastRenderHtml = nextMyHtml;
+      myList.scrollTop = prevScroll;
 
       myList.querySelectorAll("[data-page-chat-friend]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -4875,7 +4931,7 @@ function renderFriendsPage() {
       );
     });
 
-    findList.innerHTML = peers.length
+    const nextFindHtml = peers.length
       ? peers
           .map((p) => {
             const btnState = getFriendActionHtmlAndClass(p, { friendLabel: "Chat", showUnread: true });
@@ -4905,17 +4961,24 @@ function renderFriendsPage() {
           .join("")
       : `<p class="empty-state-text">Tidak ditemukan rekan mahasiswa yang sesuai.</p>`;
 
-    findList.querySelectorAll("[data-page-add-peer]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const peer = peers.find((p) => p.friendKey === btn.dataset.pageAddPeer);
-        if (!peer) return;
-        handleFriendActionClick(peer);
+    if (findList._lastRenderHtml !== nextFindHtml) {
+      const prevScroll = findList.scrollTop;
+      findList.innerHTML = nextFindHtml;
+      findList._lastRenderHtml = nextFindHtml;
+      findList.scrollTop = prevScroll;
+
+      findList.querySelectorAll("[data-page-add-peer]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const peer = getDiscoverablePeers().find((p) => p.friendKey === btn.dataset.pageAddPeer);
+          if (!peer) return;
+          handleFriendActionClick(peer);
+        });
       });
-    });
+    }
   }
 }
 
-async function loadSmartMatchFromApi() {
+async function loadSmartMatchFromApi({ silent = false } = {}) {
   if (!ENABLE_BACKEND_SYNC || !state.user?.email) {
     state.matchLoadedFromApi = false;
     state.matchLoading = false;
@@ -4925,7 +4988,15 @@ async function loadSmartMatchFromApi() {
     renderIncomingMatchInvites();
     return;
   }
-  state.matchLoading = true;
+  const wasLoaded = Boolean(state.matchLoadedFromApi);
+  if (!wasLoaded) {
+    state.matchLoading = true;
+  }
+  const prevCandidatesSnap = JSON.stringify(state.matchCandidates || []);
+  const prevIncomingSnap = JSON.stringify(state.incomingMatchInvites || []);
+  const prevSentSnap = JSON.stringify(state.sentMatchInvites || []);
+  const prevConnectedSnap = JSON.stringify(Array.from(state.connectedCandidateIds || []).sort());
+  let fetchSucceeded = false;
   try {
     const [matchRes, invitesRes] = await Promise.all([
       fetch(`/api/match?email=${encodeURIComponent(state.user.email)}`, { credentials: "same-origin" }),
@@ -4935,6 +5006,7 @@ async function loadSmartMatchFromApi() {
       const mData = await matchRes.json();
       state.matchCandidates = Array.isArray(mData.results) ? mData.results : [];
       state.matchLoadedFromApi = true;
+      fetchSucceeded = true;
     }
     if (invitesRes.ok) {
       const iData = await invitesRes.json();
@@ -4953,6 +5025,7 @@ async function loadSmartMatchFromApi() {
         if (toEmail) state.connectedCandidateIds.add(toEmail);
         if (toId) state.connectedCandidateIds.add(toId);
       });
+      fetchSucceeded = true;
     } else if (matchRes.ok) {
       state.connectedCandidateIds = new Set();
       state.matchCandidates.forEach((c) => {
@@ -4966,8 +5039,18 @@ async function loadSmartMatchFromApi() {
   } catch (_err) {
   } finally {
     state.matchLoading = false;
-    renderIncomingMatchInvites();
-    if (state.activeTab === "match") renderSmartMatch();
+    const changed =
+      !wasLoaded ||
+      prevCandidatesSnap !== JSON.stringify(state.matchCandidates || []) ||
+      prevIncomingSnap !== JSON.stringify(state.incomingMatchInvites || []) ||
+      prevSentSnap !== JSON.stringify(state.sentMatchInvites || []) ||
+      prevConnectedSnap !== JSON.stringify(Array.from(state.connectedCandidateIds || []).sort());
+    if (changed || (!fetchSucceeded && !wasLoaded)) {
+      renderIncomingMatchInvites();
+      if (state.activeTab === "match") {
+        renderSmartMatch({ animate: !silent && !wasLoaded });
+      }
+    }
   }
 }
 
@@ -5251,7 +5334,7 @@ async function sendMatchCollaborationInvite(cand) {
   });
 }
 
-function renderSmartMatch() {
+function renderSmartMatch({ animate = true } = {}) {
   renderIncomingMatchInvites();
   const grid = document.getElementById("match-grid");
   if (!grid) return;
@@ -5381,7 +5464,7 @@ function renderSmartMatch() {
     })
     .join("");
 
-  if (window.SinfoMotion) window.SinfoMotion.animateCards(grid, ".motion-card", true);
+  if (animate && window.SinfoMotion) window.SinfoMotion.animateCards(grid, ".motion-card", true);
 
   grid.querySelectorAll("[data-friend-cand]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -8013,12 +8096,12 @@ async function syncRealtimeState({ force = false } = {}) {
 
   fetchNotifications();
   fetchChatUnread();
-  if (state.activeTab === "friends") loadFriendsFromApi();
+  if (state.activeTab === "friends") loadFriendsFromApi({ silent: true });
   if (state.activeTab === "rooms") {
     loadInvitesFromApi();
     loadLeaderRoomRequestsFromApi();
   }
-  if (state.activeTab === "match") loadSmartMatchFromApi();
+  if (state.activeTab === "match") loadSmartMatchFromApi({ silent: true });
   await syncActiveChatFromServer();
 }
 
@@ -8687,6 +8770,7 @@ document.getElementById("mobile-fab-post")?.addEventListener("click", () => {
     pop.classList.toggle("hidden", !willOpen);
     btn?.setAttribute("aria-expanded", willOpen ? "true" : "false");
     if (willOpen) {
+      renderNotificationsUI();
       fetchNotifications();
     }
   });
