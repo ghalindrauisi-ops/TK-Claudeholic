@@ -4,6 +4,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
+from .catalog_seed import resolve_or_create_catalog_opportunity
 from .models import Opportunity, Room, RoomInvite, RoomJoinRequest, StudentProfile
 from .notification_views import notify
 from .views import (
@@ -223,6 +224,16 @@ def rooms_collection(request):
             return _err("Opportunity tidak ditemukan.", 404)
         if not _is_competitive_category(opportunity.category):
             return _err("Fitur Team Room hanya tersedia untuk kategori Lomba & Kompetisi.", 400)
+    else:
+        raw_opp_ref = _s(data.get("oppId"))
+        raw_opp_title = _s(data.get("oppTitle") or data.get("opp_title"))
+        if raw_opp_ref or raw_opp_title:
+            opportunity = resolve_or_create_catalog_opportunity(
+                fallback_id=raw_opp_ref,
+                title=raw_opp_title,
+            )
+            if opportunity and not _is_competitive_category(opportunity.category):
+                return _err("Fitur Team Room hanya tersedia untuk kategori Lomba & Kompetisi.", 400)
 
     user = request.user if (getattr(request, "user", None) and request.user.is_authenticated) else None
     room = Room.objects.create(

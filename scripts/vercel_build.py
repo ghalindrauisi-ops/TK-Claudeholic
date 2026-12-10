@@ -29,6 +29,8 @@ def main():
         )
         print(f"[vercel_build] Applying migrations using {source_name}...", flush=True)
         run_step([sys.executable, "manage.py", "migrate", "--noinput"], env=env)
+        print("[vercel_build] Ensuring initial SI INFO catalog is seeded...", flush=True)
+        run_step([sys.executable, "manage.py", "seed_opportunities", "--only-if-unseeded"], env=env)
     else:
         print(
             "[vercel_build] DATABASE_URL not set; skipping database migrations.",

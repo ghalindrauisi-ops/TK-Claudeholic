@@ -1098,6 +1098,74 @@ class SupabasePoolerAndProfileCustomizationTests(TestCase):
         self.assertFalse(Friendship.objects.filter(from_user=self.alice, to_user=self.bob).exists())
 
 
+class CatalogSeedAndFallbackRoomLinkTests(TestCase):
+    def setUp(self):
+        self.leader, self.leader_prof = _create_student(
+            email="ketua.seed@ui.ac.id",
+            name="Ketua Seed",
+            major="Sistem Informasi",
+        )
+
+    def test_seed_opportunities_is_idempotent_and_respects_only_if_unseeded(self):
+        from django.core.management import call_command
+
+        self.assertEqual(Opportunity.objects.count(), 0)
+        call_command("seed_opportunities", "--only-if-unseeded")
+        self.assertEqual(Opportunity.objects.count(), 18)
+
+        # Menjalankan ulang tidak menduplikasi data
+        call_command("seed_opportunities")
+        self.assertEqual(Opportunity.objects.count(), 18)
+
+        # Jika admin sengaja menghapus 1 item, --only-if-unseeded tidak menghidupkannya kembali
+        Opportunity.objects.first().delete()
+        self.assertEqual(Opportunity.objects.count(), 17)
+        call_command("seed_opportunities", "--only-if-unseeded")
+        self.assertEqual(Opportunity.objects.count(), 17)
+
+    def test_room_creation_on_seeded_and_fallback_opp_links_to_explore(self):
+        self.client.force_login(self.leader)
+
+        # Kasus 1: kirim oppId fallback 'opp-1' saat DB masih kosong -> otomatis buat Opportunity nyata & tautkan
+        res = self.client.post(
+            "/api/rooms",
+            data=json.dumps(
+                {
+                    "oppId": "opp-1",
+                    "title": "Tim GEMASTIK UI",
+                    "needed_roles": ["Backend", "UI/UX"],
+                    "slots_total": 4,
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(res.status_code, 201)
+        room = res.json()
+        self.assertIsNotNone(room["opportunity_id"])
+
+        # Harus langsung terlihat di GET /api/opportunities pada roomOpeners kartu Explore
+        opps = self.client.get("/api/opportunities").json()["results"]
+        matched = [o for o in opps if o["id"] == room["opportunity_id"]]
+        self.assertEqual(len(matched), 1)
+        self.assertEqual(len(matched[0]["roomOpeners"]), 1)
+        self.assertEqual(matched[0]["roomOpeners"][0]["email"], self.leader.email)
+
+        # Kasus 2: oppId fallback kategori non-kompetitif ('opp-3' Workshop) tetap ditolak 400
+        bad = self.client.post(
+            "/api/rooms",
+            data=json.dumps(
+                {
+                    "oppId": "opp-3",
+                    "title": "Room Workshop Ilegal",
+                    "slots_total": 3,
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(bad.status_code, 400)
+
+
+
 
 
 

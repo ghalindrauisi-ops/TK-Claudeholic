@@ -7634,6 +7634,7 @@ function openCreateRoomModal(opp = null) {
       const payload = {
         ...(selectedOppId ? { oppId: selectedOppId } : {}),
         ...(numericOppId !== null ? { opportunity_id: numericOppId } : {}),
+        ...(selectedOpp?.title ? { oppTitle: selectedOpp.title } : {}),
         title: roomName,
         roomName,
         needed_roles: roles,
