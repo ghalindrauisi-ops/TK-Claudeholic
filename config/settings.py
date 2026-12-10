@@ -1,6 +1,6 @@
 """
 Django settings for config project.
-Siap untuk development lokal (SQLite) maupun produksi di Vercel (WhiteNoise + Neon PostgreSQL).
+Siap untuk development lokal (SQLite) maupun produksi di Vercel (WhiteNoise + PostgreSQL / Supabase).
 """
 
 import importlib.util
@@ -114,26 +114,76 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Database: otomatis pakai PostgreSQL (DATABASE_URL) jika diset, fallback ke SQLite lokal
-_database_url = os.environ.get("DATABASE_URL", "").strip()
-if _database_url and importlib.util.find_spec("dj_database_url") is not None:
-    import dj_database_url
+def _apply_postgres_pooler_options(db_cfg: dict, *, is_vercel: bool = IS_VERCEL) -> dict:
+    """
+    Terapkan opsi koneksi aman untuk PostgreSQL managed & PgBouncer pooler
+    (Supabase Transaction Pooler port 6543 / Session Pooler port 5432, Neon, & Vercel).
+    """
+    cfg = dict(db_cfg)
+    engine = str(cfg.get("ENGINE", "")).lower()
+    if "postgresql" not in engine and "postgis" not in engine:
+        return cfg
 
-    DATABASES = {
-        "default": dj_database_url.parse(
-            _database_url,
-            conn_max_age=0 if IS_VERCEL else 600,
-            conn_health_checks=True,
-            ssl_require=not DEBUG,
-        )
-    }
-else:
-    DATABASES = {
-        "default": {
+    options = dict(cfg.get("OPTIONS") or {})
+    had_pgbouncer_param = options.pop("pgbouncer", None) is not None
+
+    host = str(cfg.get("HOST") or "").lower()
+    port = str(cfg.get("PORT") or "").strip()
+    is_supabase = "supabase.com" in host or "supabase.co" in host
+    is_managed_remote = is_supabase or "neon.tech" in host
+    is_pooled = (
+        port == "6543"
+        or had_pgbouncer_param
+        or "pooler.supabase.com" in host
+        or "-pooler." in host
+    )
+
+    if is_managed_remote:
+        options.setdefault("sslmode", "require")
+
+    if is_pooled or is_vercel:
+        # Kompatibilitas wajib untuk PgBouncer / Supabase Transaction Pooler (port 6543) + psycopg 3
+        cfg["CONN_MAX_AGE"] = 0
+        cfg["DISABLE_SERVER_SIDE_CURSORS"] = True
+        options.setdefault("prepare_threshold", None)
+
+    if options:
+        cfg["OPTIONS"] = options
+    else:
+        cfg.pop("OPTIONS", None)
+
+    return cfg
+
+
+def build_database_config(database_url: str, *, is_vercel: bool = IS_VERCEL, debug: bool = DEBUG) -> dict:
+    """
+    Bangun konfigurasi DATABASES['default'].
+    Mendukung PostgreSQL produksi (termasuk Supabase Transaction Pooler port 6543
+    dan Session Pooler port 5432 dengan psycopg 3) serta fallback SQLite lokal.
+    """
+    url = (database_url or "").strip()
+    if not url or importlib.util.find_spec("dj_database_url") is None:
+        return {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / "db.sqlite3",
         }
-    }
+
+    import dj_database_url
+
+    db_cfg = dj_database_url.parse(
+        url,
+        conn_max_age=0 if is_vercel else 600,
+        conn_health_checks=True,
+        ssl_require=not debug,
+    )
+    return _apply_postgres_pooler_options(db_cfg, is_vercel=is_vercel)
+
+
+# Database: otomatis pakai PostgreSQL (DATABASE_URL) jika diset, fallback ke SQLite lokal
+_database_url = os.environ.get("DATABASE_URL", "").strip()
+DATABASES = {
+    "default": build_database_config(_database_url, is_vercel=IS_VERCEL, debug=DEBUG)
+}
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [

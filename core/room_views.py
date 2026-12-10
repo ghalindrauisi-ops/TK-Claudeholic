@@ -6,7 +6,15 @@ from django.views.decorators.http import require_http_methods
 
 from .models import Opportunity, Room, RoomInvite, RoomJoinRequest, StudentProfile
 from .notification_views import notify
-from .views import _get_actor_email, _is_admin_actor, _is_competitive_category, _parse_json_body, _s
+from .views import (
+    _get_actor_email,
+    _is_admin_actor,
+    _is_competitive_category,
+    _parse_json_body,
+    _s,
+    _sanitize_avatar_accent,
+    _sanitize_avatar_frame,
+)
 
 VALID_ROOM_STATUSES = {value for value, _ in Room.STATUS_CHOICES}
 
@@ -47,6 +55,8 @@ def _serialize_room(room):
     )
     leader_univ = leader_profile.univ if leader_profile and leader_profile.univ else "Universitas Indonesia"
     leader_photo = leader_profile.photo_url if leader_profile and leader_profile.photo_url else ""
+    leader_accent = _sanitize_avatar_accent(leader_profile.avatar_accent) if leader_profile else "indigo"
+    leader_frame = _sanitize_avatar_frame(leader_profile.avatar_frame) if leader_profile else "circle"
 
     member_profiles = []
     for m_email in member_emails:
@@ -63,6 +73,8 @@ def _serialize_room(room):
                 "univ": m_prof.univ if m_prof and m_prof.univ else "Universitas Indonesia",
                 "major": m_prof.major if m_prof and m_prof.major else "Mahasiswa",
                 "photoUrl": m_prof.photo_url if m_prof and m_prof.photo_url else "",
+                "avatarAccent": _sanitize_avatar_accent(m_prof.avatar_accent) if m_prof else "indigo",
+                "avatarFrame": _sanitize_avatar_frame(m_prof.avatar_frame) if m_prof else "circle",
             }
         )
 
@@ -90,6 +102,8 @@ def _serialize_room(room):
         "leaderName": leader_name,
         "leaderUniv": leader_univ,
         "leaderPhotoUrl": leader_photo,
+        "leaderAvatarAccent": leader_accent,
+        "leaderAvatarFrame": leader_frame,
         "member_emails": room.member_emails,
         "member_profiles": member_profiles,
         "memberProfiles": member_profiles,

@@ -967,5 +967,137 @@ class AdminOnlyAccountIsolationTests(TestCase):
         self.assertIn("mahasiswa@ui.ac.id", discover_emails)
 
 
+class SupabasePoolerAndProfileCustomizationTests(TestCase):
+    def setUp(self):
+        self.alice, self.alice_prof = _create_student(
+            email="alice.prof@ui.ac.id",
+            name="Alice UI",
+            major="Sistem Informasi",
+            interests=["Lomba & Kompetisi"],
+            skills=["Python"],
+        )
+        self.bob, self.bob_prof = _create_student(
+            email="bob.prof@ui.ac.id",
+            name="Bob UI",
+            major="Ilmu Komputer",
+            interests=["Lomba & Kompetisi"],
+            skills=["Figma"],
+        )
+
+    def test_supabase_pooler_database_options_and_sqlite_fallback(self):
+        from config.settings import _apply_postgres_pooler_options, build_database_config
+
+        tx = _apply_postgres_pooler_options(
+            {
+                "ENGINE": "django.db.backends.postgresql",
+                "NAME": "postgres",
+                "HOST": "aws-0-ap-southeast-1.pooler.supabase.com",
+                "PORT": 6543,
+                "CONN_MAX_AGE": 600,
+                "OPTIONS": {"pgbouncer": "true"},
+            },
+            is_vercel=True,
+        )
+        self.assertEqual(tx["CONN_MAX_AGE"], 0)
+        self.assertTrue(tx["DISABLE_SERVER_SIDE_CURSORS"])
+        self.assertNotIn("pgbouncer", tx["OPTIONS"])
+        self.assertIsNone(tx["OPTIONS"]["prepare_threshold"])
+        self.assertEqual(tx["OPTIONS"]["sslmode"], "require")
+
+        sess = _apply_postgres_pooler_options(
+            {
+                "ENGINE": "django.db.backends.postgresql",
+                "NAME": "postgres",
+                "HOST": "aws-0-ap-southeast-1.pooler.supabase.com",
+                "PORT": 5432,
+                "CONN_MAX_AGE": 600,
+            },
+            is_vercel=False,
+        )
+        self.assertEqual(sess["CONN_MAX_AGE"], 0)
+        self.assertTrue(sess["DISABLE_SERVER_SIDE_CURSORS"])
+        self.assertIsNone(sess["OPTIONS"]["prepare_threshold"])
+        self.assertEqual(sess["OPTIONS"]["sslmode"], "require")
+
+        sq = build_database_config("", is_vercel=False, debug=True)
+        self.assertEqual(sq["ENGINE"], "django.db.backends.sqlite3")
+
+    def test_profile_customization_persists_across_sync_me_discover_match_and_profile(self):
+        self.client.force_login(self.alice)
+        sync_res = self.client.post(
+            "/api/user/sync",
+            data=json.dumps(
+                {
+                    "user": {
+                        "name": "Alice UI",
+                        "univ": "Universitas Indonesia",
+                        "major": "Sistem Informasi",
+                        "batch": "2024",
+                        "bio": "Antusias hackathon & product engineering.",
+                        "avatarAccent": "violet",
+                        "avatarFrame": "rounded",
+                        "photoUrl": "https://example.com/alice-crop.jpg",
+                        "photoOriginalUrl": "https://example.com/alice-orig.jpg",
+                        "links": {
+                            "github": "github.com/alice-ui",
+                            "linkedin": "https://linkedin.com/in/alice-ui",
+                            "portfolio": "javascript:alert(1)",
+                        },
+                    }
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(sync_res.status_code, 200)
+        synced = sync_res.json()["user"]
+        self.assertEqual(synced["bio"], "Antusias hackathon & product engineering.")
+        self.assertEqual(synced["avatarAccent"], "violet")
+        self.assertEqual(synced["avatarFrame"], "rounded")
+        self.assertEqual(synced["photoOriginalUrl"], "https://example.com/alice-orig.jpg")
+        self.assertEqual(synced["links"]["github"], "https://github.com/alice-ui")
+        self.assertEqual(synced["links"]["linkedin"], "https://linkedin.com/in/alice-ui")
+        self.assertEqual(synced["links"]["portfolio"], "")
+
+        me_user = self.client.get("/api/auth/me").json()["user"]
+        self.assertEqual(me_user["avatarAccent"], "violet")
+        self.assertEqual(me_user["avatarFrame"], "rounded")
+        self.assertEqual(me_user["bio"], "Antusias hackathon & product engineering.")
+
+        self.client.force_login(self.bob)
+        discover = self.client.get("/api/users/discover?q=alice").json()["results"]
+        self.assertEqual(len(discover), 1)
+        self.assertEqual(discover[0]["avatarAccent"], "violet")
+        self.assertEqual(discover[0]["avatarFrame"], "rounded")
+        self.assertEqual(discover[0]["links"]["github"], "https://github.com/alice-ui")
+
+        match_res = self.client.get("/api/match?q=alice").json()["results"]
+        self.assertEqual(len(match_res), 1)
+        self.assertEqual(match_res[0]["bio"], "Antusias hackathon & product engineering.")
+
+        prof_res = self.client.get("/api/users/profile?email=alice.prof@ui.ac.id").json()["user"]
+        self.assertEqual(prof_res["avatarAccent"], "violet")
+        self.assertEqual(prof_res["avatarFrame"], "rounded")
+
+    def test_friend_remove_compat_and_auth_config_realtime_ws_flag(self):
+        cfg = self.client.get("/api/auth/config").json()
+        self.assertFalse(cfg["realtimeWs"])
+
+        Friendship.objects.create(
+            from_user=self.alice,
+            to_user=self.bob,
+            status=Friendship.Status.ACCEPTED,
+        )
+        self.client.force_login(self.alice)
+        rm = self.client.post(
+            "/api/friends/remove",
+            data=json.dumps({"friendKey": self.bob.email}),
+            content_type="application/json",
+        )
+        self.assertEqual(rm.status_code, 200)
+        self.assertTrue(rm.json()["ok"])
+        self.assertFalse(Friendship.objects.filter(from_user=self.alice, to_user=self.bob).exists())
+
+
+
 
 

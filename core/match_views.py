@@ -17,6 +17,9 @@ from .views import (
     _is_admin_only_user,
     _parse_json_body,
     _s,
+    _sanitize_avatar_accent,
+    _sanitize_avatar_frame,
+    _sanitize_profile_links,
     _serialize_user_mini,
 )
 
@@ -143,7 +146,12 @@ def _serialize_discover_profile(profile: StudentProfile, friend_info=None, invit
         "univ": profile.univ or "Universitas Indonesia",
         "major": profile.major or "Mahasiswa",
         "batch": profile.batch or "2024",
+        "bio": (profile.bio or "")[:400],
         "photoUrl": profile.photo_url or "",
+        "photoOriginalUrl": profile.photo_original_url or "",
+        "avatarAccent": _sanitize_avatar_accent(profile.avatar_accent),
+        "avatarFrame": _sanitize_avatar_frame(profile.avatar_frame),
+        "links": _sanitize_profile_links(profile.links),
         "interests": profile.interests if isinstance(profile.interests, list) else [],
         "skills": profile.skills if isinstance(profile.skills, list) else [],
         "achievements_count": len(profile.achievements) if isinstance(profile.achievements, list) else 0,

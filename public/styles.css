@@ -1237,14 +1237,14 @@ html.light .calendar-agenda-head, html.light .calendar-legend { border-color: rg
   body.dashboard-active .mobile-fab-post:active { transform: scale(.93); }
 }
 @media (max-width:768px) {
-  .white-glass-navbar { top: calc(16px + env(safe-area-inset-top,0px)); width: calc(100% - 1.5rem); margin: 16px auto 0; padding: 0; }
+  .white-glass-navbar { top: calc(16px + env(safe-area-inset-top,0px)); width: calc(100% - clamp(12px,3vw,24px)); margin: 16px auto 0; padding: 0; }
   .dashboard-container, .footer-inner, .guest-banner, .how-section { width: calc(100% - 1.5rem); }
-  .navbar-inner { min-height: 50px; padding: .46rem .85rem; gap: .4rem; }
-  .navbar-left-cluster { flex: 1 1 auto; min-width: 0; gap: clamp(.26rem,1.1vw,.45rem); }
-  .brand-wordmark { font-size: clamp(13px,3.55vw,16px); padding: .08rem 0; white-space: nowrap; flex-shrink: 0; }
+  .navbar-inner { min-height: 50px; padding: 7px clamp(10px,2.5vw,14px); gap: clamp(4px,1.2vw,7px); }
+  .navbar-left-cluster { flex: 1 1 auto; min-width: 0; gap: clamp(4px,1.1vw,7px); }
+  .brand-wordmark { font-size: clamp(13px,3.55vw,16px); padding: 1px 0; white-space: nowrap; flex-shrink: 0; }
   .navbar-left-cluster .creator-badge, .navbar-left-cluster .creator-badge-sm {
-    display: inline-flex; align-items: center; padding: .14rem clamp(.36rem,1.15vw,.52rem); font-size: clamp(7.5px,2.05vw,9.5px); letter-spacing: .01em; line-height: 1.25; flex-shrink: 0; box-shadow: none; }
-  .navbar-right { gap: clamp(.26rem,1.2vw,.46rem); flex-shrink: 0; }
+    display: inline-flex; align-items: center; padding: 2px clamp(5px,1.2vw,8px); font-size: clamp(7.5px,2.05vw,9.5px); letter-spacing: .01em; line-height: 1.25; flex-shrink: 0; box-shadow: none; }
+  .navbar-right { gap: clamp(4px,1.2vw,7px); flex-shrink: 0; }
   .navbar-right .notif-badge { top: -3px; right: -2px; min-width: 15px; height: 15px; padding: 0 3px; font-size: .58rem; }
   .navbar-right .notif-bell-btn, .navbar-right .profile-avatar-btn, .navbar-right .theme-toggle-btn {
     width: clamp(28px,7.6vw,34px); height: clamp(28px,7.6vw,34px); min-width: clamp(28px,7.6vw,34px); padding: 0; font-size: clamp(10.5px,2.7vw,12.5px); }
@@ -1332,7 +1332,7 @@ html.light .btn-primary-indigo:hover, html.light .btn-request-join:hover:not(:di
 .mobile-nav-drawer:not(.hidden) .mobile-drawer-link:nth-child(5) { animation-delay: .15s; }
 .mobile-nav-drawer:not(.hidden) .mobile-drawer-auth { animation-delay: .16s; }
 @media (max-width:768px) {
-  .mobile-menu-toggle { padding: .26rem clamp(.5rem,2vw,.72rem) !important; gap: .26rem !important; max-width: clamp(78px,24vw,130px) !important; }
+  .mobile-menu-toggle { padding: 4px clamp(7px,1.8vw,11px) !important; gap: 4px !important; max-width: clamp(66px,22vw,126px) !important; }
 }
 @media (max-width:355px) {
   .mobile-menu-toggle { padding: .2rem .48rem !important; gap: .2rem !important; max-width: clamp(68px,25vw,94px) !important; }
@@ -1391,7 +1391,7 @@ body.dashboard-active .mobile-fab-post { z-index: 60; }
 img, svg { max-width: 100%; }
 .calendar-agenda-list, .chat-messages-box, .friends-panel-list, .modal-card, .notifications-list {
   scrollbar-width: thin; scrollbar-color: rgba(135,167,208,.35) transparent; }
-@media (max-width: 1120px) and (min-width: 961px) { .navbar-left-cluster .creator-badge { display: none; } .dash-nav-links .dash-nav-btn { padding: .38rem .5rem; font-size: .75rem; } }
+@media (max-width: 1120px) and (min-width: 961px) { .navbar-left-cluster .creator-badge, .navbar-left-cluster .creator-badge-sm { padding: .12rem .42rem; font-size: .56rem; } .dash-nav-links .dash-nav-btn { padding: .38rem .5rem; font-size: .75rem; } }
 /* =========================================================
    LIGHT MODE CONTRAST FIXES (KEEPING ORIGINAL BADGE/NAV STYLE)
    ========================================================= */

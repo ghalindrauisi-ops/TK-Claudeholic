@@ -116,7 +116,7 @@ def api_upload_avatar(request):
     """
     POST /api/upload/avatar
     Upload foto profil (PNG/JPG/WebP, maks 2 MB) dan otomatis update StudentProfile.photo_url.
-    Di Vercel serverless (IS_VERCEL=True), disimpan permanen sebagai Data URL Base64 di Neon PostgreSQL
+    Di Vercel serverless (IS_VERCEL=True), disimpan permanen sebagai Data URL Base64 di database PostgreSQL
     agar tidak hilang ketika container /tmp di-reset.
     """
     if not request.user.is_authenticated:

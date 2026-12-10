@@ -6,9 +6,9 @@ description: Aturan kerja, guardrails UI/UX, cara edit aman, urutan testing waji
 # SI INFO (TK-Claudeholic) — Aturan Kerja & Workflow Proyek
 
 ## 1. Arsitektur & Batasan Produk (Jangan Dilanggar)
-- **Stack Produksi:** Django 6 + Neon PostgreSQL + WhiteNoise di Vercel (`siinfo.vercel.app`, region `sin1`, entrypoint `config/wsgi.py`, `vercel.json`, `pyproject.toml`, `scripts/vercel_build.py`). File Node/Vite lama (`server.js`, `data/sinfo-store.json`, `src/`, `vite.config.ts`) bukan runtime produksi.
+- **Stack Produksi:** Django 6 + Supabase PostgreSQL + WhiteNoise di Vercel (`siinfo.vercel.app`, region `sin1`, entrypoint `config/wsgi.py`, `vercel.json`, `pyproject.toml`, `scripts/vercel_build.py`). File Node/Vite lama (`server.js`, `data/sinfo-store.json`, `src/`, `vite.config.ts`) bukan runtime produksi.
 - **Autentikasi Khusus SSO UI (CAS 2.0):** Jangan pernah menambahkan kembali tombol/endpoint Google OAuth maupun form login/register email & password.
-- **Upload Media Serverless (Vercel):** Filesystem Vercel bersifat read-only kecuali `/tmp` yang sementara. Upload avatar & sertifikat di Vercel (`IS_VERCEL=True`) wajib disimpan sebagai Base64 Data URL di Neon DB (avatar dikompresi klien terlebih dahulu, mis. 320×320 JPEG) disertai fallback otomatis ke inisial bila gambar lama gagal dimuat (404).
+- **Upload Media Serverless (Vercel):** Filesystem Vercel bersifat read-only kecuali `/tmp` yang sementara. Upload avatar & sertifikat di Vercel (`IS_VERCEL=True`) wajib disimpan sebagai Base64 Data URL di PostgreSQL (Supabase) (avatar dikompresi klien terlebih dahulu, mis. 320×320 JPEG) disertai fallback otomatis ke inisial bila gambar lama gagal dimuat (404).
 - **Kategori Kompetitif vs Non-Kompetitif:**
   - `Lomba & Kompetisi` → memiliki fitur Team Rooms.
   - `Workshop & Seminar` dan `Events` → **tidak boleh** menampilkan atau mengizinkan pembuatan Team Rooms (dijaga di frontend & `core/room_views.py`); tampilkan indikator minat (`X orang tertarik` / `Belum ada yang tertarik`) yang tersinkron langsung dari jumlah user yang melakukan **Save** (`saved_ids`).

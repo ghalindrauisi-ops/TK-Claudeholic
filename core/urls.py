@@ -62,6 +62,7 @@ urlpatterns = [
     path("api/friends/<int:request_id>/accept/", views.api_friend_accept, name="api_friend_accept"),
     path("api/friends/<int:request_id>/reject/", views.api_friend_reject, name="api_friend_reject"),
     path("api/friends/<int:user_id>/remove/", views.api_friend_remove, name="api_friend_remove"),
+    path("api/friends/remove", views.api_friend_remove_compat, name="api_friend_remove_compat"),
     # Smart Teammate Matching & User Discovery
     path("api/match", match_views.api_match, name="api_match"),
     path("api/match/invite", match_views.api_match_invite, name="api_match_invite"),

@@ -1,4 +1,6 @@
 import json
+import re
+from urllib.parse import urlparse
 
 from django.conf import settings
 from django.contrib.auth import get_user_model, logout as django_logout
@@ -25,6 +27,10 @@ def claudeholic(request):
     return render(request, "ClaudeHolic.html")
 
 
+VALID_AVATAR_ACCENTS = {"indigo", "violet", "sky", "emerald", "rose"}
+VALID_AVATAR_FRAMES = {"circle", "rounded"}
+
+
 def _safe_photo_url(raw):
     val = _s(raw)
     if (
@@ -37,14 +43,54 @@ def _safe_photo_url(raw):
     return ""
 
 
+def _sanitize_avatar_accent(raw) -> str:
+    val = _s(raw).lower()
+    return val if val in VALID_AVATAR_ACCENTS else "indigo"
+
+
+def _sanitize_avatar_frame(raw) -> str:
+    val = _s(raw).lower()
+    return "rounded" if val == "rounded" else "circle"
+
+
+def _sanitize_external_url(raw) -> str:
+    val = _s(raw)[:500]
+    if not val:
+        return ""
+    candidate = val if re.match(r"^[a-zA-Z][a-zA-Z\d+\-.]*:", val) else f"https://{val}"
+    try:
+        parsed = urlparse(candidate)
+    except ValueError:
+        return ""
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return candidate
+    return ""
+
+
+def _sanitize_profile_links(raw_links, fallback_obj=None) -> dict:
+    src = raw_links if isinstance(raw_links, dict) else {}
+    fb = fallback_obj if isinstance(fallback_obj, dict) else {}
+    return {
+        "linkedin": _sanitize_external_url(src.get("linkedin") or fb.get("linkedin") or ""),
+        "github": _sanitize_external_url(src.get("github") or fb.get("github") or ""),
+        "portfolio": _sanitize_external_url(src.get("portfolio") or fb.get("portfolio") or ""),
+    }
+
+
 def _serialize_student_profile(profile: StudentProfile) -> dict:
     return {
+        "id": profile.user_id,
         "email": profile.user.email,
         "name": profile.name,
         "univ": profile.univ or "Universitas Indonesia",
         "major": profile.major or "Mahasiswa",
         "batch": profile.batch or "2024",
+        "bio": (profile.bio or "")[:400],
         "photoUrl": profile.photo_url or "",
+        "photoOriginalUrl": profile.photo_original_url or "",
+        "avatarAccent": _sanitize_avatar_accent(profile.avatar_accent),
+        "avatarFrame": _sanitize_avatar_frame(profile.avatar_frame),
+        "links": _sanitize_profile_links(profile.links),
         "interests": profile.interests if isinstance(profile.interests, list) and profile.interests else ["Lomba & Kompetisi"],
         "skills": profile.skills if isinstance(profile.skills, list) and profile.skills else ["Kolaborasi Tim"],
         "achievements": profile.achievements if isinstance(profile.achievements, list) else [],
@@ -107,6 +153,7 @@ def auth_config(request):
             "ssoUiEnabled": True,
             "ssoLoginUrl": "/api/auth/sso/login",
             "ssoLogoutUrl": "/api/auth/sso/logout",
+            "realtimeWs": False,
         },
         status=200,
     )
@@ -166,10 +213,27 @@ def user_sync(request):
     profile.major = _s(user_payload.get("major"))[:150] or profile.major
     profile.batch = _s(user_payload.get("batch"))[:20] or profile.batch
 
+    if "bio" in user_payload and isinstance(user_payload.get("bio"), str):
+        profile.bio = user_payload["bio"].strip()[:400]
+
     if "photoUrl" in user_payload:
         safe_photo = _safe_photo_url(user_payload.get("photoUrl"))
         if safe_photo or user_payload.get("photoUrl") == "":
             profile.photo_url = safe_photo
+
+    if "photoOriginalUrl" in user_payload:
+        safe_orig = _safe_photo_url(user_payload.get("photoOriginalUrl"))
+        if safe_orig or user_payload.get("photoOriginalUrl") == "":
+            profile.photo_original_url = safe_orig
+
+    if "avatarAccent" in user_payload:
+        profile.avatar_accent = _sanitize_avatar_accent(user_payload.get("avatarAccent"))
+
+    if "avatarFrame" in user_payload:
+        profile.avatar_frame = _sanitize_avatar_frame(user_payload.get("avatarFrame"))
+
+    if "links" in user_payload or any(k in user_payload for k in ("linkedin", "github", "portfolio")):
+        profile.links = _sanitize_profile_links(user_payload.get("links"), fallback_obj=user_payload)
 
     if isinstance(user_payload.get("interests"), list):
         profile.interests = [str(x).strip() for x in user_payload["interests"] if str(x).strip()]
@@ -674,7 +738,12 @@ def _serialize_user_mini(u) -> dict:
         "univ": profile.univ if profile and profile.univ else "Universitas Indonesia",
         "major": profile.major if profile and profile.major else "Mahasiswa",
         "batch": profile.batch if profile and profile.batch else "2024",
+        "bio": (profile.bio or "")[:400] if profile else "",
         "photoUrl": profile.photo_url if profile else "",
+        "photoOriginalUrl": profile.photo_original_url if profile else "",
+        "avatarAccent": _sanitize_avatar_accent(profile.avatar_accent) if profile else "indigo",
+        "avatarFrame": _sanitize_avatar_frame(profile.avatar_frame) if profile else "circle",
+        "links": _sanitize_profile_links(profile.links) if profile else {"linkedin": "", "github": "", "portfolio": ""},
         "interests": profile.interests if (profile and isinstance(profile.interests, list)) else [],
         "skills": profile.skills if (profile and isinstance(profile.skills, list)) else [],
         "achievements": profile.achievements if (profile and isinstance(profile.achievements, list)) else [],
@@ -916,3 +985,21 @@ def api_friend_remove(request, user_id: int):
         return JsonResponse({"error": "Relasi pertemanan tidak ditemukan."}, status=404)
 
     return JsonResponse({"ok": True, "removed_user_id": user_id}, status=200)
+
+
+@csrf_exempt
+@require_http_methods(["POST", "DELETE"])
+def api_friend_remove_compat(request):
+    """Kompatibilitas fallback POST /api/friends/remove berbasis email/friendKey."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Harus login dulu."}, status=401)
+    data, err = _parse_json_body(request)
+    if err:
+        return JsonResponse({"error": err}, status=400)
+    friend_key = _s(data.get("friendKey") or data.get("email")).lower()
+    if not friend_key:
+        return JsonResponse({"error": "Parameter 'friendKey' atau 'email' wajib diisi."}, status=400)
+    target = User.objects.filter(email__iexact=friend_key).first()
+    if not target:
+        return JsonResponse({"error": "Relasi pertemanan tidak ditemukan."}, status=404)
+    return api_friend_remove(request, target.id)
