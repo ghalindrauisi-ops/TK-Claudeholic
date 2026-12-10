@@ -55,7 +55,10 @@ def _serialize_dm(msg: DirectMessage, photo_map: dict | None = None) -> dict:
 
 def _serialize_room_message(msg: RoomMessage, photo_map: dict | None = None) -> dict:
     email = (msg.sender_email or "").strip().lower()
-    if photo_map is not None:
+    is_system = email == "system"
+    if is_system:
+        photo_url = ""
+    elif photo_map is not None:
         photo_url = photo_map.get(email, "")
     else:
         prof = StudentProfile.objects.filter(user__email__iexact=email).first() if email else None
@@ -68,6 +71,7 @@ def _serialize_room_message(msg: RoomMessage, photo_map: dict | None = None) -> 
         "sender_photo": photo_url,
         "senderPhotoUrl": photo_url,
         "content": msg.content,
+        "isSystem": is_system,
         "created_at": msg.created_at.isoformat() if msg.created_at else None,
     }
 

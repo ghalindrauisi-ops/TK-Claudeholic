@@ -3,14 +3,16 @@ Smart Teammate Matching, Collaboration Invites, & Real User Discovery APIs.
 """
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from .models import Friendship, MatchInvite, Notification, StudentProfile
+from .chat_views import _serialize_room_message
+from .models import Friendship, MatchInvite, Notification, Room, RoomMessage, StudentProfile
+from .room_views import _serialize_room
 from .views import (
     ADMIN_ONLY_PROFILE_Q,
     _get_or_create_profile_for_user,
@@ -136,9 +138,30 @@ def _build_sent_match_invite_map(user) -> dict:
     return mapping
 
 
-def _serialize_discover_profile(profile: StudentProfile, friend_info=None, invite_info=None) -> dict:
+def _build_incoming_pending_match_invite_map(user) -> dict:
+    """Peta from_user_id -> {status, invite_id} untuk ajakan Smart Match masuk yang masih pending."""
+    if not user or not user.is_authenticated:
+        return {}
+    invites = MatchInvite.objects.filter(
+        to_user=user,
+        status=MatchInvite.Status.PENDING,
+    ).order_by("-created_at")
+    mapping = {}
+    for inv in invites:
+        if inv.from_user_id not in mapping:
+            mapping[inv.from_user_id] = {"status": inv.status, "invite_id": inv.id}
+    return mapping
+
+
+def _serialize_discover_profile(
+    profile: StudentProfile,
+    friend_info=None,
+    invite_info=None,
+    incoming_invite_info=None,
+) -> dict:
     f_info = friend_info or {"status": "none", "request_id": None}
     i_info = invite_info or {"status": "none", "invite_id": None}
+    inc_info = incoming_invite_info or {"status": "none", "invite_id": None}
     return {
         "user_id": profile.user_id,
         "email": profile.user.email,
@@ -160,6 +183,8 @@ def _serialize_discover_profile(profile: StudentProfile, friend_info=None, invit
         "friend_request_id": f_info["request_id"],
         "match_invite_status": i_info["status"],
         "match_invite_id": i_info["invite_id"],
+        "incoming_match_invite_status": inc_info["status"],
+        "incoming_match_invite_id": inc_info["invite_id"],
     }
 
 
@@ -210,6 +235,7 @@ def api_match(request):
     )
     friendship_map = _build_friendship_map(request.user)
     invite_map = _build_sent_match_invite_map(request.user)
+    incoming_invite_map = _build_incoming_pending_match_invite_map(request.user)
 
     results = []
     for cand in candidates:
@@ -235,6 +261,7 @@ def api_match(request):
             cand,
             friend_info=friendship_map.get(cand.user_id),
             invite_info=invite_map.get(cand.user_id),
+            incoming_invite_info=incoming_invite_map.get(cand.user_id),
         )
         item.update({
             "match_score": match_info["score"],
@@ -287,6 +314,23 @@ def api_match_invite(request):
 
     if target_user.id == request.user.id:
         return JsonResponse({"error": "Tidak bisa mengundang diri sendiri."}, status=400)
+
+    reverse_pending = MatchInvite.objects.filter(
+        from_user=target_user,
+        to_user=request.user,
+        status=MatchInvite.Status.PENDING,
+    ).first()
+    if reverse_pending:
+        target_info = _serialize_user_mini(target_user)
+        target_label = target_info["name"] or target_user.email or "Kandidat ini"
+        return JsonResponse(
+            {
+                "error": f"{target_label} sudah mengajak kamu berkolaborasi. Silakan setujui ajakan yang masuk.",
+                "incoming_match_invite_id": reverse_pending.id,
+                "invite": _serialize_match_invite(reverse_pending),
+            },
+            status=409,
+        )
 
     existing_pending = MatchInvite.objects.filter(
         from_user=request.user,
@@ -347,13 +391,129 @@ def api_match_invites_list(request):
         received_qs = received_qs.filter(status=status_filter)
         sent_qs = sent_qs.filter(status=status_filter)
 
+    received_items = [_serialize_match_invite(i) for i in received_qs]
     return JsonResponse(
         {
-            "received": [_serialize_match_invite(i) for i in received_qs],
+            "received": received_items,
+            "incoming": received_items,
             "sent": [_serialize_match_invite(i) for i in sent_qs],
         },
         status=200,
     )
+
+
+def _ensure_accepted_friendship(inviter, accepter) -> bool:
+    """
+    Pastikan kedua user terhubung sebagai teman (status='accepted').
+    Mengembalikan True jika pertemanan baru dibuat/diaktifkan, False jika sudah berteman.
+    """
+    existing_rows = list(
+        Friendship.objects.select_for_update()
+        .filter(
+            Q(from_user=inviter, to_user=accepter)
+            | Q(from_user=accepter, to_user=inviter)
+        )
+        .order_by("id")
+    )
+    accepted_row = next(
+        (row for row in existing_rows if row.status == Friendship.Status.ACCEPTED),
+        None,
+    )
+    if accepted_row:
+        stale_pending_ids = [
+            row.id
+            for row in existing_rows
+            if row.id != accepted_row.id and row.status == Friendship.Status.PENDING
+        ]
+        if stale_pending_ids:
+            Friendship.objects.filter(id__in=stale_pending_ids).delete()
+        return False
+
+    if existing_rows:
+        target_row = next(
+            (row for row in existing_rows if row.status == Friendship.Status.PENDING),
+            existing_rows[0],
+        )
+        target_row.status = Friendship.Status.ACCEPTED
+        target_row.save(update_fields=["status", "updated_at"])
+        duplicate_ids = [row.id for row in existing_rows if row.id != target_row.id]
+        if duplicate_ids:
+            Friendship.objects.filter(id__in=duplicate_ids).delete()
+        return True
+
+    Friendship.objects.create(
+        from_user=inviter,
+        to_user=accepter,
+        status=Friendship.Status.ACCEPTED,
+    )
+    return True
+
+
+def _create_smart_match_room(invite: MatchInvite, inviter, accepter, friend_added: bool):
+    """Buat Team Room baru beranggotakan pengajak & penerima beserta pesan sistem pembuka."""
+    inviter_info = _serialize_user_mini(inviter)
+    accepter_info = _serialize_user_mini(accepter)
+
+    inviter_email = (inviter.email or "").strip().lower()
+    accepter_email = (accepter.email or "").strip().lower()
+    inviter_name = inviter_info["name"] or (inviter_email.split("@")[0] if inviter_email else "Ketua Tim")
+    accepter_name = accepter_info["name"] or (accepter_email.split("@")[0] if accepter_email else "Anggota")
+
+    inviter_short = (inviter_name.strip().split() or [inviter_name])[0]
+    accepter_short = (accepter_name.strip().split() or [accepter_name])[0]
+    clean_category = (invite.category or "").strip()
+    team_title = (
+        f"Tim {clean_category}: {inviter_short} & {accepter_short}"
+        if clean_category
+        else f"Tim Kolaborasi: {inviter_short} & {accepter_short}"
+    )[:150]
+
+    inviter_profile = StudentProfile.objects.filter(user=inviter).first()
+    accepter_profile = StudentProfile.objects.filter(user=accepter).first()
+    raw_skills = list(inviter_profile.skills if inviter_profile and isinstance(inviter_profile.skills, list) else []) + list(
+        accepter_profile.skills if accepter_profile and isinstance(accepter_profile.skills, list) else []
+    )
+    combined_skills = [orig for _, orig in _normalize_str_list(raw_skills)][:3]
+    needed_roles = combined_skills if combined_skills else ["Kolaborator", "Anggota Tim"]
+
+    bio_text = f"Tim kolaborasi otomatis dari Smart Match antara {inviter_name} dan {accepter_name}."
+    if invite.message:
+        bio_text += f' Catatan: "{invite.message}"'
+
+    member_emails = [e for e in dict.fromkeys([inviter_email, accepter_email]) if e]
+    room = Room.objects.create(
+        opportunity=None,
+        title=team_title,
+        description=bio_text,
+        needed_roles=needed_roles,
+        slots_total=4,
+        slots_filled=max(2, len(member_emails)),
+        status="open",
+        chat_open=True,
+        leader=inviter,
+        leader_email=inviter_email,
+        member_emails=member_emails,
+    )
+    room.members.add(inviter, accepter)
+
+    if friend_added:
+        system_content = (
+            f'Team Room "{room.title}" otomatis dibuat dari Smart Match bersama {accepter_name}. '
+            "Kalian otomatis berteman dan Group Room Chat tim sudah aktif!"
+        )
+    else:
+        system_content = (
+            f'Team Room "{room.title}" otomatis dibuat dari Smart Match bersama {accepter_name}. '
+            "Group Room Chat tim sudah aktif!"
+        )
+
+    sys_msg = RoomMessage.objects.create(
+        room=room,
+        sender_email="system",
+        sender_name="SI INFO",
+        content=system_content,
+    )
+    return room, sys_msg
 
 
 @csrf_exempt
@@ -365,6 +525,8 @@ def api_match_invite_respond(request, invite_id: int):
     """
     if not request.user.is_authenticated:
         return JsonResponse({"error": "Login terlebih dahulu."}, status=401)
+    if _is_admin_only_user(request.user):
+        return JsonResponse({"error": "Akun admin/superuser tidak digunakan di fitur Smart Match."}, status=403)
 
     data, err = _parse_json_body(request)
     if err:
@@ -374,28 +536,86 @@ def api_match_invite_respond(request, invite_id: int):
     if action not in ("accept", "decline"):
         return JsonResponse({"error": "Field 'action' harus 'accept' atau 'decline'."}, status=400)
 
-    invite = get_object_or_404(MatchInvite, id=invite_id, to_user=request.user)
-    if invite.status != MatchInvite.Status.PENDING:
-        return JsonResponse({"error": "Ajakan kolaborasi sudah direspons sebelumnya."}, status=409)
+    friend_added = False
+    created_room = None
+    created_sys_msg = None
 
-    invite.status = MatchInvite.Status.ACCEPTED if action == "accept" else MatchInvite.Status.DECLINED
-    invite.responded_at = timezone.now()
-    invite.save(update_fields=["status", "responded_at"])
-
-    responder = _serialize_user_mini(request.user)
-    if invite.from_user.email:
-        Notification.objects.create(
-            recipient_email=invite.from_user.email.strip().lower(),
-            notif_type="request_accepted" if action == "accept" else "request_rejected",
-            title=(
-                f"{responder['name']} menerima ajakan kolaborasi!"
-                if action == "accept"
-                else f"{responder['name']} menolak ajakan kolaborasi"
-            ),
-            body=invite.message,
+    with transaction.atomic():
+        invite = (
+            MatchInvite.objects.select_for_update()
+            .select_related("from_user", "to_user")
+            .filter(id=invite_id, to_user=request.user)
+            .first()
         )
+        if not invite:
+            return JsonResponse({"error": "Ajakan kolaborasi tidak ditemukan."}, status=404)
+        if invite.status != MatchInvite.Status.PENDING:
+            return JsonResponse({"error": "Ajakan kolaborasi sudah direspons sebelumnya."}, status=409)
 
-    return JsonResponse({"ok": True, "invite": _serialize_match_invite(invite)}, status=200)
+        now = timezone.now()
+        invite.status = MatchInvite.Status.ACCEPTED if action == "accept" else MatchInvite.Status.DECLINED
+        invite.responded_at = now
+        invite.save(update_fields=["status", "responded_at"])
+
+        responder = _serialize_user_mini(request.user)
+        responder_name = responder["name"] or request.user.email or "Mahasiswa"
+
+        if action == "accept":
+            # Selesaikan juga ajakan pending arah sebaliknya (atau duplikat pending) antara dua pengguna yang sama
+            MatchInvite.objects.filter(
+                Q(from_user=request.user, to_user=invite.from_user)
+                | Q(from_user=invite.from_user, to_user=request.user),
+                status=MatchInvite.Status.PENDING,
+            ).exclude(id=invite.id).update(
+                status=MatchInvite.Status.ACCEPTED,
+                responded_at=now,
+            )
+
+            friend_added = _ensure_accepted_friendship(invite.from_user, request.user)
+            created_room, created_sys_msg = _create_smart_match_room(
+                invite,
+                invite.from_user,
+                request.user,
+                friend_added=friend_added,
+            )
+
+        if invite.from_user.email:
+            if action == "accept" and created_room:
+                notif_type = "match_accepted"
+                notif_title = f"{responder_name} menerima ajakan kolaborasi!"
+                notif_body = (
+                    f'Kalian otomatis berteman dan Team Room "{created_room.title}" telah dibuat.'
+                    if friend_added
+                    else f'Team Room "{created_room.title}" telah dibuat untuk kolaborasi kalian.'
+                )
+            else:
+                notif_type = "match_rejected"
+                notif_title = f"{responder_name} menolak ajakan kolaborasi"
+                notif_body = invite.message
+
+            Notification.objects.create(
+                recipient_email=invite.from_user.email.strip().lower(),
+                notif_type=notif_type,
+                title=notif_title[:150],
+                body=notif_body,
+            )
+
+    invite_payload = _serialize_match_invite(invite)
+    response_payload = {
+        "ok": True,
+        "status": invite.status,
+        "friendAdded": friend_added,
+        "invite": invite_payload,
+    }
+    if created_room is not None and created_sys_msg is not None:
+        room_payload = _serialize_room(created_room)
+        room_payload["roomName"] = created_room.title
+        room_payload["oppTitle"] = "Kolaborasi Smart Match"
+        invite_payload["room_id"] = created_room.id
+        response_payload["room"] = room_payload
+        response_payload["messages"] = [_serialize_room_message(created_sys_msg, photo_map={})]
+
+    return JsonResponse(response_payload, status=200)
 
 
 @require_http_methods(["GET"])
@@ -423,6 +643,9 @@ def api_users_discover(request):
 
     friendship_map = _build_friendship_map(request.user) if request.user.is_authenticated else {}
     invite_map = _build_sent_match_invite_map(request.user) if request.user.is_authenticated else {}
+    incoming_invite_map = (
+        _build_incoming_pending_match_invite_map(request.user) if request.user.is_authenticated else {}
+    )
 
     results = []
     for profile in qs:
@@ -453,6 +676,7 @@ def api_users_discover(request):
                 profile,
                 friend_info=friendship_map.get(profile.user_id),
                 invite_info=invite_map.get(profile.user_id),
+                incoming_invite_info=incoming_invite_map.get(profile.user_id),
             )
         )
         if len(results) >= limit:

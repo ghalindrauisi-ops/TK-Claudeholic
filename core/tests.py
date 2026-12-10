@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 
-from .models import DirectMessage, Feedback, Friendship, MatchInvite, Notification, Opportunity, Room, RoomJoinRequest, StudentProfile
+from .models import DirectMessage, Feedback, Friendship, MatchInvite, Notification, Opportunity, Room, RoomJoinRequest, RoomMessage, StudentProfile
 
 User = get_user_model()
 
@@ -1163,6 +1163,248 @@ class CatalogSeedAndFallbackRoomLinkTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(bad.status_code, 400)
+
+
+class SmartMatchAutoFriendRoomTests(TestCase):
+    def setUp(self):
+        self.inviter, _ = _create_student(
+            "inviter.sm@ui.ac.id",
+            "Raka Pengajak",
+            univ="Universitas Indonesia",
+            major="Sistem Informasi",
+            interests=["Lomba & Kompetisi"],
+            skills=["Python", "Django"],
+        )
+        self.accepter, _ = _create_student(
+            "accepter.sm@itb.ac.id",
+            "Dina Penerima",
+            univ="ITB",
+            major="Informatika",
+            interests=["Lomba & Kompetisi"],
+            skills=["Figma", "React"],
+        )
+
+    def test_incoming_invite_detection_and_reverse_invite_blocked_409(self):
+        self.client.force_login(self.inviter)
+        send_res = self.client.post(
+            "/api/match/invite",
+            data=json.dumps(
+                {
+                    "user_id": self.accepter.id,
+                    "category": "Lomba & Kompetisi",
+                    "message": "Yuk satu tim lomba!",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(send_res.status_code, 201)
+        invite_id = send_res.json()["invite"]["id"]
+
+        # Di sisi penerima, GET /api/match langsung menandai incoming_match_invite_*
+        self.client.force_login(self.accepter)
+        match_res = self.client.get("/api/match")
+        self.assertEqual(match_res.status_code, 200)
+        cand = next(r for r in match_res.json()["results"] if r["email"] == self.inviter.email)
+        self.assertEqual(cand["incoming_match_invite_status"], "pending")
+        self.assertEqual(cand["incoming_match_invite_id"], invite_id)
+        self.assertEqual(cand["match_invite_status"], "none")
+
+        # Penerima tidak boleh mengirim ajakan balik terpisah (harus ditolak HTTP 409)
+        rev_res = self.client.post(
+            "/api/match/invite",
+            data=json.dumps({"user_id": self.inviter.id}),
+            content_type="application/json",
+        )
+        self.assertEqual(rev_res.status_code, 409)
+        self.assertEqual(rev_res.json()["incoming_match_invite_id"], invite_id)
+        self.assertEqual(
+            MatchInvite.objects.filter(from_user=self.accepter, to_user=self.inviter).count(),
+            0,
+        )
+
+    def test_accept_when_not_friends_auto_adds_friend_creates_room_and_clears_reverse(self):
+        forward_inv = MatchInvite.objects.create(
+            from_user=self.inviter,
+            to_user=self.accepter,
+            category="Lomba & Kompetisi",
+            message="Gas ikut GEMASTIK bareng!",
+            status=MatchInvite.Status.PENDING,
+        )
+        # Simulasikan ajakan pending arah sebaliknya (legacy/race) agar ikut terselesaikan
+        reverse_inv = MatchInvite.objects.create(
+            from_user=self.accepter,
+            to_user=self.inviter,
+            category="Lomba & Kompetisi",
+            message="Ayo kolaborasi juga!",
+            status=MatchInvite.Status.PENDING,
+        )
+
+        self.client.force_login(self.accepter)
+        res = self.client.post(
+            f"/api/match/invites/{forward_inv.id}/respond",
+            data=json.dumps({"action": "accept"}),
+            content_type="application/json",
+        )
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["status"], "accepted")
+        self.assertTrue(body["friendAdded"])
+        self.assertEqual(body["invite"]["status"], "accepted")
+
+        # Kedua MatchInvite (maju & balik) berubah menjadi accepted
+        forward_inv.refresh_from_db()
+        reverse_inv.refresh_from_db()
+        self.assertEqual(forward_inv.status, MatchInvite.Status.ACCEPTED)
+        self.assertEqual(reverse_inv.status, MatchInvite.Status.ACCEPTED)
+        self.assertIsNotNone(reverse_inv.responded_at)
+
+        # Pertemanan otomatis aktif
+        self.assertTrue(
+            Friendship.objects.filter(
+                from_user=self.inviter,
+                to_user=self.accepter,
+                status=Friendship.Status.ACCEPTED,
+            ).exists()
+        )
+
+        # Room baru & pesan sistem pembuka otomatis dibuat dan dikembalikan di JSON
+        self.assertIn("room", body)
+        self.assertIn("messages", body)
+        room_data = body["room"]
+        self.assertEqual(room_data["slots_filled"], 2)
+        self.assertTrue(room_data["chat_open"])
+        self.assertTrue(room_data["chatOpen"])
+        self.assertEqual(room_data["leader_email"], self.inviter.email)
+        self.assertEqual(set(room_data["member_emails"]), {self.inviter.email, self.accepter.email})
+
+        room_obj = Room.objects.get(pk=room_data["id"])
+        self.assertEqual(room_obj.slots_filled, 2)
+        self.assertTrue(room_obj.chat_open)
+        self.assertEqual(set(room_obj.members.values_list("id", flat=True)), {self.inviter.id, self.accepter.id})
+
+        self.assertEqual(len(body["messages"]), 1)
+        self.assertEqual(body["messages"][0]["sender_email"], "system")
+        self.assertTrue(body["messages"][0]["isSystem"])
+        self.assertEqual(RoomMessage.objects.filter(room=room_obj).count(), 1)
+
+        # Pesan sistem juga tetap ditandai isSystem=True saat dimuat ulang via endpoint chat room
+        msgs_res = self.client.get(f"/api/rooms/{room_obj.id}/messages")
+        self.assertEqual(msgs_res.status_code, 200)
+        self.assertEqual(msgs_res.json()["count"], 1)
+        self.assertTrue(msgs_res.json()["results"][0]["isSystem"])
+
+        # Notifikasi match_accepted tersimpan untuk pengajak
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient_email=self.inviter.email,
+                notif_type="match_accepted",
+            ).exists()
+        )
+
+        # Status kandidat di GET /api/match sudah tidak pending & langsung berteman
+        post_match = self.client.get("/api/match").json()["results"]
+        cand = next(r for r in post_match if r["email"] == self.inviter.email)
+        self.assertEqual(cand["incoming_match_invite_status"], "none")
+        self.assertEqual(cand["match_invite_status"], "accepted")
+        self.assertEqual(cand["friend_status"], "accepted")
+
+    def test_accept_when_already_friends_sets_friend_added_false_and_creates_room(self):
+        Friendship.objects.create(
+            from_user=self.accepter,
+            to_user=self.inviter,
+            status=Friendship.Status.ACCEPTED,
+        )
+        inv = MatchInvite.objects.create(
+            from_user=self.inviter,
+            to_user=self.accepter,
+            message="Yuk bikin tim baru!",
+            status=MatchInvite.Status.PENDING,
+        )
+
+        self.client.force_login(self.accepter)
+        res = self.client.post(
+            f"/api/match/invites/{inv.id}/respond",
+            data=json.dumps({"action": "accept"}),
+            content_type="application/json",
+        )
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertFalse(body["friendAdded"])
+        self.assertEqual(Friendship.objects.count(), 1)
+        self.assertIn("room", body)
+        self.assertEqual(body["room"]["slots_filled"], 2)
+        self.assertTrue(body["room"]["chat_open"])
+        self.assertEqual(len(body["messages"]), 1)
+        self.assertNotIn("otomatis berteman", body["messages"][0]["content"])
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient_email=self.inviter.email,
+                notif_type="match_accepted",
+            ).exists()
+        )
+
+    def test_accept_upgrades_pending_friendship_without_leaving_duplicates(self):
+        Friendship.objects.create(
+            from_user=self.inviter,
+            to_user=self.accepter,
+            status=Friendship.Status.REJECTED,
+        )
+        Friendship.objects.create(
+            from_user=self.accepter,
+            to_user=self.inviter,
+            status=Friendship.Status.PENDING,
+        )
+        inv = MatchInvite.objects.create(
+            from_user=self.inviter,
+            to_user=self.accepter,
+            status=MatchInvite.Status.PENDING,
+        )
+
+        self.client.force_login(self.accepter)
+        res = self.client.post(
+            f"/api/match/invites/{inv.id}/respond",
+            data=json.dumps({"action": "accept"}),
+            content_type="application/json",
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()["friendAdded"])
+        self.assertEqual(Friendship.objects.filter(status=Friendship.Status.ACCEPTED).count(), 1)
+        self.assertEqual(Friendship.objects.filter(status=Friendship.Status.PENDING).count(), 0)
+        friends_data = self.client.get("/api/friends/").json()
+        self.assertEqual(len(friends_data["friends"]), 1)
+        self.assertEqual(len(friends_data["pending_requests"]), 0)
+        self.assertEqual(len(friends_data["sent_requests"]), 0)
+
+    def test_decline_match_invite_does_not_add_friend_or_create_room(self):
+        inv = MatchInvite.objects.create(
+            from_user=self.inviter,
+            to_user=self.accepter,
+            message="Boleh gabung tim?",
+            status=MatchInvite.Status.PENDING,
+        )
+
+        self.client.force_login(self.accepter)
+        res = self.client.post(
+            f"/api/match/invites/{inv.id}/respond",
+            data=json.dumps({"action": "decline"}),
+            content_type="application/json",
+        )
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertEqual(body["status"], "declined")
+        self.assertFalse(body["friendAdded"])
+        self.assertNotIn("room", body)
+        self.assertNotIn("messages", body)
+        self.assertEqual(Friendship.objects.count(), 0)
+        self.assertEqual(Room.objects.count(), 0)
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient_email=self.inviter.email,
+                notif_type="match_rejected",
+            ).exists()
+        )
+
 
 
 

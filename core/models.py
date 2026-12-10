@@ -216,6 +216,8 @@ class Notification(models.Model):
         ("room_invite", "Room Invite"),
         ("friend_request", "Friend Request"),
         ("match_invite", "Match Invite"),
+        ("match_accepted", "Match Accepted"),
+        ("match_rejected", "Match Rejected"),
         ("direct_message", "Direct Message"),
         ("general", "General"),
     ]
